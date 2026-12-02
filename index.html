@@ -7402,7 +7402,12 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.104.0
+   Versao: 1.105.0
+   1.105.0: Visual: Dashboard com faixa de pendencias (e-clic, boletos, pedidos quase sem saldo);
+            Pedidos e Base com indicadores proprios no lugar das pizzas repetidas; Base com a barra
+            enxuta (Importar... e Novo... em janela de escolha); Insumos com coluna Avanco e graficos
+            de barras; Importar/Exportar em cartoes; Obra com numeros em cima e "Prazo x consumido";
+            Tendencia sem o quadro de explicacao no topo (foi para o pe da pagina).
    1.104.0: Painel do mes: detalhamento do BM escolhido (Notas do BM com e-clic e boleto, Por insumo,
             Por terceiro e Proximo BM previsto); clique na NF abre; exportar notas do BM.
    1.103.0: Relatorios: coluna "Via assinada" mostra a data em que a NF foi lancada no e-clic no
@@ -8999,13 +9004,9 @@ function paginaTendencia() {
   return [
     alertaFicticio(),
     alertaSemObra(),
-    criarAlerta({
-      tipo: 'info', titulo: 'Como a tendência é calculada',
-      mensagem: 'Previsto = projeção por BM de cada insumo (nos BMs já fechados e redistribuídos, igual ao real). Real = NFs lançadas, no mês do BM. Tendência = real até o mês atual e, depois, o saldo do valor vigente na proporção do previsto dos meses restantes. Eixo em % do valor vigente; rótulos em mil/mi, como no relatório.',
-      fechavel: true,
-    }),
     filtros.elemento,
     area,
+    h('div', { class: 'ctc-text-xs ctc-text-subtle' }, 'Como a tendência é calculada: Previsto = projeção por BM de cada insumo (nos BMs já fechados e redistribuídos, igual ao real). Real = NFs lançadas, no mês do BM. Tendência = real até o mês atual e, depois, o saldo do valor vigente na proporção do previsto dos meses restantes.'),
   ];
 }
 
@@ -9224,8 +9225,27 @@ function paginaObra() {
     ],
   });
 
+  /* v1.105: prazo decorrido x consumido, em cima (o formulario vem depois) */
+  const ini = obra.inicio ? paraData(obra.inicio) : null;
+  const fimV = fimVigente() ? paraData(fimVigente()) : null;
+  const pPrazo = ini && fimV && fimV > ini ? Math.min(100, Math.max(0, ((paraData(hojeIso()) - ini) / (fimV - ini)) * 100)) : 0;
+  const prev = insumos.reduce((t, i) => t + valorVigente(i), 0);
+  const pCons = prev > 0 ? (somar(notas, 'valor') / prev) * 100 : 0;
+  const ritmo = criarPainel({
+    titulo: 'Prazo × consumido', icone: 'calendario', tag: 'contrato inteiro',
+    conteudo: h('div', { class: 'ctc-stack' },
+      criarBarras({ itens: [
+        { rotulo: 'Prazo decorrido', valor: pPrazo, variante: null },
+        { rotulo: 'Consumido (NFs)', valor: pCons, variante: pCons + 10 < pPrazo ? 'danger' : 'success' },
+      ], formato: 'percentual', casas: 1, maximo: 100 }),
+      h('span', { class: 'ctc-text-xs ctc-text-muted' }, pCons + 10 < pPrazo
+        ? `O consumo (${formatarPercentual(pCons)}) está abaixo do prazo decorrido (${formatarPercentual(pPrazo)}).`
+        : 'Consumo acompanhando o prazo.')),
+  }).elemento;
   return [
     alertaFicticio(),
+    vigencia,
+    ritmo,
     criarPainel({
       titulo: 'Informações da obra', icone: 'documento',
       acoes: [
@@ -9234,7 +9254,6 @@ function paginaObra() {
       ],
       conteudo: formulario.elemento,
     }).elemento,
-    vigencia,
     criarPainel({
       titulo: 'Aditivos', icone: 'calendario', semEspaco: true,
       tag: aditivos.length ? `${aditivos.length}` : null,
@@ -9313,6 +9332,10 @@ function paginaInsumos() {
       { campo: 'faturado', titulo: 'Faturado', tipo: 'moeda', total: 'soma' },
       { campo: 'saldo', titulo: 'Saldo a faturar', tipo: 'moeda', total: 'soma' },
       {
+        campo: 'avanco', titulo: 'Avanço (faturado)', ordenavel: false,
+        render: (_, l) => { const p = l.vigente > 0 ? (l.faturado / l.vigente) * 100 : 0; return h('div', { class: 'ctc-stack' }, criarProgresso({ percentual: p, variante: p > 100 ? 'danger' : null }), h('span', { class: 'ctc-text-xs ctc-text-muted' }, formatarPercentual(p))); },
+      },
+      {
         campo: 'acoes', titulo: '', ordenavel: false, classe: 'ctc-col--actions',
         render: (_, l) => botoesLinha([
           { icone: 'grafico', titulo: 'Ver projeção por BM', onClick: () => irParaProjecao() },
@@ -9333,7 +9356,11 @@ function paginaInsumos() {
     ativa: abaInsumos,
     onMudar: (id) => { abaInsumos = id; },
     abas: [
-      { id: 'lista', texto: 'Insumos', conteudo: () => h('div', { class: 'ctc-stack' }, alertaDistribuicao(), criarPainel({ titulo: 'Insumos', icone: 'tabela', semEspaco: true, conteudo: tabela.elemento }).elemento) },
+      { id: 'lista', texto: 'Insumos', conteudo: () => h('div', { class: 'ctc-stack' }, alertaDistribuicao(), criarPainel({ titulo: 'Insumos', icone: 'tabela', semEspaco: true, conteudo: tabela.elemento }).elemento,
+        /* v1.105: comparativo visual por insumo */
+        linhas.length ? h('div', { class: 'ctc-grid ctc-grid--2' },
+          criarPainel({ titulo: 'Faturado por insumo', icone: 'grafico', tag: 'R$ em NFs', conteudo: criarBarras({ itens: linhas.map((l) => ({ rotulo: l.nome, valor: l.faturado })), formato: 'moeda' }) }).elemento,
+          criarPainel({ titulo: 'Saldo a faturar por insumo', icone: 'moeda', tag: 'vigente − faturado', conteudo: criarBarras({ itens: linhas.map((l) => ({ rotulo: l.nome, valor: l.saldo, variante: l.saldo < 0 ? 'danger' : 'success' })), formato: 'moeda' }) }).elemento) : null) },
       { id: 'projecao', texto: 'Projeção por BM', conteudo: () => painelProjecaoBM() },
     ],
   });
@@ -12453,14 +12480,14 @@ function secaoNotasBoletos() {
           })),
         }]),
       },
-      /* v1.102: importa a planilha da propria base (NFs, itens e boletos novos) */
-      { texto: 'Importar base', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importa a planilha da base ("Exportar esta base" ou "Exportar tudo"): só NFs, itens e boletos novos', onClick: importarBaseFaturamento },
-      { texto: 'Importar NF', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar NF: XML, PDF ou planilha', onClick: abrirImportacaoNF },
-      { texto: 'Importar boletos', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar boletos (Excel, CSV ou PDF)', onClick: importarBoletos },
-      /* Novo terceiro e Novo pedido vieram das abas Terceiros e Pedidos e produtos (v1.72) */
-      { texto: 'Novo terceiro', icone: 'mais', variante: 'primary', tamanho: 'sm', apenasEdicao: true, onClick: () => abrirModalTerceiro() },
-      { texto: 'Novo pedido', icone: 'mais', variante: 'primary', tamanho: 'sm', apenasEdicao: true, onClick: () => abrirModalPedido() },
-      { texto: 'Novo boleto', icone: 'mais', variante: 'outline', tamanho: 'sm', apenasEdicao: true, onClick: () => abrirModalBoleto() },
+      {
+        texto: 'Importar…', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar base, NF ou boletos',
+        onClick: () => abrirEscolhaImportarBase(),
+      },
+      {
+        texto: 'Novo…', icone: 'mais', variante: 'outline', tamanho: 'sm', apenasEdicao: true, titulo: 'Novo boleto, pedido ou terceiro',
+        onClick: () => abrirEscolhaNovoBase(),
+      },
       { texto: 'Nova NF', icone: 'mais', variante: 'primary', tamanho: 'sm', apenasEdicao: true, onClick: () => abrirModalNota() },
     ],
     rodape: cfg.rodape,
@@ -13005,6 +13032,86 @@ function paginaVisaoGeral() {
   return montarPaginaBase(SECOES_BASE.filter((s) => ABAS_VISAO.includes(s.id)), 'visao');
 }
 
+
+/* v1.105: faixa de pendencias no Dashboard (clique leva a tela certa) */
+function faixaPendenciasFD() {
+  const aLancar = notas.filter((n) => !n.eclic);
+  const aguard = boletos.filter((b) => statusBoleto(b) === 'Aguardando comprovante');
+  const vence = boletos.filter((b) => prazoBoleto(b) === 'Vence em até 2 dias');
+  const baixos = pedidos.filter((p) => { const r = resumoPedido(p); return r.saldo > 0.005 && vn(p.valor) > 0 && r.saldo / vn(p.valor) < 0.1; });
+  const cartao = (cfg, pagina) => {
+    const k = criarKpi(cfg).elemento;
+    k.setAttribute('role', 'button');
+    k.setAttribute('tabindex', '0');
+    k.title = 'Clique para abrir';
+    k.addEventListener('click', () => appAtual && appAtual.navegar(pagina));
+    return k;
+  };
+  return h('div', { class: 'ctc-grid ctc-grid--4', 'data-fd': 'pendencias' },
+    cartao({ rotulo: 'NFs a lançar no e-clic', valor: formatarMoeda(somar(aLancar, 'valor')), sub: aLancar.length ? `${aLancar.length} nota(s) fiscal(is)` : 'tudo lançado', variante: aLancar.length ? 'warning' : 'success' }, 'base'),
+    cartao({ rotulo: 'Aguardando comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: aguard.length ? `${aguard.length} boleto(s) vencido(s) em aberto` : 'nenhum boleto pendente', variante: aguard.length ? 'danger' : 'success' }, 'base'),
+    cartao({ rotulo: 'Vencem em até 2 dias', valor: formatarMoeda(somar(vence, 'valor')), sub: vence.length ? `${vence.length} boleto(s)` : 'nenhum boleto', variante: vence.length ? 'warning' : 'success' }, 'base'),
+    cartao({ rotulo: 'Pedidos quase sem saldo', valor: String(baixos.length), sub: baixos.length ? baixos.slice(0, 3).map((p) => p.numero).join(' · ') : 'todos com folga (≥ 10%)', variante: baixos.length ? 'warning' : 'success' }, 'pedidos'));
+}
+
+/* v1.105: indicadores da propria pagina (Pedidos / Base) no lugar das duas pizzas do Dashboard */
+function kpisPaginaFD(pagina) {
+  const passa = (ped) => (!filtroBase.insumo || insumoDoPedido(ped)?.nome === filtroBase.insumo)
+    && (!filtroBase.terceiro || terceiroDoPedido(ped)?.nome === filtroBase.terceiro);
+  const peds = pedidos.filter(passa);
+  const ids = new Set(peds.map((p) => p.id));
+  const nfs = notas.filter((n) => ids.has(n.pedidoId));
+  const idsNf = new Set(nfs.map((n) => n.id));
+  const bols = boletos.filter((b) => idsNf.has(b.notaId));
+  const valor = somar(peds, 'valor');
+  const faturado = somar(nfs, 'valor');
+  const perc = valor > 0 ? (faturado / valor) * 100 : 0;
+  if (pagina === 'pedidos') {
+    const comSaldo = peds.filter((p) => resumoPedido(p).saldo > 0.005).length;
+    const nTer = new Set(peds.map((p) => terceiroDoPedido(p)?.id)).size;
+    return h('div', { class: 'ctc-grid ctc-grid--4', 'data-fd': 'indicadores' },
+      criarKpi({ rotulo: 'Pedidos de compra', valor: String(peds.length), sub: `${nTer} terceiro(s) · ${comSaldo} com saldo` }).elemento,
+      criarKpi({ rotulo: 'Valor dos pedidos', valor: formatarMoeda(valor), sub: `${produtos.filter((p) => ids.has(p.pedidoId)).length} produto(s) contratado(s)` }).elemento,
+      criarKpi({ rotulo: 'Faturado (NFs)', valor: formatarMoeda(faturado), sub: `${nfs.length} NF(s) · ${formatarPercentual(perc)} do valor`, progresso: { percentual: perc } }).elemento,
+      criarKpi({ rotulo: 'Saldo dos pedidos', valor: moedaLimpa(valor - faturado), sub: `${formatarPercentual(Math.max(0, 100 - perc))} ainda a faturar`, destaque: 'neutral' }).elemento);
+  }
+  const lanc = nfs.filter((n) => n.eclic);
+  const vL = somar(lanc, 'valor');
+  const pL = faturado > 0 ? (vL / faturado) * 100 : 0;
+  const pagos = bols.filter((b) => statusBoleto(b) === 'Pago');
+  const aguard = bols.filter((b) => statusBoleto(b) === 'Aguardando comprovante');
+  return h('div', { class: 'ctc-grid ctc-grid--4', 'data-fd': 'indicadores' },
+    criarKpi({ rotulo: 'Notas fiscais', valor: formatarMoeda(faturado), sub: `${nfs.length} NF(s) em ${new Set(nfs.map((n) => n.pedidoId)).size} pedido(s)` }).elemento,
+    criarKpi({ rotulo: 'Lançadas no e-clic', valor: formatarMoeda(vL), sub: `${lanc.length} NF(s) · ${formatarPercentual(pL)}`, variante: 'success', progresso: { percentual: pL, variante: 'success' } }).elemento,
+    criarKpi({ rotulo: 'A lançar no e-clic', valor: formatarMoeda(faturado - vL), sub: `${nfs.length - lanc.length} NF(s)`, variante: nfs.length - lanc.length ? 'warning' : null }).elemento,
+    criarKpi({ rotulo: 'Aguardando comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: `${aguard.length} boleto(s) · ${pagos.length} de ${bols.length} pagos`, variante: aguard.length ? 'danger' : 'success' }).elemento);
+}
+
+/* v1.105: janela de escolha (cartoes) para agrupar botoes parecidos */
+function escolherAcaoFD(titulo, opcoes) {
+  const modal = criarModal({
+    titulo, tamanho: 'md', destruirAoFechar: true,
+    conteudo: h('div', { class: 'ctc-grid ctc-grid--2' }, opcoes.map((o) => criarCard({
+      onClick: () => { modal.fechar(); o.onClick(); },
+      conteudo: h('div', { class: 'ctc-stack' },
+        h('div', { class: 'ctc-cluster' }, criarIcone(o.icone || 'mais', 20), h('span', { class: 'ctc-text-strong' }, o.texto)),
+        h('span', { class: 'ctc-text-sm ctc-text-muted' }, o.sub || '')),
+    }))),
+    acoes: [{ texto: 'Fechar', variante: 'outline' }],
+  });
+  modal.abrir();
+}
+const abrirEscolhaImportarBase = () => escolherAcaoFD('Importar', [
+  { texto: 'Importar base', icone: 'tabela', sub: 'Planilha de "Exportar esta base" ou "Exportar tudo": só NFs, itens e boletos novos.', onClick: importarBaseFaturamento },
+  { texto: 'Importar NF', icone: 'documento', sub: 'XML, PDF ou planilha da nota fiscal.', onClick: abrirImportacaoNF },
+  { texto: 'Importar boletos', icone: 'moeda', sub: 'Excel, CSV ou PDF do boleto.', onClick: importarBoletos },
+]);
+const abrirEscolhaNovoBase = () => escolherAcaoFD('Novo cadastro', [
+  { texto: 'Novo boleto', icone: 'moeda', sub: 'Boleto de uma NF já lançada.', onClick: () => abrirModalBoleto() },
+  { texto: 'Novo pedido', icone: 'documento', sub: 'Pedido de compra de um terceiro.', onClick: () => abrirModalPedido() },
+  { texto: 'Novo terceiro', icone: 'usuario', sub: 'Fornecedor ligado a um insumo.', onClick: () => abrirModalTerceiro() },
+]);
+
 function montarPaginaBase(secoes, pagina) {
   /* v1.82: a Visao geral nao tem a barra de pesquisa/insumo/terceiro: nenhum filtro escondido fica valendo */
   const semBarra = pagina === 'visao';
@@ -13016,7 +13123,8 @@ function montarPaginaBase(secoes, pagina) {
   let tabelaAtiva = null;
   let extrasAtivos = {};
   let buscaComum = '';
-  const resumo = h('div', {}, resumoBase());
+  const resumoPag = () => (pagina === 'pedidos' || pagina === 'base' ? kpisPaginaFD(pagina) : resumoBase());
+  const resumo = h('div', {}, resumoPag());
   const aplicar = () => {
     if (tabelaAtiva) tabelaAtiva.atualizarConsulta({ busca: buscaComum, filtros: { ...filtroBase, ...extrasAtivos } });
   };
@@ -13029,7 +13137,7 @@ function montarPaginaBase(secoes, pagina) {
     onMudar: (estado) => {
       buscaComum = estado.busca;
       filtroBase = { insumo: estado.filtros.insumo || '', terceiro: estado.filtros.terceiro || '' };
-      resumo.replaceChildren(resumoBase());
+      resumo.replaceChildren(resumoPag());
       aplicar();
     },
   });
@@ -13073,6 +13181,7 @@ function montarPaginaBase(secoes, pagina) {
   return [
     alertaFicticio(),
     semBarra ? null : barra.elemento,
+    pagina === 'visao' ? faixaPendenciasFD() : null,
     resumo,
     pagina === 'visao' ? blocoEvolucaoDashboard() : null,
     /* com uma secao so (Base de faturamento) mostra o conteudo direto, sem a linha de abas */
@@ -17572,20 +17681,25 @@ function salvarBaseJson() {
 }
 
 function paginaImportarExportar() {
-  const itemExport = (texto, icone, onClick, destaque = false) => criarBotao({
-    texto, icone, variante: destaque ? 'primary' : 'outline', onClick, bloco: true,
+  /* v1.105: exportacoes em cartoes (icone, nome e o que vem na planilha) */
+  const cartaoExport = (texto, icone, sub, onClick) => criarCard({
+    onClick,
+    conteudo: h('div', { class: 'ctc-stack' },
+      h('div', { class: 'ctc-cluster' }, criarIcone(icone, 20), h('span', { class: 'ctc-text-strong' }, texto)),
+      h('span', { class: 'ctc-text-xs ctc-text-muted' }, sub)),
   });
   const exportar = criarPainel({
     titulo: 'Exportar para Excel', icone: 'download',
     conteudo: h('div', { class: 'ctc-stack' },
-      h('p', { class: 'ctc-text-sm ctc-text-muted' }, '"Exportar tudo" gera uma planilha com todas as abas no mesmo formato aceito pela importação (exporte, edite e importe de volta). As demais opções exportam uma aba simples para consulta.'),
-      itemExport('Exportar tudo (planilha completa, todas as abas)', 'tabela', exportarTudoCompleto, true),
-      itemExport('Exportar insumos (atividades contratuais)', 'moeda', () => exportarInsumos()),
-      itemExport('Exportar projeção por BM', 'calendario', exportarProjecao),
-      itemExport('Exportar terceiros', 'tabela', () => exportarTerceiros()),
-      itemExport('Exportar pedidos e produtos', 'tabela', () => exportarPedidos()),
-      itemExport('Exportar notas fiscais e boletos', 'tabela', () => exportarNotasBoletos()),
-      itemExport('Exportar informações da obra e aditivos', 'configuracao', () => exportarObra())),
+      criarBotao({ texto: 'Exportar tudo (planilha completa, todas as abas)', icone: 'tabela', variante: 'primary', bloco: true, onClick: exportarTudoCompleto }),
+      h('p', { class: 'ctc-text-xs ctc-text-muted' }, 'Mesmo formato aceito pela importação: exporte, edite e importe de volta. Ou exporte só uma parte:'),
+      h('div', { class: 'ctc-grid ctc-grid--3' },
+        cartaoExport('Insumos', 'moeda', `${insumos.length} atividade(s) contratual(is)`, () => exportarInsumos()),
+        cartaoExport('Projeção por BM', 'calendario', `${mesesObra().length} BM(s) por insumo`, exportarProjecao),
+        cartaoExport('Terceiros', 'usuario', `${terceiros.length} fornecedor(es)`, () => exportarTerceiros()),
+        cartaoExport('Pedidos e produtos', 'documento', `${pedidos.length} pedido(s) · ${produtos.length} produto(s)`, () => exportarPedidos()),
+        cartaoExport('NFs e boletos', 'tabela', `${notas.length} NF(s) · ${boletos.length} boleto(s)`, () => exportarNotasBoletos()),
+        cartaoExport('Obra e aditivos', 'configuracao', `${aditivos.length} aditivo(s)`, () => exportarObra()))),
   }).elemento;
 
   const radio = (valor, texto) => h('label', { class: 'ctc-check' },
@@ -17649,7 +17763,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.104.0';
+const VERSAO_FD = '1.105.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -17854,7 +17968,7 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
         }))) return;
         sair();
       },
-      rodape: 'Faturamento Direto v1.104 · KZ App Standard v1.7',
+      rodape: 'Faturamento Direto v1.105 · KZ App Standard v1.7',
     },
     paginas: {
       tendencia: { titulo: 'Tendência', caminho: ['Principal'], render: paginaTendencia },
@@ -18124,6 +18238,8 @@ const BT = (texto, escopo) => () => {
   }
   return null;
 };
+/** Painel pelo titulo (v1.105). */
+const TITULO_PAINEL = (texto) => () => [...document.querySelectorAll('.ctc-main .ctc-panel')].find((pn) => fdNormA(fdTxtA(pn.querySelector('.ctc-panel__title') || pn)).startsWith(fdNormA(texto))) || null;
 /** Botao pelo title (icones sem texto). */
 const TITULO = (texto, escopo) => () => {
   const alvo = fdNormA(texto);
@@ -18623,6 +18739,7 @@ const J_TERCEIRO = AC.janela(() => abrirModalTerceiro());
 const J_PEDIDO = AC.janela(() => abrirModalPedido());
 const J_NOTA = AC.janela(() => abrirModalNota());
 const J_BOLETO = AC.janela(() => abrirModalBoleto());
+const J_ESC_IMPORTAR = AC.janela(() => abrirEscolhaImportarBase());
 const J_ADITIVO = AC.janela(() => abrirModalAditivo());
 const J_PED_DETALHE = AC.janela(() => { const p = pedidoExemploFD(); if (p) abrirPedido(p); });
 const J_PRODUTO = AC.janela(() => { const p = pedidoExemploFD(); if (p) abrirModalProduto(null, p); });
@@ -18660,6 +18777,7 @@ Object.assign(TOURS_FD, {
     { sel: SEL('#assist-btn'), tit: '💬 Assistente', txt: 'Este assistente: pergunte como fazer algo, o que faz um botão ou os números da obra.' },
   ] },
   dashboard: { t: 'Dashboard', passos: [
+    { pagina: 'visao', sel: SEL('.ctc-main [data-fd=pendencias]'), tit: 'Pendências', txt: 'NFs a lançar no e-clic, boletos aguardando comprovante, boletos que vencem em até 2 dias e pedidos quase sem saldo. <b>Verde</b> = em dia; amarelo/vermelho = atenção. Clique no cartão para abrir a tela.' },
     { pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tit: 'Faturamento direto — total dos insumos', txt: 'Pizza do <b>total dos insumos</b> (aba Insumos, com aditivos): quanto já foi <b>consumido</b> pelas NFs e o <b>saldo</b>. No centro, o % consumido. Embaixo, quanto já está em pedidos.' },
     { pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tit: 'Pedidos de compra', txt: 'Pizza do <b>total dos pedidos</b>: consumido pelas NFs e saldo a faturar.' },
     { pagina: 'visao', sel: SEL('.fd-arv'), tit: 'Árvore por insumo', txt: 'Começa fechada no insumo. Cada linha mostra <b>Total</b>, <b>Consumido (NFs)</b>, <b>Saldo</b> e a barra de <b>Avanço</b>.' },
@@ -18702,7 +18820,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Exportar', PAINEL_ABA), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
   ] },
   terceiro_novo: { t: 'Cadastrar um terceiro (fornecedor)', passos: [
-    { pagina: 'base', sel: BT('Novo terceiro'), edicao: true, tit: '➕ Novo terceiro', txt: 'Fica na <b>Base de faturamento</b> (Notas e boletos).' },
+    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo terceiro', txt: 'Na <b>Base de faturamento</b>, clique em <b>Novo…</b> e escolha <b>Novo terceiro</b>.' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê um PDF ou Excel (ex.: cartão CNPJ) e preenche os campos para você conferir.' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: CAMPO('Insumo'), tit: 'Insumo', txt: 'O insumo que esse terceiro fornece.', obrig: true, info: 'Escolha na lista (cadastre antes em Insumos).' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: CAMPO('Terceiro'), tit: 'Terceiro (fornecedor)', txt: 'Nome da empresa.', info: 'Razão social ou nome usado nas NFs.', ex: 'GERDAU AÇOS LONGOS S.A.', obrig: true },
@@ -18711,7 +18829,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o terceiro. Ele aparece no Dashboard dentro do insumo.' },
   ] },
   pedido_novo: { t: 'Cadastrar um pedido de compra', passos: [
-    { pagina: 'base', sel: BT('Novo pedido'), edicao: true, tit: '➕ Novo pedido', txt: 'Na <b>Base de faturamento</b>. Também dá pelo <b>+ Pedido</b> na faixa de cada terceiro em Pedidos e produtos.' },
+    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo pedido', txt: 'Na <b>Base de faturamento</b>, clique em <b>Novo…</b> e escolha <b>Novo pedido</b>. Também dá pelo <b>+ Pedido</b> na faixa de cada terceiro em Pedidos e produtos.' },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê o PDF ou Excel do pedido de compra e preenche os dados para conferência.' },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: CAMPO('Terceiro'), tit: 'Terceiro · insumo', txt: 'O fornecedor do pedido (e com ele o insumo).', obrig: true },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: CAMPO('Nº do pedido'), tit: 'Nº do pedido de compra', txt: 'O número real do pedido.', ex: '3200332349', obrig: true },
@@ -18731,6 +18849,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'pedidos', janela: true, antes: J_PRODUTO, sel: BT('Incluir produto', 'modal'), edicao: true, tit: 'Incluir produto', txt: 'O valor do pedido passa a somar este produto.' },
   ] },
   pedidos_tela: { t: 'Tela Pedidos e produtos', passos: [
+    { pagina: 'pedidos', sel: SEL('.ctc-main [data-fd=indicadores]'), tit: 'Indicadores dos pedidos', txt: 'Quantos pedidos, valor total, faturado (com a barra de avanço) e o <b>saldo</b>. Seguem os filtros de insumo e terceiro.' },
     { pagina: 'pedidos', sel: SEL('.ctc-main .ctc-filterbar'), tit: 'Pesquisa e filtros', txt: 'Pesquise por pedido, terceiro, produto ou NF e filtre por insumo e terceiro.' },
     { pagina: 'pedidos', sel: () => { const th = [...document.querySelectorAll('.ctc-main thead th')].find((x) => /Situação/.test(x.textContent)); return th ? th.querySelector('.fd-filtro-btn') : null; }, tit: '▼ Filtro das colunas', txt: 'Cada coluna do pedido tem o ▼ (como no Excel): ordenar, pesquisar e marcar valores. Na <b>Situação</b>: OK, Sem saldo, Excedido, Distrato solicitado, Distratado ou Sem produtos. Os produtos acompanham o pedido; <b>Limpar filtros</b> tira tudo.' },
     { pagina: 'pedidos', sel: SEL('.ctc-main tr.ctc-row--level-1'), tit: 'Faixa do terceiro', txt: 'Agrupa os pedidos do terceiro com o total, o faturado e o saldo. O <b>+ Pedido</b> cria um pedido para ele.' },
@@ -18767,7 +18886,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_NOTA, sel: BT('Lançar NF', 'modal'), edicao: true, tit: 'Lançar NF', txt: 'Grava a NF: ela abate as quantidades e o saldo do pedido e entra no consumido do insumo.' },
   ] },
   boleto_novo: { t: 'Lançar um boleto', passos: [
-    { pagina: 'base', sel: BT('Novo boleto'), edicao: true, tit: '➕ Novo boleto', txt: 'Na <b>Base de faturamento</b> (ou dentro da NF). É preciso lançar a NF antes.' },
+    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo boleto', txt: 'Na <b>Base de faturamento</b>, clique em <b>Novo…</b> e escolha <b>Novo boleto</b> (ou lance dentro da NF). É preciso lançar a NF antes.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê o PDF/Excel do boleto e preenche os dados.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nota fiscal'), tit: 'Nota fiscal', txt: 'A NF que o boleto paga.', obrig: true },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nº doc'), tit: 'Nº doc. boleto', txt: 'Número do documento.' },
@@ -18778,14 +18897,15 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: BT('Lançar boleto', 'modal'), edicao: true, tit: 'Lançar boleto', txt: 'Grava o boleto ligado à NF.' },
   ] },
   base_tela: { t: 'Base de faturamento (Notas e boletos)', passos: [
+    { pagina: 'base', sel: SEL('.ctc-main [data-fd=indicadores]'), tit: 'Indicadores da base', txt: 'Total das NFs, quanto já foi <b>lançado no e-clic</b>, quanto falta lançar e os boletos <b>aguardando comprovante</b>. Seguem os filtros da tabela.' },
     { pagina: 'base', sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Tabela de notas e boletos', txt: 'Tudo em colunas: pedido, terceiro, insumo, NF, produtos, valores, REIDI, DIFAL, e-clic, boleto, vencimento e status.' },
     { pagina: 'base', sel: SEL('.fd-filtro-btn'), tit: '▼ Filtro estilo Excel', txt: 'Cada coluna tem o ▼: ordenar A–Z/Z–A, pesquisar e marcar os valores que quer ver. Coluna filtrada fica laranja.' },
     { pagina: 'base', sel: BT('Limpar filtros'), tit: 'Limpar filtros', txt: 'Tira todos os filtros e a ordenação das colunas.' },
     { pagina: 'base', sel: BT('Exportar esta base'), tit: 'Exportar esta base', txt: 'Exporta para o Excel do jeito que está na tela (com filtros e ordem).' },
-    { pagina: 'base', sel: BT('Importar base'), edicao: true, tit: 'Importar base', txt: 'Importa a planilha da própria base (Exportar esta base ou Exportar tudo): só entram NFs, itens e boletos que ainda não existem.' },
-    { pagina: 'base', sel: BT('Importar NF'), edicao: true, tit: 'Importar NF', txt: 'Importa NFs por arquivo (XML/PDF) ou várias por planilha.' },
-    { pagina: 'base', sel: BT('Importar boletos'), edicao: true, tit: 'Importar boletos', txt: 'Importa boletos de uma planilha.' },
-    { pagina: 'base', sel: BT('Novo terceiro'), edicao: true, tit: 'Novo terceiro / Novo pedido / Novo boleto / Nova NF', txt: 'Atalhos para cadastrar cada item da base.' },
+    { pagina: 'base', sel: BT('Importar…'), edicao: true, tit: 'Importar…', txt: 'Abre a escolha: <b>Importar base</b> (planilha da própria base: só entram NFs, itens e boletos novos), <b>Importar NF</b> (XML/PDF ou planilha) e <b>Importar boletos</b>.' },
+    { pagina: 'base', janela: true, antes: J_ESC_IMPORTAR, sel: BT('Importar base', 'modal'), edicao: true, tit: 'Importar base', txt: 'Planilha de <b>Exportar esta base</b> ou de <b>Exportar tudo</b>. Mostra o resumo antes de confirmar.' },
+    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: 'Novo…', txt: 'Abre a escolha: <b>Novo boleto</b>, <b>Novo pedido</b> e <b>Novo terceiro</b>.' },
+    { pagina: 'base', sel: BT('Nova NF'), edicao: true, tit: 'Nova NF', txt: 'Lança uma nota fiscal (a ação mais usada fica com um clique).' },
   ] },
   obra: { t: 'Obra e aditivos', passos: [
     { pagina: 'obra', sel: CAMPO('Nome da obra'), tit: 'Nome da obra', txt: 'Aparece no cabeçalho, nos relatórios e na tela de boas-vindas.' },
@@ -18847,6 +18967,8 @@ const AJUDA_FD = {
   assistente: { grupo: 'Cabeçalho e menu', t: 'Assistente', p: 'assistente chat perguntas ajuda', f: 'Abre este assistente: responde como fazer algo, o que faz cada botão, mostra o passo a passo na tela e os números da obra.', onde: 'Canto inferior esquerdo, em todas as telas.', sel: SEL('#assist-btn') },
   sair: { grupo: 'Cabeçalho e menu', t: 'Sair/Trocar', p: 'sair trocar perfil logout tela inicial', f: 'Volta à tela inicial para trocar de perfil ou de base, sem recarregar a página. Com alterações não salvas, pergunta antes de sair.', onde: '☰ Menu, no final.', menu: true, antes: AC.menu, sel: MENU_TXT('Sair/Trocar'), tour: 'sair' },
   /* Dashboard */
+  pendencias: { grupo: 'Dashboard', t: 'Pendências (cartões do topo)', p: 'pendencias pendente atencao alerta eclic lancar boleto vencido comprovante vencer pedido sem saldo', f: 'Quatro cartões no topo do Dashboard: <b>NFs a lançar no e-clic</b>, <b>boletos aguardando comprovante</b> (em aberto e vencidos), <b>boletos que vencem em até 2 dias</b> e <b>pedidos quase sem saldo</b> (menos de 10%). Verde = em dia; amarelo/vermelho = atenção. Clique no cartão para abrir a tela.', onde: 'Dashboard, logo no topo.', pagina: 'visao', sel: SEL('.ctc-main [data-fd=pendencias]') },
+  prazo_consumido: { grupo: 'Obra e aditivos', t: 'Prazo × consumido', p: 'prazo decorrido consumido ritmo atraso andamento contrato', f: 'Compara o <b>prazo decorrido</b> da obra (até o fim vigente) com o <b>consumido</b> em NFs sobre o previsto. A barra do consumido fica vermelha quando está mais de 10 pontos abaixo do prazo.', onde: 'Obra e aditivos, logo abaixo dos números da vigência.', pagina: 'obra', sel: TITULO_PAINEL('Prazo × consumido') },
   pizza_insumos: { grupo: 'Dashboard', t: 'Gráfico Faturamento direto — total dos insumos', p: 'grafico pizza total insumos faturamento direto consumido saldo', f: 'Mostra o total dos insumos (valor da aba Insumos, com aditivos), quanto já foi <b>consumido</b> pelas NFs e o <b>saldo</b>, com % e valor. No centro, o % consumido; embaixo, quanto já está em pedidos.', onde: 'Dashboard, em cima à esquerda.', pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tour: 'dashboard' },
   pizza_pedidos: { grupo: 'Dashboard', t: 'Gráfico Pedidos de compra', p: 'grafico pizza pedidos compra consumido saldo', f: 'Mostra o total dos pedidos, quanto as NFs já consumiram e o saldo a faturar, com % e valor.', onde: 'Dashboard, em cima à direita.', pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tour: 'dashboard' },
   arvore: { grupo: 'Dashboard', t: 'Árvore insumo › fornecedor › pedido', p: 'arvore visao geral insumo fornecedor pedido abrir fechar', f: 'Começa fechada no insumo. Clicando na linha abre os fornecedores (faixa verde) e depois os pedidos. Cada nível mostra total, consumido (NFs), saldo e a barra de avanço.', onde: 'Dashboard, embaixo dos gráficos.', pagina: 'visao', sel: SEL('.fd-arv'), tour: 'dashboard' },
@@ -18875,13 +18997,13 @@ const AJUDA_FD = {
   distrato: { grupo: 'Pedidos e produtos', t: 'Distrato de saldo', p: 'distrato saldo pedido cancelar encerrar', f: 'Registra a solicitação de distrato do saldo do pedido (status SOLICITADO) e gera o PDF. O saldo só sai do pedido e volta para o insumo quando o distrato é <b>APROVADO</b>.', onde: 'Dentro do pedido.', edicao: true, pagina: 'pedidos', janela: true, antes: J_PED_DETALHE, sel: BT('Distrato de saldo', 'modal'),
     telas: [{ h: 'Como registrar', passos: ['Abra o pedido e clique em <b>Distrato de saldo</b>.', 'Informe nº do distrato, data e motivo.', 'Escreva a descrição ou use <b>Gerar descrição automática</b> / <b>Melhorar meu texto</b>.', 'Salve e gere o <b>PDF do distrato</b>.', 'Depois, na faixa do distrato no pedido: <b>Aprovar</b>, <b>Reprovar</b>, <b>Voltar para solicitado</b> ou <b>Excluir solicitação</b>.'], aviso: 'Enquanto estiver SOLICITADO o saldo continua no pedido.' }] },
   /* Base de faturamento */
-  novo_terceiro: { grupo: 'Base de faturamento', t: 'Novo terceiro', p: 'novo terceiro fornecedor cadastrar', f: 'Cadastra um terceiro (fornecedor) ligado a um insumo: nome, CNPJ e UF do emissor.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Novo terceiro'), tour: 'terceiro_novo' },
-  novo_pedido: { grupo: 'Base de faturamento', t: 'Novo pedido', p: 'novo pedido compra cadastrar', f: 'Cadastra um pedido de compra (terceiro, número, data, REIDI, UFs e DIFAL). Depois inclua os produtos.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Novo pedido'), tour: 'pedido_novo' },
+  novo_terceiro: { grupo: 'Base de faturamento', t: 'Novo terceiro', p: 'novo terceiro fornecedor cadastrar', f: 'Cadastra um terceiro (fornecedor) ligado a um insumo: nome, CNPJ e UF do emissor.', onde: 'Base de faturamento › Novo…', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'terceiro_novo' },
+  novo_pedido: { grupo: 'Base de faturamento', t: 'Novo pedido', p: 'novo pedido compra cadastrar', f: 'Cadastra um pedido de compra (terceiro, número, data, REIDI, UFs e DIFAL). Depois inclua os produtos.', onde: 'Base de faturamento › Novo… (ou + Pedido em Pedidos e produtos).', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'pedido_novo' },
   nova_nf: { grupo: 'Base de faturamento', t: 'Nova NF', p: 'nova nf nota fiscal lancar', f: 'Lança uma nota fiscal ligada a um pedido: número, data, BM, valor, quantidades por produto, REIDI, DIFAL e GRD do e-clic.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Nova NF'), tour: 'nf_nova' },
-  novo_boleto: { grupo: 'Base de faturamento', t: 'Novo boleto', p: 'novo boleto lancar', f: 'Lança um boleto de uma NF: número, valor, vencimento, pagamento e status.', onde: 'Base de faturamento, barra de cima, e dentro da NF.', edicao: true, pagina: 'base', sel: BT('Novo boleto'), tour: 'boleto_novo' },
-  importar_nf: { grupo: 'Base de faturamento', t: 'Importar NF', p: 'importar nf xml pdf varias planilha', f: 'Importa NFs por arquivo (XML/PDF, uma a uma com conferência) ou várias de uma vez por planilha.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Importar NF') },
-  importar_base: { grupo: 'Base de faturamento', t: 'Importar base', p: 'importar base planilha excel notas boletos itens', f: 'Importa a planilha da própria base (a de <b>Exportar esta base</b> ou a de <b>Exportar tudo</b>). Só entram NFs, itens e boletos que ainda não existem; o pedido precisa estar cadastrado. Mostra o resumo antes de confirmar.', onde: 'Base de faturamento.', edicao: true, pagina: 'base', sel: BT('Importar base') },
-  importar_boletos: { grupo: 'Base de faturamento', t: 'Importar boletos', p: 'importar boletos planilha', f: 'Importa boletos de uma planilha (informe o Nº NF e, se a NF se repetir, o Nº Pedido).', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Importar boletos') },
+  novo_boleto: { grupo: 'Base de faturamento', t: 'Novo boleto', p: 'novo boleto lancar', f: 'Lança um boleto de uma NF: número, valor, vencimento, pagamento e status.', onde: 'Base de faturamento › Novo…, e dentro da NF.', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'boleto_novo' },
+  importar_nf: { grupo: 'Base de faturamento', t: 'Importar NF', p: 'importar nf xml pdf varias planilha', f: 'Importa NFs por arquivo (XML/PDF, uma a uma com conferência) ou várias de uma vez por planilha.', onde: 'Base de faturamento › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
+  importar_base: { grupo: 'Base de faturamento', t: 'Importar base', p: 'importar base planilha excel notas boletos itens', f: 'Importa a planilha da própria base (a de <b>Exportar esta base</b> ou a de <b>Exportar tudo</b>). Só entram NFs, itens e boletos que ainda não existem; o pedido precisa estar cadastrado. Mostra o resumo antes de confirmar.', onde: 'Base de faturamento › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
+  importar_boletos: { grupo: 'Base de faturamento', t: 'Importar boletos', p: 'importar boletos planilha', f: 'Importa boletos de uma planilha (informe o Nº NF e, se a NF se repetir, o Nº Pedido).', onde: 'Base de faturamento › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
   filtro_excel: { grupo: 'Base de faturamento', t: '▼ Filtro da coluna', p: 'filtro coluna excel ordenar marcar valores seta', f: 'Abre o filtro estilo Excel da coluna: ordenar A–Z/Z–A (ou menor/maior), pesquisar e marcar os valores que quer ver. A coluna filtrada fica laranja.', onde: 'No título de cada coluna da Base de faturamento.', pagina: 'base', sel: SEL('.fd-filtro-btn') },
   limpar_filtros: { grupo: 'Base de faturamento', t: 'Limpar filtros', p: 'limpar filtros ordenacao', f: 'Tira todos os filtros e a ordenação das colunas.', onde: 'Base de faturamento.', pagina: 'base', sel: BT('Limpar filtros') },
   exportar_base: { grupo: 'Base de faturamento', t: 'Exportar esta base', p: 'exportar base excel filtros', f: 'Exporta para o Excel a base como está na tela (com os filtros e a ordem).', onde: 'Base de faturamento.', pagina: 'base', sel: BT('Exportar esta base') },
