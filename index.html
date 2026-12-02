@@ -7402,7 +7402,29 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.95.0
+   Versao: 1.104.0
+   1.104.0: Painel do mes: detalhamento do BM escolhido (Notas do BM com e-clic e boleto, Por insumo,
+            Por terceiro e Proximo BM previsto); clique na NF abre; exportar notas do BM.
+   1.103.0: Relatorios: coluna "Via assinada" mostra a data em que a NF foi lancada no e-clic no
+            lugar do "Sim" (sem data cadastrada: Sim).
+   1.102.0: Base de faturamento: botao "Importar base" (planilha de "Exportar esta base" ou de
+            "Exportar tudo"); so adiciona NFs, itens e boletos novos, com resumo antes de confirmar.
+   1.101.0: Boleto em aberto com vencimento passado: o status "Vencido" (no app) e "Atrasado" (nos
+            relatorios) passa a se chamar "Aguardando comprovante".
+   1.100.0: Apresentacao FD por terceiro (PowerPoint e PDF) com as regras do relatorio para o cliente:
+            consumido/saldo/% so com NFs lancadas no e-clic (capa, atividades, resumo, grafico,
+            estimado x consumido e slides dos pedidos; NFs a lancar seguem listadas) e ultimo slide
+            com o texto do REIDI (opcao + botao "Alterar texto do REIDI").
+   1.99.0: Capa do relatorio para o cliente no modelo da apresentacao: consumido (NFs e-clic) em
+           destaque e, abaixo, total das NFs emitidas com a abertura lancadas x a lancar (visual
+           suave). A capa da apresentacao segue o mesmo modelo.
+   1.98.0: Relatorio para o cliente: consumido/saldo/% (capa, visao por pedido, atividades, grafico e
+           pedidos) contam so NFs lancadas no e-clic; NFs a lancar seguem na relacao. Texto do REIDI ao
+           fim, com botao "Alterar texto do REIDI" (salvo na obra). O controle nao muda.
+   1.97.0: Notas / Cargas a receber: escolha dos terceiros no painel; previsao sem o texto da
+           situacao (a cor fica, com legenda).
+   1.96.0: Gerar relatorios: PDF "Notas / Cargas a receber" (NFs nao assinadas no e-clic: nota,
+           terceiro, produtos e previsao de chegada de 2 a 4 dias apos a emissao).
    1.95.0: Apresentacao: pagina inicial ja abre a "Abertura do consumido (e-clic)" (lancadas x nao
            lancadas); Atividades: "Saldo a contratar" vira "Saldo" (previsto − consumido em NF);
            "Consumido do mes" vira "Estimado x Consumido" (projecao por insumo) + slide "Estimado"
@@ -7954,7 +7976,7 @@ const UF_SUL_SUDESTE_EXCETO_ES = ['SP', 'RJ', 'MG', 'PR', 'SC', 'RS'];
 const MODOS_PRAZO = ['Dias corridos', 'Dias úteis'];
 const TIPOS_ADITIVO = ['Prazo', 'Valor', 'Prazo e valor'];
 const STATUS_BOLETO = ['Em aberto', 'Pago', 'Cancelado', 'Em contestação'];
-const VARIANTE_BOLETO = { 'Em aberto': 'info', Pago: 'success', Vencido: 'danger', Cancelado: 'neutral', 'Em contestação': 'warning' };
+const VARIANTE_BOLETO = { 'Em aberto': 'info', Pago: 'success', 'Aguardando comprovante': 'danger', Cancelado: 'neutral', 'Em contestação': 'warning' };
 const VARIANTE_NF = { Conferida: 'success', 'Sem itens': 'neutral', Divergente: 'warning', 'Item sem pedido': 'danger', 'Excede pedido': 'danger' };
 
 /* Estado em memoria */
@@ -8590,7 +8612,7 @@ function analisarNota(nf) {
 function statusBoleto(b) {
   if (b.status === 'Cancelado') return 'Cancelado';
   if (b.pagamento) return 'Pago';
-  if (b.status === 'Em aberto' && b.vencimento && formatarData(b.vencimento, 'iso') < hojeIso()) return 'Vencido';
+  if (b.status === 'Em aberto' && b.vencimento && formatarData(b.vencimento, 'iso') < hojeIso()) return 'Aguardando comprovante';
   return b.status || 'Em aberto';
 }
 
@@ -8666,7 +8688,7 @@ const COLUNA_CODIGO = {
  * Tendencia: real ate o mes de referencia; depois, o saldo (valor vigente - real)
  * redistribuido na proporcao do previsto dos meses restantes.
  */
-function serieTendencia(lista) {
+function serieTendencia(lista, { soEclic = false } = {}) {
   const meses = mesesObra();
   const n = meses.length;
   const prev = new Array(n).fill(0);
@@ -8679,6 +8701,7 @@ function serieTendencia(lista) {
   });
   const ids = new Set(lista.map((i) => i.id));
   notas.forEach((nf) => {
+    if (soEclic && !nf.eclic) return;   /* v1.98: relatorio para o cliente */
     const ins = insumoDaNota(nf);
     if (!ins || !ids.has(ins.id)) return;
     const i = meses.indexOf(mesDaNota(nf));
@@ -9659,6 +9682,126 @@ function importarProjecao() {
   });
 }
 
+
+/* ---- v1.104: detalhamento do BM escolhido no Painel do mes ----
+   Abas: Notas do BM (as NFs que compoem o consumido), Por insumo (previsto x consumido),
+   Por terceiro e Previsto do proximo BM. Clique numa NF para abrir. */
+let abaDetalheBm = 'notas';
+
+function detalheBmPainel(c) {
+  const mes = c.meses[c.idx];
+  const rotBm = c.rotulo(c.idx);
+  const nfs = ordenar(notas.filter((n) => mesDaNota(n) === mes), [{ campo: 'data', direcao: 'asc', tipo: 'data' }, { campo: 'numero' }]);
+  const total = somar(nfs, 'valor');
+  const lanc = nfs.filter((n) => n.eclic);
+  const situacaoBoletos = (nf) => {
+    const bs = boletosDaNota(nf.id);
+    if (!bs.length) return 'Sem boleto';
+    const ordem = ['Aguardando comprovante', 'Em contestação', 'Vence em até 2 dias', 'A vencer', 'Pago', 'Cancelado'];
+    return bs.map(prazoBoleto).sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b))[0];
+  };
+  const linhasNf = nfs.map((nf) => {
+    const ped = pedidoPorId(nf.pedidoId);
+    return {
+      nf, numero: nf.numero, data: nf.data, terceiro: terceiroDoPedido(ped)?.nome || '—', insumo: insumoDaNota(nf)?.nome || '—',
+      pedido: ped?.numero || '—', valor: vn(nf.valor), eclic: nf.eclic ? (nf.eclicData ? formatarData(nf.eclicData) : 'Sim') : 'A lançar',
+      boleto: situacaoBoletos(nf),
+    };
+  });
+
+  const exportar = () => exportarPlanilha(`notas-${rotBm.replace(/\W+/g, '-')}-${carimboArquivo()}`, [{
+    nome: `Notas ${rotBm.split(' · ')[0]}`,
+    cabecalho: ['Nº NF', 'Emissão', 'Terceiro', 'Insumo', 'Nº Pedido', 'Valor NF', 'e-clic', 'Boleto'],
+    linhas: linhasNf.map((l) => [l.numero, dataTexto(l.data), l.terceiro, l.insumo, l.pedido, l.valor, l.eclic, l.boleto]),
+  }]);
+
+  const abaNotas = () => h('div', { class: 'ctc-stack' },
+    h('div', { class: 'ctc-toolbar' },
+      h('span', { class: 'ctc-text-sm ctc-text-muted' },
+        `${nfs.length} NF(s) · ${formatarMoeda(total)} · lançadas no e-clic: ${lanc.length} · ${formatarMoeda(somar(lanc, 'valor'))} · a lançar: ${nfs.length - lanc.length} · ${formatarMoeda(total - somar(lanc, 'valor'))}`),
+      h('span', { class: 'ctc-spacer' }),
+      nfs.length ? botaoFD({ texto: 'Exportar notas do BM', icone: 'download', variante: 'ghost', tamanho: 'sm', onClick: exportar }) : null),
+    criarTabela({
+      dados: linhasNf, compacta: true, listrada: true, altura: 'auto',
+      vazio: { titulo: `Nenhuma NF no ${rotBm}`, mensagem: 'O BM da NF vem do campo BM (ou da data de emissão).' },
+      onLinhaClick: (l) => abrirModalNota(l.nf),
+      colunas: [
+        { campo: 'numero', titulo: 'Nº NF', render: (v) => h('b', {}, v) },
+        { campo: 'data', titulo: 'Emissão', tipo: 'data' },
+        { campo: 'terceiro', titulo: 'Terceiro' },
+        { campo: 'insumo', titulo: 'Insumo' },
+        { campo: 'pedido', titulo: 'Pedido' },
+        { campo: 'valor', titulo: 'Valor NF', tipo: 'moeda', total: 'soma' },
+        { campo: 'eclic', titulo: 'e-clic', render: (v) => criarBadge({ texto: v, variante: v === 'A lançar' ? 'warning' : 'success' }) },
+        { campo: 'boleto', titulo: 'Boleto', render: (v) => criarBadge({ texto: v, variante: v === 'Sem boleto' ? 'warning' : VARIANTE_PRAZO[v] }) },
+      ],
+    }).elemento);
+
+  const abaInsumos = () => {
+    const dados = insumos.map((ins) => {
+      const prev = c.prevPorInsumo.get(ins.id)[c.idx] || 0;
+      const real = c.realPorInsumo.get(ins.id)[c.idx] || 0;
+      return { insumo: ins.nome, prev, real, dif: real - prev, perc: prev > 0 ? (real / prev) * 100 : null, n: nfs.filter((n) => insumoDaNota(n)?.id === ins.id).length };
+    }).filter((l) => l.prev > 0.004 || l.real > 0.004);
+    return criarTabela({
+      dados, compacta: true, listrada: true, altura: 'auto',
+      vazio: { titulo: 'Nada previsto nem consumido neste BM' },
+      colunas: [
+        { campo: 'insumo', titulo: 'Insumo' },
+        { campo: 'prev', titulo: 'Previsto no BM', tipo: 'moeda', total: 'soma' },
+        { campo: 'real', titulo: 'Consumido (NFs)', tipo: 'moeda', total: 'soma' },
+        { campo: 'dif', titulo: 'Diferença', tipo: 'moeda', total: 'soma', render: (v) => h('span', { class: v > 0.004 ? 'ctc-text-danger' : v < -0.004 ? 'ctc-text-success' : '' }, formatarMoeda(v)) },
+        { campo: 'perc', titulo: '% do previsto', render: (v) => (v == null ? '—' : formatarPercentual(v)) },
+        { campo: 'n', titulo: 'NFs', tipo: 'numero', total: 'soma' },
+      ],
+    }).elemento;
+  };
+
+  const abaTerceiros = () => {
+    const mapa = new Map();
+    nfs.forEach((nf) => {
+      const ter = terceiroDoPedido(pedidoPorId(nf.pedidoId));
+      const k = ter?.id || '—';
+      if (!mapa.has(k)) mapa.set(k, { terceiro: ter?.nome || '—', n: 0, valor: 0, lanc: 0, aLancar: 0 });
+      const l = mapa.get(k);
+      l.n += 1; l.valor += vn(nf.valor);
+      if (nf.eclic) l.lanc += vn(nf.valor); else l.aLancar += vn(nf.valor);
+    });
+    return criarTabela({
+      dados: ordenar([...mapa.values()], 'valor', 'desc'), compacta: true, listrada: true, altura: 'auto',
+      vazio: { titulo: `Nenhuma NF no ${rotBm}` },
+      colunas: [
+        { campo: 'terceiro', titulo: 'Terceiro' },
+        { campo: 'n', titulo: 'NFs', tipo: 'numero', total: 'soma' },
+        { campo: 'valor', titulo: 'Valor das NFs', tipo: 'moeda', total: 'soma' },
+        { campo: 'lanc', titulo: 'Lançado no e-clic', tipo: 'moeda', total: 'soma' },
+        { campo: 'aLancar', titulo: 'A lançar', tipo: 'moeda', total: 'soma' },
+      ],
+    }).elemento;
+  };
+
+  const temProximo = c.idx + 1 < c.n;
+  const abaProximo = () => (temProximo ? criarTabela({
+    dados: insumos.map((ins) => ({ insumo: ins.nome, prev: c.prevPorInsumo.get(ins.id)[c.idx + 1] || 0 })).filter((l) => l.prev > 0.004),
+    compacta: true, listrada: true, altura: 'auto',
+    vazio: { titulo: `Nada previsto no ${c.rotulo(c.idx + 1)}` },
+    colunas: [{ campo: 'insumo', titulo: 'Insumo' }, { campo: 'prev', titulo: `Previsto · ${c.rotulo(c.idx + 1)}`, tipo: 'moeda', total: 'soma' }],
+  }).elemento : criarAlerta({ tipo: 'info', mensagem: 'Este é o último BM da obra.' }));
+
+  return h('div', { class: 'ctc-stack' },
+    h('h4', { class: 'ctc-text-strong' }, `Detalhamento · ${rotBm}`),
+    criarAbas({
+      ativa: abaDetalheBm,
+      onMudar: (id) => { abaDetalheBm = id; },
+      abas: [
+        { id: 'notas', texto: `Notas do BM (${nfs.length})`, conteudo: abaNotas },
+        { id: 'insumos', texto: 'Por insumo', conteudo: abaInsumos },
+        { id: 'terceiros', texto: 'Por terceiro', conteudo: abaTerceiros },
+        { id: 'proximo', texto: 'Próximo BM (previsto)', conteudo: abaProximo },
+      ],
+    }).elemento);
+}
+
 /* ---- tela ---- */
 
 function painelProjecaoBM() {
@@ -9767,7 +9910,7 @@ function painelProjecaoBM() {
     ].filter(Boolean);
 
     area.replaceChildren(
-      criarPainel({ titulo: 'Painel do mês', icone: 'calendario', acoes: [seletorMes], conteudo: cartoes }).elemento,
+      criarPainel({ titulo: 'Painel do mês', icone: 'calendario', acoes: [seletorMes], conteudo: h('div', { class: 'ctc-stack' }, cartoes, detalheBmPainel(c)) }).elemento,
       ...avisos,
       criarPainel({
         titulo: 'Projeção por BM', icone: 'tabela', semEspaco: true, acoes,
@@ -11722,7 +11865,7 @@ function abrirModalBoleto(bol = null, notaId = '', { arquivoInicial = null } = {
       { nome: 'valor', rotulo: 'Valor do boleto (R$)', tipo: 'moeda', dica: 'Opcional; usado nos totais em aberto.' },
       { nome: 'vencimento', rotulo: 'Vencimento', tipo: 'data', obrigatorio: true },
       { nome: 'pagamento', rotulo: 'Pagamento', tipo: 'data', dica: 'Com data de pagamento, o status passa a Pago.' },
-      { nome: 'status', rotulo: 'Status', tipo: 'select', opcoes: STATUS_BOLETO, obrigatorio: true, dica: '"Vencido" é automático: em aberto e vencimento passado.' },
+      { nome: 'status', rotulo: 'Status', tipo: 'select', opcoes: STATUS_BOLETO, obrigatorio: true, dica: '"Aguardando comprovante" é automático: em aberto e vencimento passado.' },
       { nome: 'grdsTexto', rotulo: 'Nº GRD', dica: 'Várias: separe por ;' },
       { nome: 'observacoes', rotulo: 'Observações', tipo: 'textarea', larguraTotal: true },
     ],
@@ -11895,7 +12038,7 @@ function dadosFicha(tipo, chave) {
     const nfs = [...new Set(itens.map((l) => l.nf))];
     const fat = somar(nfs, 'valor');
     const bols = nfs.flatMap((nf) => boletosDaNota(nf.id));
-    const abertos = bols.filter((x) => ['Em aberto', 'Vencido', 'Em contestação'].includes(statusBoleto(x)));
+    const abertos = bols.filter((x) => ['Em aberto', 'Aguardando comprovante', 'Em contestação'].includes(statusBoleto(x)));
     const porProd = new Map();
     itens.filter((l) => l.tipo !== 'vazia').forEach((l) => {
       const k = chaveNomeProduto(l);
@@ -12310,6 +12453,8 @@ function secaoNotasBoletos() {
           })),
         }]),
       },
+      /* v1.102: importa a planilha da propria base (NFs, itens e boletos novos) */
+      { texto: 'Importar base', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importa a planilha da base ("Exportar esta base" ou "Exportar tudo"): só NFs, itens e boletos novos', onClick: importarBaseFaturamento },
       { texto: 'Importar NF', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar NF: XML, PDF ou planilha', onClick: abrirImportacaoNF },
       { texto: 'Importar boletos', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar boletos (Excel, CSV ou PDF)', onClick: importarBoletos },
       /* Novo terceiro e Novo pedido vieram das abas Terceiros e Pedidos e produtos (v1.72) */
@@ -12399,7 +12544,7 @@ const BASES_NOTAS = {
       { id: 'venc', titulo: 'Boleto vencimento', tipo: 'data', valor: (r) => r.bol?.vencimento || '' },
       { id: 'pag', titulo: 'Boleto pagamento', tipo: 'data', valor: (r) => r.bol?.pagamento || '' },
       {
-        id: 'status', titulo: 'Boleto status', opcoes: ['Pago', 'A vencer', 'Vence em até 2 dias', 'Vencido', 'Em contestação', 'Cancelado', 'Sem boleto'],
+        id: 'status', titulo: 'Boleto status', opcoes: ['Pago', 'A vencer', 'Vence em até 2 dias', 'Aguardando comprovante', 'Em contestação', 'Cancelado', 'Sem boleto'],
         valor: (r) => (r.bol ? prazoBoleto(r.bol) : 'Sem boleto'),
         render: (r) => (r.bol ? criarBadge({ texto: prazoBoleto(r.bol), variante: VARIANTE_PRAZO[prazoBoleto(r.bol)] }) : criarBadge({ texto: 'Sem boleto', variante: 'warning' })),
       },
@@ -14718,8 +14863,170 @@ function importarBoletos() {
   abrirImportacaoPlanilha({
     titulo: 'Importar boletos', cabecalhoModelo: CAB_BOLETOS, nomeModelo: 'modelo-boletos.csv',
     aoEscolherPdf: async (arquivo) => abrirModalBoleto(null, '', { arquivoInicial: arquivo }),
-    explicacao: 'Uma linha por boleto. A NF precisa estar lançada (informe o Nº Pedido quando o mesmo nº de NF existir em mais de um pedido). Boleto já lançado na mesma NF é ignorado. Status "Vencido" é calculado automaticamente.',
+    explicacao: 'Uma linha por boleto. A NF precisa estar lançada (informe o Nº Pedido quando o mesmo nº de NF existir em mais de um pedido). Boleto já lançado na mesma NF é ignorado. Status "Aguardando comprovante" é calculado automaticamente.',
     planejar: planejarImportacaoBoletos,
+  });
+}
+
+/* ---- v1.102: Importar base (Base de faturamento) ----
+   Le a planilha da propria base: "Exportar esta base" (uma linha por produto, boleto repetido) ou
+   "Exportar tudo" / NFs e boletos (abas "NFs e itens" e "Boletos"). So ADICIONA o que nao existe:
+   NF ja lancada no mesmo pedido e boleto ja lancado na mesma NF sao ignorados. Cancelar desfaz. */
+
+/* colunas da base na tela que tem outro nome (ou nao entram) na importacao de NFs */
+const RENOMEAR_COLUNA_BASE = {
+  produto: 'Descrição do Item', reididoitem: 'Benefício REIDI do item', reididanf: 'REIDI', grdnf: 'GRD',
+  saldoaposnf: null, conferencia: null, detalhedoproduto: null,
+};
+const MAPA_BOLETO_NA_BASE = [
+  ['numero', ['boleton', 'boletonumero', 'boletono', 'boletondoc', 'ndocboleto']], ['valor', ['boletovalor']],
+  ['vencimento', ['boletovencimento']], ['pagamento', ['boletopagamento']], ['status', ['boletostatus']], ['grds', ['boletogrd']],
+];
+
+/** Separa a aba da base em linhas de NF/itens (sem repetir o produto) e linhas de boleto. */
+function prepararAbaBaseFaturamento(brutas) {
+  const nfs = [];
+  const bols = [];
+  const vistos = new Map();   /* NF -> item -> boletos em que o item ja apareceu */
+  brutas.forEach((bruta) => {
+    const nf = {};
+    Object.entries(bruta).forEach(([k, v]) => {
+      const ck = chaveColuna(k);
+      if (ck.startsWith('boleto')) return;
+      if (Object.prototype.hasOwnProperty.call(RENOMEAR_COLUNA_BASE, ck)) {
+        if (RENOMEAR_COLUNA_BASE[ck]) nf[RENOMEAR_COLUNA_BASE[ck]] = v;
+        return;
+      }
+      nf[k] = v;
+    });
+    const l = mapearPorApelidos(nf, MAPA_NOTAS);
+    const b = mapearPorApelidos(bruta, MAPA_BOLETO_NA_BASE);
+    if (normalizarTexto(l.itemDescricao) === normalizarTexto('NF sem produtos marcados')) l.itemDescricao = '';
+    const chaveNf = `${normalizarTexto(l.numeroPedido)}|${normalizarTexto(l.terceiro)}|${normalizarTexto(l.numero)}`;
+    if (l.itemDescricao) {
+      const chaveItem = `${normalizarTexto(l.itemDescricao)}|${numPlanilha(l.quantidade) ?? ''}|${numPlanilha(l.valorUnit) ?? ''}`;
+      if (!vistos.has(chaveNf)) vistos.set(chaveNf, new Map());
+      const doItem = vistos.get(chaveNf);
+      const bol = normalizarTexto(b.numero || '');
+      /* mesmo produto em outra linha de boleto = repeticao da base (v1.92), nao e item novo */
+      if (doItem.has(chaveItem) && !doItem.get(chaveItem).has(bol)) {
+        Object.keys(nf).forEach((k) => { if (['descricaodoitem', 'quantidade', 'valorunit', 'valortotalitem', 'beneficioreididoitem', 'itemsempedido'].includes(chaveColuna(k))) nf[k] = ''; });
+      } else {
+        if (!doItem.has(chaveItem)) doItem.set(chaveItem, new Set());
+        doItem.get(chaveItem).add(bol);
+      }
+    }
+    if (l.itemDescricao === '') Object.keys(nf).forEach((k) => { if (chaveColuna(k) === 'descricaodoitem') nf[k] = ''; });
+    nfs.push(nf);
+    if (b.numero && l.numero) {
+      bols.push({
+        'Nº NF': l.numero, 'Nº Pedido': l.numeroPedido || '', Terceiro: l.terceiro || '', 'Nº Doc. Boleto': b.numero,
+        Valor: b.valor ?? '', Vencimento: b.vencimento ?? '', Pagamento: b.pagamento ?? '', Status: b.status ?? '', GRD: b.grds ?? '',
+      });
+    }
+  });
+  return { nfs, bols };
+}
+
+function importarBaseFaturamento() {
+  if (!podeEditar()) { toast.aviso('Somente controladores importam dados'); return; }
+  const entrada = h('input', { type: 'file', accept: '.xlsx,.xls,.csv' });
+  entrada.addEventListener('change', () => { if (entrada.files[0]) abrirImportacaoBaseFaturamento(entrada.files[0]); });
+  entrada.click();
+}
+
+function abrirImportacaoBaseFaturamento(arquivo) {
+  let foto = null;
+  let pronto = false;
+  let confirmado = false;
+  const area = h('div', { class: 'ctc-stack' }, criarAlerta({ tipo: 'info', mensagem: `Lendo ${arquivo.name}...` }));
+  const modal = criarModal({
+    titulo: 'Importar base — NFs, itens e boletos', tamanho: 'xl', destruirAoFechar: true,
+    conteudo: area,
+    onFechar: () => { if (foto && !confirmado) { restaurarDados(foto); sincronizarValoresPedidos(); } },
+    acoes: [
+      { texto: 'Cancelar', variante: 'outline' },
+      {
+        texto: 'Confirmar importação', variante: 'primary', fechar: false,
+        onClick: () => {
+          if (!pronto) { toast.aviso('Nada para importar'); return; }
+          confirmado = true;
+          modal.fechar();
+          registrarAlteracao();
+          toast.sucesso('Base importada', 'Salve a base para gravar.');
+        },
+      },
+    ],
+  });
+  modal.abrir();
+  (async () => {
+    const abas = await lerLivroFD(arquivo);
+    const resumo = [];
+    const avisos = [];
+    const linhasNf = [];
+    const linhasBol = [];
+    abas.forEach((aba) => {
+      if (!aba.linhas.length) return;
+      const cols = Object.keys(aba.linhas[0]).map(chaveColuna);
+      if (cols.includes('ndocboleto') && !cols.includes('datanf')) {
+        linhasBol.push(...aba.linhas);
+        resumo.push({ aba: aba.nome, tipo: 'Boletos', lidas: aba.linhas.length });
+      } else if (cols.includes('nnf')) {
+        const { nfs, bols } = prepararAbaBaseFaturamento(aba.linhas);
+        linhasNf.push(...nfs);
+        linhasBol.push(...bols);
+        resumo.push({ aba: aba.nome, tipo: bols.length ? 'NFs, itens e boletos' : 'NFs e itens', lidas: aba.linhas.length });
+      } else {
+        resumo.push({ aba: aba.nome, tipo: '—', lidas: aba.linhas.length, resultado: 'aba não reconhecida (ignorada)' });
+      }
+    });
+    if (!linhasNf.length && !linhasBol.length) throw new Error('Nenhuma aba com NFs ou boletos. Use a planilha de "Exportar esta base" ou de "Exportar tudo".');
+    foto = fotografarDados();
+    let textoNf = 'nada novo';
+    let textoBol = 'nada novo';
+    try {
+      if (linhasNf.length) {
+        const plano = planejarImportacaoNotas(linhasNf);
+        if (plano.quantidade) textoNf = plano.aplicar();
+        (plano.avisos || []).filter(Boolean).forEach((a) => avisos.push(a));
+      }
+      if (linhasBol.length) {
+        /* o mesmo boleto aparece em cada produto da NF: entra uma vez so */
+        const unicos = new Map();
+        linhasBol.forEach((b) => {
+          const l = mapearPorApelidos(b, [['nf', ['nnf']], ['ped', ['npedido']], ['num', ['ndocboleto']]]);
+          const k = `${normalizarTexto(l.nf)}|${normalizarTexto(l.ped)}|${normalizarTexto(l.num)}`;
+          if (!unicos.has(k)) unicos.set(k, b);
+        });
+        const plano = planejarImportacaoBoletos([...unicos.values()]);
+        if (plano.quantidade) textoBol = plano.aplicar();
+        (plano.avisos || []).filter(Boolean).forEach((a) => avisos.push(a));
+      }
+      sincronizarValoresPedidos();
+    } catch (erro) {
+      restaurarDados(foto);
+      foto = null;
+      throw erro;
+    }
+    pronto = textoNf !== 'nada novo' || textoBol !== 'nada novo';
+    resumo.forEach((r) => {
+      if (r.resultado) return;
+      r.resultado = r.tipo === 'Boletos' ? textoBol : r.tipo === 'NFs e itens' ? textoNf : `${textoNf} · ${textoBol}`;
+    });
+    area.replaceChildren(
+      criarAlerta({
+        tipo: pronto ? 'success' : 'info', titulo: pronto ? 'Confira antes de confirmar' : 'Nada novo para importar',
+        mensagem: 'Só entra o que ainda não existe: NF já lançada no mesmo pedido e boleto já lançado na mesma NF são ignorados (não são alterados). O pedido precisa estar cadastrado. Cancelar desfaz tudo.',
+      }),
+      criarTabela({
+        dados: resumo, compacta: true, altura: 'auto',
+        colunas: [{ campo: 'aba', titulo: 'Aba da planilha' }, { campo: 'tipo', titulo: 'Conteúdo' }, { campo: 'lidas', titulo: 'Linhas lidas', tipo: 'numero' }, { campo: 'resultado', titulo: 'Resultado' }],
+      }).elemento,
+      ...avisos,
+      h('p', { class: 'ctc-text-xs ctc-text-muted' }, `Depois da importação: ${notas.length} NF(s) e ${boletos.length} boleto(s) na base.`),
+    );
+  })().catch((erro) => {
+    area.replaceChildren(criarAlerta({ tipo: 'danger', titulo: 'Falha ao importar', mensagem: erro.message }));
   });
 }
 
@@ -14811,10 +15118,10 @@ const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 
 
 /** Opcoes escolhidas na aba (ficam guardadas enquanto o app estiver aberto). */
 const opcoesRelCliente = {
-  capa: true, reidi: true, relacaoNotas: true, totalGeral: true, kpis: true, grafico: true, visaoPedidos: true, atividades: true,
+  capa: true, reidi: true, relacaoNotas: true, totalGeral: true, kpis: true, grafico: true, visaoPedidos: true, atividades: true, textoReidi: true,
 };
 const opcoesRelTerceiro = {
-  atividades: true, relacaoNotas: true, linhaTotal: true, grafico: true, consumoMes: true, capa: true,
+  atividades: true, relacaoNotas: true, linhaTotal: true, grafico: true, consumoMes: true, capa: true, textoReidi: true,
 };
 let terceirosRelatorio = null;   // ids escolhidos; null = todos
 
@@ -14841,7 +15148,7 @@ function statusBoletoRel(b) {
   const st = statusBoleto(b);
   if (st === 'Pago') return { texto: 'Pago', cor: COR_REL.verde, fundo: 'D4F4E2' };
   if (st === 'Cancelado') return { texto: 'Cancelado', cor: COR_REL.cinzaPonto, fundo: 'EEF0F3' };
-  if (st === 'Vencido') return { texto: 'Atrasado', cor: COR_REL.vermelho, fundo: 'FDE2E4' };
+  if (st === 'Aguardando comprovante') return { texto: 'Aguardando comprovante', cor: COR_REL.vermelho, fundo: 'FDE2E4' };
   if (st === 'Em contestação') return { texto: 'Em contestação', cor: COR_REL.ambar, fundo: 'FEF3C7' };
   if (b.vencimento) {
     const dias = Math.round((paraData(b.vencimento) - paraData(hojeIso())) / 86400000);
@@ -14887,7 +15194,11 @@ function linhaNFRel(nf) {
 }
 
 /** Dados consolidados dos relatorios. terceiroIds: null = todos. */
-function dadosRelatorio(terceiroIds = null) {
+/**
+ * v1.98: { soEclic: true } (relatorio para o cliente): consumido, saldo, % e REIDI contam so as NFs
+ * lancadas no e-clic. As NFs a lancar continuam listadas (totalNfs / reidiNfs). O controle nao muda.
+ */
+function dadosRelatorio(terceiroIds = null, { soEclic = false } = {}) {
   const cods = codigosHierarquia();
   const ordem = (id) => (cods.get(id) || {}).ordem || 'zzz';
   const ters = terceiros.filter((t) => !terceiroIds || terceiroIds.includes(t.id)).sort((a, b) => ordem(a.id).localeCompare(ordem(b.id)));
@@ -14897,20 +15208,26 @@ function dadosRelatorio(terceiroIds = null) {
       const r = resumoPedido(p);
       const nfs = r.nfs.slice().sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')) || String(a.numero).localeCompare(String(b.numero), 'pt-BR', { numeric: true }));
       const linhas = nfs.map(linhaNFRel);
+      const nfsCons = soEclic ? nfs.filter((n) => n.eclic) : nfs;
+      const consumido = soEclic ? somar(nfsCons, 'valor') : r.faturado;
       peds.push({
-        ped: p, ter: t, ins: insumoPorId(t.insumoId), valor: vn(p.valor), consumido: r.faturado, reidi: somar(nfs, 'reidi'),
-        saldo: r.saldo, perc: r.perc, nfs: linhas, descricao: descricaoPedidoRel(p),
+        ped: p, ter: t, ins: insumoPorId(t.insumoId), valor: vn(p.valor), consumido, reidi: somar(nfsCons, 'reidi'),
+        saldo: soEclic ? vn(p.valor) - consumido : r.saldo, perc: soEclic ? (vn(p.valor) > 0 ? (consumido / vn(p.valor)) * 100 : 0) : r.perc,
+        totalNfs: somar(nfs, 'valor'), reidiNfs: somar(nfs, 'reidi'), nfs: linhas, descricao: descricaoPedidoRel(p),
         boletos: linhas.reduce((t2, l) => t2 + l.bols.reduce((s, b) => s + vn(b.valor), 0), 0),
       });
     });
   });
   const previsto = insumos.reduce((t, i) => t + valorVigente(i), 0);
-  const consumidoContrato = somar(notas, 'valor');
+  const notasCons = soEclic ? notas.filter((n) => n.eclic) : notas;
+  const aLancar = soEclic ? notas.filter((n) => !n.eclic) : [];
+  const consumidoContrato = somar(notasCons, 'valor');
   return {
-    ters, peds, previsto, nInsumos: insumos.length,
-    consumidoContrato, nNotasContrato: notas.length,
+    ters, peds, previsto, nInsumos: insumos.length, soEclic,
+    consumidoContrato, nNotasContrato: notasCons.length,
+    aLancarValor: somar(aLancar, 'valor'), aLancarN: aLancar.length,
     comprometidoContrato: somar(pedidos, 'valor'),
-    reidiContrato: somar(notas, 'reidi'),
+    reidiContrato: somar(notasCons, 'reidi'),
     agora: agoraRel(),
   };
 }
@@ -15195,6 +15512,20 @@ body { font-family: Inter, 'Segoe UI', Arial, sans-serif; color: #1A2F4E; font-s
 .escala span:last-child { transform: translateX(-100%); }
 .escala span:last-child::before { left: auto; right: 0; }
 .nota-capa { color: #6C757D; font-size: 9px; margin-top: 24px; }
+.cartao-destaque { background: #FFF5F6; border-color: #F5C2C7; box-shadow: 0 0 0 1px #F5C2C7; }
+.cartao-destaque .rot { color: #B42318; font-weight: 800; }
+.trio .cartao.cartao-destaque .valor, .capa-pag .capa .trio .cartao.cartao-destaque .valor { font-size: 37px; }
+.abertura-nfs { margin-top: 10px; padding: 10px 16px 8px; border: 1px solid #EDF0F4; border-radius: 8px; background: #fff; color: #6C757D; font-size: 9.5px; }
+.abertura-nfs .ab-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.abertura-nfs .ab-topo b { color: #495057; font-size: 12px; font-weight: 700; }
+.abertura-nfs .ab-barra { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin: 7px 0 4px; background: #EEF1F5; }
+.abertura-nfs .ab-barra .l, .abertura-nfs i.l { background: #93A5C1; }
+.abertura-nfs .ab-barra .n, .abertura-nfs i.n { background: #F1D592; }
+.abertura-nfs .ab-lin { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; white-space: nowrap; }
+.abertura-nfs .ab-lin + .ab-lin { border-top: 1px dashed #EDF0F4; }
+.abertura-nfs .ab-lin b { color: #6C757D; font-weight: 600; }
+.abertura-nfs i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+.abertura-nfs em { font-style: normal; color: #E63946; margin-left: 4px; }
 .kpis { display: grid; gap: 12px; margin-bottom: 10px; }
 .kpi { background: #F0F4F8; border-left: 4px solid var(--cor); border-radius: 6px; padding: 9px 14px; }
 .kpi .rot { font-size: 8px; letter-spacing: .4px; }
@@ -15340,28 +15671,33 @@ function topoRelClienteHtml(d) {
 }
 
 function capaRelClienteHtml(d) {
+  /* v1.99: modelo da apresentacao. Cartao do meio = consumido (so NFs lancadas no e-clic, em destaque);
+     abaixo dele, quadro suave com o total de todas as NFs e a abertura lancadas x a lancar. */
   const perc = d.previsto > 0 ? (d.consumidoContrato / d.previsto) * 100 : 0;
   const saldo = d.previsto - d.consumidoContrato;
+  const totNfs = d.consumidoContrato + vn(d.aLancarValor);
+  const nTot = d.nNotasContrato + vn(d.aLancarN);
+  const pL = totNfs > 0 ? (d.consumidoContrato / totNfs) * 100 : 0;
   return `
   <section class="capa">
-    <h2>Previsto do Contrato x Consumido</h2>
-    <div class="sub">Contrato inteiro — posição em ${d.agora.data} — consumido corresponde ao total das notas fiscais lançadas</div>
+    <h2>Previsto do Contrato x Consumido x Saldo</h2>
+    <div class="sub">Contrato inteiro — posição em ${d.agora.data} — consumido corresponde às notas fiscais lançadas no e-clic</div>
     <div class="trio">
       <div class="cartao" style="--cor:#1A2F4E"><div class="rot">Valor total previsto (contrato)</div><div class="valor">${moedaRel(d.previsto)}</div><div class="det">Soma das ${d.nInsumos} atividade(s) contratual(is) cadastrada(s)</div></div>
       <div class="op">−</div>
-      <div class="cartao" style="--cor:#E63946"><div class="rot">Consumido (total de NFs)</div><div class="valor">${moedaRel(d.consumidoContrato)}</div><div class="det">${d.nNotasContrato} nota(s) fiscal(is) · <b>${percRel(perc)}</b> do previsto</div></div>
+      <div class="cartao cartao-destaque" style="--cor:#E63946"><div class="rot">Consumido (NFs lançadas no e-clic)</div><div class="valor">${moedaRel(d.consumidoContrato)}</div><div class="det">${d.nNotasContrato} nota(s) fiscal(is) · <b>${percRel(perc)}</b> do previsto</div></div>
       <div class="op">=</div>
       <div class="cartao" style="--cor:#2D9E6B"><div class="rot">Saldo (previsto − consumido)</div><div class="valor">${moedaRel(saldo)}</div><div class="det"><b>${percRel(100 - perc)}</b> do previsto ainda disponível</div></div>
-    </div>
-    <div class="consumo">
-      <div class="consumo-topo">
-        <span class="c-cons"><b>${percRel(perc)}</b>consumido · ${moedaRel(d.consumidoContrato)}</span>
-        <span class="c-saldo"><b>${percRel(100 - perc)}</b>de saldo · ${moedaRel(saldo)}</span>
+      <div></div><div></div>
+      <div class="abertura-nfs">
+        <div class="ab-topo"><span>Total das NFs emitidas · ${nTot} NF</span><b>${moedaRel(totNfs)}</b></div>
+        <div class="ab-barra"><span class="l" style="width:${Math.min(100, pL)}%"></span><span class="n" style="width:${Math.max(0, 100 - pL)}%"></span></div>
+        <div class="ab-lin"><span><i class="l"></i>Lançadas no e-clic · ${d.nNotasContrato} NF · ${percRel(pL)} <em>↑ consumido</em></span><b>${moedaRel(d.consumidoContrato)}</b></div>
+        <div class="ab-lin"><span><i class="n"></i>A lançar no e-clic · ${vn(d.aLancarN)} NF · ${percRel(totNfs > 0 ? 100 - pL : 0)}</span><b>${moedaRel(d.aLancarValor)}</b></div>
       </div>
-      <div class="barra-cons"><span style="width:${Math.min(100, Math.max(perc > 0 ? 0.8 : 0, perc))}%"></span></div>
-      <div class="escala">${[0, 25, 50, 75, 100].map((g) => `<span style="left:${g}%">${g}%</span>`).join('')}</div>
+      <div></div><div></div>
     </div>
-    <div class="nota-capa">Previsto: soma dos valores previstos nas Atividades Contratuais. Consumido: soma de todas as notas fiscais lançadas no sistema. Saldo = Previsto − Consumido.</div>
+    <div class="nota-capa">Previsto: soma dos valores previstos nas Atividades Contratuais. Consumido: notas fiscais lançadas (assinadas) no e-clic. As NFs a lançar entram no total das NFs, mas não no consumido. Saldo = Previsto − Consumido.</div>
   </section>`;
 }
 
@@ -15401,12 +15737,16 @@ function visaoPedidosHtml(d, op) {
     grupos.push(`<tbody><tr class="total"><td class="e" colspan="2">TOTAL GERAL (Comprometido)</td><td>${moedaRel(v)}</td><td>${moedaRel(c)}</td>
       ${op.reidi ? `<td>${moedaRel(somar(d.peds, 'reidi'))}</td>` : ''}<td>${moedaRel(s2)}</td><td>${miniBarraHtml(v > 0 ? (c / v) * 100 : 0)}</td><td>${percRel(v > 0 ? (s2 / v) * 100 : 0)}</td></tr></tbody>`);
   }
-  return `<table class="tab tab--grupos tab-painel" data-dividir><thead><tr><th class="cab-th" colspan="${ncol}">📊 Visão Gerencial por Pedido de Compra — Valor, Consumido${op.reidi ? ', REIDI' : ''} e Saldo<span class="cont"></span></th></tr><tr><th class="e" style="width:22%">Terceiro</th><th class="e">Pedido de compra</th><th>Valor do pedido (R$)</th><th>Consumido (R$)</th>
-  ${op.reidi ? '<th>REIDI nas NFs (R$)</th>' : ''}<th>Saldo (R$)</th><th class="c">% Consumido</th><th>% Saldo</th></tr></thead>${grupos.join('')}</table>`;
+  return `<table class="tab tab--grupos tab-painel" data-dividir><thead><tr><th class="cab-th" colspan="${ncol}">📊 Visão Gerencial por Pedido de Compra — Valor, Consumido${op.reidi ? ', REIDI' : ''} e Saldo<span class="cont"></span></th></tr><tr><th class="e" style="width:22%">Terceiro</th><th class="e">Pedido de compra</th><th>Valor do pedido (R$)</th><th>${d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido (R$)'}</th>
+  ${op.reidi ? `<th>${d.soEclic ? 'REIDI NFs e-clic (R$)' : 'REIDI nas NFs (R$)'}</th>` : ''}<th>Saldo (R$)</th><th class="c">% Consumido</th><th>% Saldo</th></tr></thead>${grupos.join('')}</table>`;
 }
 
 function atividadesHtml(d, op) {
-  const lista = ordenar(insumos.map((ins) => ({ ins, r: resumoInsumo(ins) })), 'ins.nome');
+  /* v1.98: no relatorio para o cliente, consumido = so NFs lancadas no e-clic */
+  const lista = ordenar(insumos.map((ins) => {
+    const r = resumoInsumo(ins);
+    return { ins, r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
+  }), 'ins.nome');
   const linhas = lista.map(({ ins, r }) => {
     const perc = r.vigente > 0 ? (r.comprometido / r.vigente) * 100 : 0;
     const percFat = r.vigente > 0 ? (r.faturado / r.vigente) * 100 : 0;
@@ -15420,7 +15760,7 @@ function atividadesHtml(d, op) {
     linhas.push(`<tbody><tr class="total"><td class="e">TOTAL</td><td>${moedaRel(p)}</td><td>${moedaRel(c)}</td><td>${moedaRel(f)}</td><td>${moedaRel(p - c)}</td>
       <td class="e">${miniBarraHtml(p > 0 ? (c / p) * 100 : 0).replace('class="mini"', 'class="mini" style="justify-content:flex-start"')}</td><td>${percRel(p > 0 ? (f / p) * 100 : 0)}</td><td></td></tr></tbody>`);
   }
-  return `<table class="tab tab-painel" data-inteira><thead><tr><th class="cab-th" colspan="8">📑 Atividades Contratuais — Previsto x Comprometido x Consumido<span class="cont"></span></th></tr><tr><th class="e" style="width:30%">Atividade</th><th>Previsto (R$)</th><th>Comprometido (R$)</th><th>Consumido NFs (R$)</th><th>Saldo a contratar (R$)</th><th class="e">Comprometido %</th><th>Consumido %</th><th class="c">Status</th></tr></thead>
+  return `<table class="tab tab-painel" data-inteira><thead><tr><th class="cab-th" colspan="8">📑 Atividades Contratuais — Previsto x Comprometido x Consumido<span class="cont"></span></th></tr><tr><th class="e" style="width:30%">Atividade</th><th>Previsto (R$)</th><th>Comprometido (R$)</th><th>${d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)'}</th><th>Saldo a contratar (R$)</th><th class="e">Comprometido %</th><th>Consumido %</th><th class="c">Status</th></tr></thead>
   ${linhas.join('')}</table>`;
 }
 
@@ -15432,7 +15772,7 @@ function blocoPedidoHtml(p, op) {
   const info = `Pedido de Compra: <b>${esc(p.ped.numero)}</b>${p.ped.dataEmissao ? ` emissão ${dataRel(p.ped.dataEmissao)}` : ''}${p.descricao ? `<div class="desc-pc">${esc(p.descricao)}</div>` : ''}`;
   const kpis = `<div class="pc-kpis">
     <div><div class="rot">Valor do pedido</div><div class="v">${moedaRel(p.valor)}</div></div>
-    <div><div class="rot">Total NF</div><div class="v">${moedaRel(p.consumido)}</div></div>
+    <div><div class="rot">${p.totalNfs != null && Math.abs(p.totalNfs - p.consumido) > 0.004 ? 'Consumido (e-clic)' : 'Total NF'}</div><div class="v">${moedaRel(p.consumido)}</div></div>
     ${op.reidi ? `<div><div class="rot">REIDI nas NFs</div><div class="v roxo">${moedaRel(p.reidi)}</div></div>` : ''}
     <div><div class="rot">Saldo</div><div class="v ${Math.abs(p.saldo) < 0.005 ? 'cinza' : 'verde'}">${moedaRel(p.saldo)}</div></div>
     <div><div class="rot">Consumido</div><div class="v"><span class="mini"><b><i style="width:${Math.min(100, p.perc)}%;background:#${cor}"></i></b>${percRel(p.perc)} ${pontoHtml(cor)}</span></div></div>
@@ -15440,7 +15780,7 @@ function blocoPedidoHtml(p, op) {
   const corpo = p.nfs.map((l) => {
     const nb = Math.max(1, l.bols.length);
     const via = l.nf.eclic
-      ? `<span class="via">${badgeHtml('Sim', COR_REL.verde, 'D4F4E2')}<small>${l.nf.eclicData ? dataRel(l.nf.eclicData) : ''}</small></span>`
+      ? `<span class="via">${badgeHtml(l.nf.eclicData ? dataRel(l.nf.eclicData) : 'Sim', COR_REL.verde, 'D4F4E2')}</span>`   /* v1.103: data do e-clic no lugar do Sim */
       : `<span class="via">${badgeHtml('Não', COR_REL.vermelho, 'FDE2E4')}</span>`;
     const reidi = op.reidi ? `<td rowspan="${nb}" class="reidi">${vn(l.nf.reidi) > 0.004 ? `<b class="roxo">${moedaRel(l.nf.reidi)}</b>` : '—'}</td>` : '';
     const celBoleto = (b) => {
@@ -15462,7 +15802,7 @@ function blocoPedidoHtml(p, op) {
     const lanc = p.nfs.filter((l) => l.nf.eclic);
     const naoLanc = p.nfs.filter((l) => !l.nf.eclic);
     rodape = `<tbody><tr class="pc-total"><td colspan="5" style="text-align:right">TOTAL NFs <span class="cinza">(${p.nfs.length})</span></td>
-      <td>${moedaRel(p.consumido)}</td>${op.reidi ? `<td class="roxo">${moedaRel(p.reidi)}</td>` : ''}
+      <td>${moedaRel(p.totalNfs ?? p.consumido)}</td>${op.reidi ? `<td class="roxo">${moedaRel(p.reidiNfs ?? p.reidi)}</td>` : ''}
       <td class="ecl" colspan="6">${pontoHtml(COR_REL.verde)} Lançadas no e-clic: <b>${lanc.length}</b> NF · <b>${moedaRel(somar(lanc.map((l) => l.nf), 'valor'))}</b> &nbsp;&nbsp; ${pontoHtml(COR_REL.vermelho)} Não lançadas: <b>${naoLanc.length}</b> NF · <b>${moedaRel(somar(naoLanc.map((l) => l.nf), 'valor'))}</b></td></tr></tbody>`;
   }
   return `<table class="pedido" data-dividir>
@@ -15590,8 +15930,52 @@ function paginarRelatorio(doc, { titulo, rodape, alturaUtilMm = 187, classeFolha
   doc.body.classList.add('paginado');
 }
 
+/* ---- v1.98: texto do REIDI ao fim do relatorio para o cliente (editavel ao gerar) ---- */
+const TEXTO_REIDI_PADRAO = {
+  titulo: 'Faturamento Direto Materiais – Tecon.',
+  texto: 'Venda de bens efetuada com suspensão do pagamento da Contribuição para o PIS/Pasep e da Cofins, nos termos da Lei nº 11.488/2007, Decreto nº 6.144/2007 e IN RFB nº 2.121/2022. Projeto enquadrado no REIDI: Operação destinada ao projeto Fase 3 de Expansão do TECON SALVADOR S/A (CNPJ 03.642.342/0001-01), amparada pela Portaria MPOR nº 181/2026 e pelo ADE EQBEN/DELEBEN/SRRF08ª/RFB nº 853/2026. Operação está sujeita ao disposto na Lei Complementar nº 224/2025.',
+};
+/** Texto em uso: o salvo na obra (obra.textoReidiRel) ou o padrao. */
+const textoReidiRelatorio = () => ({ ...TEXTO_REIDI_PADRAO, ...(obra.textoReidiRel || {}) });
+
+const CSS_TEXTO_REIDI = `
+.texto-reidi { margin: 14px 2px 6px; padding: 10px 0 4px; border-top: 1px solid #E3E7ED; page-break-inside: avoid; }
+.texto-reidi .tit { color: #E00000; font-weight: 800; font-style: italic; text-decoration: underline; font-size: 13px; margin-bottom: 6px; }
+.texto-reidi p { margin: 0; color: #1F3A8A; font-style: italic; font-size: 11px; line-height: 1.5; text-align: justify; }
+`;
+
+/** Janela para mudar o texto do REIDI (fica salvo na obra; "Restaurar padrao" volta ao texto original). */
+function abrirTextoReidiRelatorio(aoSalvar) {
+  const atual = textoReidiRelatorio();
+  const form = criarFormulario({
+    colunas: 1, semBotoes: true, valores: { titulo: atual.titulo, texto: atual.texto },
+    campos: [
+      { nome: 'titulo', rotulo: 'Título' },
+      { nome: 'texto', rotulo: 'Texto', tipo: 'textarea', linhas: 7 },
+    ],
+  });
+  const gravar = (valor) => {
+    obra.textoReidiRel = valor;
+    if (podeEditar()) registrarAlteracao();
+    if (aoSalvar) aoSalvar();
+  };
+  const modal = criarModal({
+    titulo: 'Texto do REIDI no relatório', tamanho: 'lg', destruirAoFechar: true,
+    conteudo: [
+      criarAlerta({ tipo: 'info', mensagem: podeEditar() ? 'Vai ao fim do relatório para o cliente e fica salvo na obra para os próximos relatórios.' : 'Vai ao fim do relatório para o cliente. Como você está como Visualizador, a mudança vale só nesta sessão.' }),
+      form.elemento,
+    ],
+    acoes: [
+      { texto: 'Restaurar padrão', variante: 'outline', onClick: () => { gravar(null); toast.sucesso('Texto do REIDI restaurado'); } },
+      { texto: 'Cancelar', variante: 'outline' },
+      { texto: 'Salvar texto', variante: 'primary', onClick: () => { const v = form.obterValores(); gravar({ titulo: String(v.titulo || '').trim(), texto: String(v.texto || '').trim() }); toast.sucesso('Texto do REIDI salvo'); } },
+    ],
+  });
+  modal.abrir();
+}
+
 function htmlRelatorioCliente(op) {
-  const d = dadosRelatorio(null);
+  const d = dadosRelatorio(null, { soEclic: true });
   const u = [];
   /* folha 1: capa completa (cabecalho, previsto x consumido, consumo por atividade e pontos de atencao) */
   if (op.capa) {
@@ -15607,17 +15991,22 @@ function htmlRelatorioCliente(op) {
   /* folha do grafico (inteira) */
   if (op.grafico) {
     u.push(`<section class="grafico-pag" data-pagina="propria">
-      <div class="grafico">${svgEvolucao(serieTendencia(insumos), { largura: 1300, altura: 700 })}</div>
-      <div class="nota">Real: notas fiscais lançadas por mês (BM) · Tendência: saldo do previsto distribuído conforme a projeção por BM · Percentuais sobre o previsto do contrato (${moedaRel(d.previsto)}).</div>
+      <div class="grafico">${svgEvolucao(serieTendencia(insumos, { soEclic: true }), { largura: 1300, altura: 700 })}</div>
+      <div class="nota">Real: notas fiscais lançadas no e-clic por mês (BM) · Tendência: saldo do previsto distribuído conforme a projeção por BM · Percentuais sobre o previsto do contrato (${moedaRel(d.previsto)}).</div>
     </section>`);
   }
   /* conteudo corrido: preenche as folhas e continua na seguinte quando precisa */
   if (op.visaoPedidos) u.push(visaoPedidosHtml(d, op));
   if (op.relacaoNotas) d.peds.forEach((p) => u.push(blocoPedidoHtml(p, op)));
+  /* v1.98: texto do REIDI ao fim do relatorio */
+  if (op.textoReidi) {
+    const tr = textoReidiRelatorio();
+    if (tr.titulo || tr.texto) u.push(`<div class="texto-reidi">${tr.titulo ? `<div class="tit">${esc(tr.titulo)}</div>` : ''}${tr.texto ? `<p>${esc(tr.texto)}</p>` : ''}</div>`);
+  }
   const titulo = `Relatório Faturamento Direto — ${obra.nome || 'Obra'} — ${d.agora.data}`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(titulo)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
-<style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}</style></head><body>
+<style>${CSS_REL_CLIENTE}${CSS_TEXTO_REIDI}${BARRA_IMPRESSAO_CSS}</style></head><body>
 ${barraImpressao('Relatório para o cliente — confira e use "Salvar como PDF" na janela de impressão (A4 paisagem, margens: nenhuma).')}
 <div class="doc"><div id="paginas"></div><div id="fonte">${u.join('')}</div></div></body></html>`;
 }
@@ -15847,6 +16236,126 @@ function gerarPdfNota(nf) {
 
 
 /* =============================================================================
+   13a4. NOTAS / CARGAS A RECEBER (PDF A4 retrato) — v1.96
+   NFs lancadas no app e ainda NAO assinadas no e-clic (nf.eclic falso): nota, terceiro,
+   produtos da nota e previsao de chegada estimada de 2 a 4 dias apos a emissao.
+   ========================================================================== */
+
+const CSS_CARGAS = `
+.cg-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 12px; }
+.cg-tab td.prod { text-align: left; white-space: normal; }
+.cg-tab td.prod div { padding: 1px 0; }
+.cg-tab td.prod div + div { border-top: 1px dashed #EEF1F5; }
+.cg-tab td.prod .q { color: #1A2F4E; font-weight: 700; }
+.cg-tab td.prev { font-weight: 800; color: #1A2F4E; background: #EEF4FB !important; text-align: center; }
+.cg-tab td.prev.atr { color: #B42318; background: #FDECEE !important; }
+.cg-tab td.prev.hoje { color: #8A5A00; background: #FEF3C7 !important; }
+.cg-tab th.c, .cg-tab td.c { text-align: center; }
+.cg-nota { font-size: 8.6px; color: #6C757D; margin: -4px 0 12px; }
+`;
+
+/** Janela de chegada: emissao + 2 a + 4 dias (datas ISO e texto "dd/mm a dd/mm"). */
+function previsaoChegada(dataIso) {
+  if (!dataIso) return null;
+  const [a, m, d] = String(dataIso).slice(0, 10).split('-').map(Number);
+  if (!a || !m || !d) return null;
+  const somarDias = (n) => new Date(a, m - 1, d + n);
+  const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const curta = (dt) => `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  const ini = somarDias(2);
+  const fim = somarDias(4);
+  return { inicio: iso(ini), fim: iso(fim), texto: `${curta(ini)} a ${curta(fim)}` };
+}
+
+/** Situacao da carga frente a janela prevista (pela data de hoje). */
+function situacaoCarga(prev) {
+  if (!prev) return { classe: '', texto: 'sem data de emissão' };
+  const hoje = formatarData(new Date(), 'iso');
+  if (hoje < prev.inicio) return { classe: '', texto: 'a caminho' };
+  if (hoje <= prev.fim) return { classe: 'hoje', texto: 'dentro da janela' };
+  const dias = Math.round((new Date(`${hoje}T00:00:00`) - new Date(`${prev.fim}T00:00:00`)) / 86400000);
+  return { classe: 'atr', texto: `passou da previsão há ${dias} dia${dias === 1 ? '' : 's'}` };
+}
+
+/** Terceiros escolhidos para o relatorio de cargas (null = todos). v1.97 */
+let terceirosCargas = null;
+
+/** NFs a receber (dos terceiros escolhidos), ordenadas pela emissao (as mais antigas primeiro). */
+function notasCargasReceber(ids = terceirosCargas) {
+  const sel = ids ? new Set(ids) : null;
+  return ordenar(notas.filter((n) => !n.eclic && (!sel || sel.has(terceiroDoPedido(pedidoPorId(n.pedidoId))?.id))), [{ campo: 'data', direcao: 'asc', tipo: 'data' }, { campo: 'numero', direcao: 'asc' }]);
+}
+
+function htmlPdfCargas() {
+  const d = dadosRelatorio(null);
+  const lista = notasCargasReceber();
+  const nomesTer = terceirosCargas ? terceiros.filter((t) => terceirosCargas.includes(t.id)).map((t) => t.nome) : null;
+  const u = [];
+  u.push(`<div data-cabecalho="nao">${topoRelClienteHtml(d).replace('Relatório — Faturamento Direto', 'Notas / Cargas a receber')}</div>`);
+  const total = somar(lista, 'valor');
+  const nTer = new Set(lista.map((n) => terceiroDoPedido(pedidoPorId(n.pedidoId))?.id)).size;
+  const sits = lista.map((n) => situacaoCarga(previsaoChegada(n.data)));
+  const nAtr = sits.filter((s) => s.classe === 'atr').length;
+  const nJanela = sits.filter((s) => s.classe === 'hoje').length;
+  u.push(`<div class="nf-hero">
+    <div>
+      <div class="rot">Notas fiscais não assinadas no e-clic</div>
+      <div class="num">${lista.length} NF${lista.length === 1 ? '' : 's'} a receber</div>
+      <div class="sub">${esc(obra.nome || '—')} · posição em ${d.agora.data}, ${d.agora.hora} · ${nomesTer ? `Terceiro(s): ${esc(nomesTer.join(', '))}` : 'todos os terceiros'}</div>
+      <div class="chips">
+        <span class="nf-chip">${lista.length} NF${lista.length === 1 ? '' : 's'}</span>
+        <span class="nf-chip">${nTer} terceiro(s)</span>
+        <span class="nf-chip"><i style="background:#${COR_REL.ambar}"></i>${nJanela} dentro da janela</span>
+        <span class="nf-chip"><i style="background:#${COR_REL.vermelho}"></i>${nAtr} passaram da previsão</span>
+      </div>
+    </div>
+    <div class="valor"><div class="rot">Valor das NFs a receber</div><div class="v">${moedaRel(total)}</div></div>
+  </div>`);
+  u.push('<div class="cg-nota">Previsão de chegada estimada: de 2 a 4 dias após a emissão da NF. Cor da previsão: <b style="color:#B42318">vermelho</b> = já passou · <b style="color:#8A5A00">amarelo</b> = dentro da janela · <b style="color:#1A2F4E">azul</b> = a caminho. Saem desta lista as NFs marcadas como lançadas (assinadas) no e-clic.</div>');
+  const corpo = lista.map((n, i) => {
+    const ped = pedidoPorId(n.pedidoId);
+    const ter = terceiroDoPedido(ped);
+    const ins = insumoDoPedido(ped);
+    const prev = previsaoChegada(n.data);
+    const sit = sits[i];
+    const prods = (n.itens || []).filter((it) => vn(it.quantidade) || it.produtoId).map((it) => {
+      const pr = produtoPorId(it.produtoId);
+      return `<div>${esc(pr?.descricao || '(produto removido)')} — <span class="q">${numExato(it.quantidade)} ${esc(pr?.unidade || '')}</span></div>`;
+    });
+    (n.itensSemVinculo || []).forEach((it) => prods.push(`<div>${esc(it.descricao || 'Item')} — <span class="q">${numExato(it.quantidade)}</span> <small>sem produto no pedido</small></div>`));
+    return `<tbody><tr>
+      <td class="e"><b>NF ${esc(n.numero)}</b><small>emissão ${dataRel(n.data)}</small></td>
+      <td class="e"><b>${esc(ter?.nome || '—')}</b><small>Pedido ${esc(ped?.numero || '—')} · ${esc(ins?.nome || '—')}</small></td>
+      <td class="prod">${prods.length ? prods.join('') : '<div><small>Nenhum produto marcado na NF</small></div>'}</td>
+      <td><b>${moedaRel(n.valor)}</b></td>
+      <td class="prev ${sit.classe}">${prev ? prev.texto : '—'}</td>
+    </tr></tbody>`;
+  });
+  if (!corpo.length) corpo.push('<tbody><tr><td class="e" colspan="5">Nenhuma nota a receber: todas as NFs lançadas já estão assinadas no e-clic.</td></tr></tbody>');
+  else corpo.push(`<tbody><tr class="tot"><td class="e" colspan="3">Total — ${lista.length} NF(s)</td><td>${moedaRel(total)}</td><td></td></tr></tbody>`);
+  u.push(`<table class="nf-tab cg-tab" data-dividir><thead><tr><th class="cab-th" colspan="5">Notas fiscais a receber (não assinadas no e-clic)<span class="cont"></span></th></tr>
+    <tr><th class="e" style="width:15%">Nota</th><th class="e" style="width:24%">Terceiro</th><th class="e">Produtos da nota</th><th style="width:14%">Valor (R$)</th><th class="c" style="width:15%">Previsão de chegada</th></tr></thead>${corpo.join('')}</table>`);
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Notas / Cargas a receber — ${esc(obra.nome || '')}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
+<style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_CARGAS}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
+${barraImpressao('Notas / Cargas a receber — use "Salvar como PDF" na janela de impressão (A4 retrato).')}
+<div class="doc"><div id="paginas"></div><div id="fonte">${u.join('')}</div></div></body></html>`;
+}
+
+function gerarPdfCargas() {
+  const agora = agoraRel();
+  const n = notasCargasReceber().length;
+  abrirDocumentoImpressao(htmlPdfCargas(), {
+    aoCarregar: (doc) => paginarRelatorio(doc, {
+      alturaUtilMm: 274, classeFolha: 'retrato',
+      titulo: `<span><b>Notas / Cargas a receber</b>${n} NF(s)</span><span>${esc(obra.nome || '')}</span>`,
+      rodape: `${esc(obra.nome || 'Obra')} · Notas / Cargas a receber · emitido em ${agora.data}, ${agora.hora}`,
+    }),
+  });
+}
+
+
+/* =============================================================================
    13a3. ANEXO DE SOLICITACAO DE DISTRATO DE SALDO (PDF A4 retrato)
    ========================================================================== */
 
@@ -16057,65 +16566,69 @@ const legendaStatusBoleto = (data) => linhaLegenda(6.45, [
   { texto: `Status do boleto (posição em ${data}):   ` },
   { texto: '● ', cor: COR_REL.verde }, { texto: 'Pago   ' },
   { texto: '● ', cor: COR_REL.ambar }, { texto: 'Vence em até 2 dias   ' },
-  { texto: '● ', cor: COR_REL.vermelho }, { texto: 'Atrasado   ' },
+  { texto: '● ', cor: COR_REL.vermelho }, { texto: 'Aguardando comprovante   ' },
   { texto: '● ', cor: COR_REL.cinzaPonto }, { texto: 'A vencer      |      Via assinada da NF:   ' },
-  { texto: '● ', cor: COR_REL.verde }, { texto: 'Sim   ' },
+  { texto: '● ', cor: COR_REL.verde }, { texto: 'Data do lançamento no e-clic   ' },
   { texto: '● ', cor: COR_REL.vermelho }, { texto: 'Não' },
 ]);
 
 function slideCapa(d) {
-  const perc = d.previsto > 0 ? (d.consumidoContrato / d.previsto) * 100 : 0;
+  /* v1.99: capa igual a do PDF do cliente: consumido = NFs lancadas no e-clic (cartao em destaque);
+     abaixo, quadro suave com o total de todas as NFs e a abertura lancadas x a lancar */
+  const nfsLanc = notas.filter((n) => n.eclic);
+  const nfsNao = notas.filter((n) => !n.eclic);
+  const vL = somar(nfsLanc, 'valor');
+  const vN = somar(nfsNao, 'valor');
+  const perc = d.previsto > 0 ? (vL / d.previsto) * 100 : 0;
   const el = slideBase('Relatório de Faturamento Direto',
     `Obra: ${obra.nome || '—'}   |   Período: ${dataRel(obra.inicio)} → ${dataRel(fimVigente())}   |   Posição em ${d.agora.data}`);
   el.push({ tipo: 'texto', x: 0.55, y: 1.7, w: 12.2, h: 0.3, texto: `Terceiro(s): ${d.ters.map((t) => t.nome).join(', ') || '—'}`, tamanho: 11, cor: COR_REL.titulo, fonte: 'titulo', vertical: 'middle' });
   el.push({ tipo: 'texto', x: 0.5, y: 2.45, w: 12.33, h: 0.35, texto: 'PREVISTO DO CONTRATO  x  CONSUMIDO  x  SALDO', tamanho: 12, negrito: true, cor: COR_REL.navy, vertical: 'middle', espacamento: 1 });
   const cartoes = [
     ['VALOR TOTAL PREVISTO (CONTRATO)', moedaRel(d.previsto), `Soma das ${d.nInsumos} atividade(s) contratual(is) cadastrada(s)`, COR_REL.navy],
-    ['CONSUMIDO (TOTAL DE NFS)', moedaRel(d.consumidoContrato), `${d.nNotasContrato} nota(s) fiscal(is) · ${percRel(perc)} do previsto`, COR_REL.vermelho],
-    ['SALDO (PREVISTO − CONSUMIDO)', moedaRel(d.previsto - d.consumidoContrato), `${percRel(100 - perc)} do previsto ainda disponível`, COR_REL.verde],
+    ['CONSUMIDO (NFS LANÇADAS NO E-CLIC)', moedaRel(vL), `${nfsLanc.length} nota(s) fiscal(is) · ${percRel(perc)} do previsto`, COR_REL.vermelho],
+    ['SALDO (PREVISTO − CONSUMIDO)', moedaRel(d.previsto - vL), `${percRel(100 - perc)} do previsto ainda disponível`, COR_REL.verde],
   ];
   cartoes.forEach(([rot, val, det, cor], i) => {
     const x = 0.5 + i * 4.2265;
     el.push(
-      { tipo: 'retangulo', x, y: 2.9, w: 3.877, h: 1.65, preenchimento: 'F8FAFC', borda: COR_REL.borda, espessura: 0.75 },
+      { tipo: 'retangulo', x, y: 2.9, w: 3.877, h: 1.65, preenchimento: i === 1 ? 'FFF5F6' : 'F8FAFC', borda: i === 1 ? 'F5C2C7' : COR_REL.borda, espessura: i === 1 ? 1.5 : 0.75 },
       { tipo: 'retangulo', x, y: 2.9, w: 3.877, h: 0.08, preenchimento: cor, borda: cor },
-      { tipo: 'texto', x: x + 0.22, y: 3.08, w: 3.437, h: 0.3, texto: rot, tamanho: 10, negrito: true, cor: COR_REL.cinza, vertical: 'middle' },
-      { tipo: 'texto', x: x + 0.22, y: 3.42, w: 3.437, h: 0.6, texto: val, tamanho: 24, negrito: true, cor, vertical: 'middle' },
+      { tipo: 'texto', x: x + 0.22, y: 3.08, w: 3.437, h: 0.3, texto: rot, tamanho: 10, negrito: true, cor: i === 1 ? 'B42318' : COR_REL.cinza, vertical: 'middle' },
+      { tipo: 'texto', x: x + 0.22, y: 3.42, w: 3.437, h: 0.6, texto: val, tamanho: i === 1 ? 28 : 24, negrito: true, cor, vertical: 'middle' },
       { tipo: 'texto', x: x + 0.22, y: 4.05, w: 3.437, h: 0.35, texto: det, tamanho: 10, cor: COR_REL.textoSub, vertical: 'middle' },
     );
     if (i < 2) el.push({ tipo: 'texto', x: x + 3.907, y: 3.525, w: 0.3, h: 0.4, texto: i === 0 ? '−' : '=', tamanho: 22, negrito: true, cor: COR_REL.navy, alinhar: 'center', vertical: 'middle' });
   });
-  /* v1.95: abertura do consumido (e-clic), aberta direto abaixo do cartao CONSUMIDO */
+  /* v1.99: total das NFs emitidas, com a abertura lancadas x a lancar (visual suave) */
   {
-    const lanc = notas.filter((n) => n.eclic);
-    const nao = notas.filter((n) => !n.eclic);
-    const vL = somar(lanc, 'valor');
-    const vN = somar(nao, 'valor');
     const tot = vL + vN;
     const pL = tot > 0 ? (vL / tot) * 100 : 0;
     const x = 0.5 + 4.2265;
     const y = 4.72;
     const w = 3.877;
     const wi = w - 0.44;
-    const AMBAR_TXT = 'B7791F';
+    const CINZA_TXT = '6C757D';
+    const COR_L = '93A5C1';
+    const COR_N = 'F1D592';
     el.push(
-      { tipo: 'retangulo', x, y, w, h: 1.5, preenchimento: 'F8FAFC', borda: COR_REL.borda, espessura: 0.75 },
-      { tipo: 'texto', x: x + 0.22, y: y + 0.1, w: wi, h: 0.28, texto: 'ABERTURA DO CONSUMIDO (E-CLIC)', tamanho: 10, negrito: true, cor: COR_REL.cinza, vertical: 'middle' },
-      { tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: wi, h: 0.13, preenchimento: tot > 0 ? COR_REL.ambar : 'E9ECEF', borda: tot > 0 ? COR_REL.ambar : 'E9ECEF' },
+      { tipo: 'retangulo', x, y, w, h: 1.35, preenchimento: 'FFFFFF', borda: 'EDF0F4', espessura: 0.5 },
+      { tipo: 'texto', x: x + 0.22, y: y + 0.08, w: 2.2, h: 0.28, texto: `Total das NFs emitidas · ${nfsLanc.length + nfsNao.length} NF`, tamanho: 9, cor: CINZA_TXT, vertical: 'middle' },
+      { tipo: 'texto', x: x + 2.0, y: y + 0.08, w: wi - 1.78, h: 0.28, texto: moedaRel(tot), tamanho: 11, negrito: true, cor: '495057', alinhar: 'right', vertical: 'middle' },
+      { tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: wi, h: 0.06, preenchimento: tot > 0 ? COR_N : 'EEF1F5', borda: tot > 0 ? COR_N : 'EEF1F5' },
     );
-    if (pL > 0.05) el.push({ tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: Math.max(0.02, (wi * pL) / 100), h: 0.13, preenchimento: COR_REL.navy, borda: COR_REL.navy });
-    const linhaAbertura = (yy, corPonto, rotulo, n, perc, valor, corValor) => [
-      { tipo: 'texto', x: x + 0.22, y: yy, w: 2.0, h: 0.3, tamanho: 9, cor: COR_REL.textoSub, vertical: 'middle',
-        partes: [{ texto: '■ ', cor: corPonto }, { texto: `${rotulo} · ${n} NF · ${percRel(perc)}` }] },
-      { tipo: 'texto', x: x + 2.0, y: yy, w: wi - 1.78, h: 0.3, texto: moedaRel(valor), tamanho: 12, negrito: true, cor: corValor, alinhar: 'right', vertical: 'middle' },
+    if (pL > 0.05) el.push({ tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: Math.max(0.02, (wi * pL) / 100), h: 0.06, preenchimento: COR_L, borda: COR_L });
+    const linhaAbertura = (yy, corPonto, partes, valor) => [
+      { tipo: 'texto', x: x + 0.22, y: yy, w: 2.62, h: 0.28, tamanho: 8, cor: CINZA_TXT, vertical: 'middle', partes: [{ texto: '■ ', cor: corPonto }, ...partes] },
+      { tipo: 'texto', x: x + 2.5, y: yy, w: wi - 2.28, h: 0.28, texto: moedaRel(valor), tamanho: 9.5, cor: CINZA_TXT, alinhar: 'right', vertical: 'middle' },
     ];
     el.push(
-      ...linhaAbertura(y + 0.7, COR_REL.navy, 'Lançadas', lanc.length, pL, vL, COR_REL.navy),
-      { tipo: 'retangulo', x: x + 0.22, y: y + 1.05, w: wi, h: 0.01, preenchimento: COR_REL.borda, borda: COR_REL.borda },
-      ...linhaAbertura(y + 1.1, COR_REL.ambar, 'Não lançadas', nao.length, tot > 0 ? 100 - pL : 0, vN, AMBAR_TXT),
+      ...linhaAbertura(y + 0.6, COR_L, [{ texto: `Lançadas no e-clic · ${nfsLanc.length} NF · ${percRel(pL)} ` }, { texto: '↑ consumido', cor: COR_REL.vermelho }], vL),
+      { tipo: 'retangulo', x: x + 0.22, y: y + 0.93, w: wi, h: 0.005, preenchimento: 'EDF0F4', borda: 'EDF0F4' },
+      ...linhaAbertura(y + 0.97, COR_N, [{ texto: `A lançar no e-clic · ${nfsNao.length} NF · ${percRel(tot > 0 ? 100 - pL : 0)}` }], vN),
     );
   }
-  el.push({ tipo: 'texto', x: 0.5, y: 6.35, w: 12.33, h: 0.3, texto: 'Previsto: soma dos valores previstos nas Atividades Contratuais. Consumido: soma de todas as notas fiscais lançadas. Saldo = Previsto − Consumido.', tamanho: 9, italico: true, cor: COR_REL.cinza, alinhar: 'center', vertical: 'middle' });
+  el.push({ tipo: 'texto', x: 0.5, y: 6.35, w: 12.33, h: 0.3, texto: 'Previsto: soma dos valores previstos nas Atividades Contratuais. Consumido: notas fiscais lançadas (assinadas) no e-clic; as NFs a lançar entram no total das NFs, mas não no consumido. Saldo = Previsto − Consumido.', tamanho: 9, italico: true, cor: COR_REL.cinza, alinhar: 'center', vertical: 'middle' });
   return { elementos: el };
 }
 
@@ -16128,7 +16641,7 @@ function slidesResumo(d, op) {
   const totalBol = somar(pedidosSel, 'boletos');
   const cab = [
     celCab('Terceiro', { alinhar: 'left' }), celCab('Nº Pedido de Compra'), celCab('Valor do Pedido (R$)', { alinhar: 'right' }),
-    celCab('Total NF (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }), celCab('Utilização'), celCab('GRD de distrato'), celCab('Status'),
+    celCab(d.soEclic ? 'Consumido e-clic (R$)' : 'Total NF (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }), celCab('Utilização'), celCab('GRD de distrato'), celCab('Status'),
   ];
   /* v1.94: GRD do distrato do pedido (solicitado ou aprovado); sem GRD = N/A */
   const grdDistrato = (ped) => String(distratoAtivoDoPedido(ped.id)?.grd || '').trim() || 'N/A';
@@ -16201,7 +16714,7 @@ function slidesResumo(d, op) {
     if (pagina === 0) {
       el.push(
         ...kpiLateral(0.46, 2.65, 2.933, 'COMPROMETIDO', moedaRel(comprometido), COR_REL.laranja),
-        ...kpiLateral(3.592, 2.65, 2.933, 'TOTAL NFS', moedaRel(totalNF), COR_REL.vermelho),
+        ...kpiLateral(3.592, 2.65, 2.933, d.soEclic ? 'CONSUMIDO (E-CLIC)' : 'TOTAL NFS', moedaRel(totalNF), COR_REL.vermelho),
         ...kpiLateral(6.725, 2.65, 2.933, 'SALDO (NF VS PC)', moedaRel(comprometido - totalNF), COR_REL.verde),
         ...kpiLateral(9.857, 2.65, 2.933, 'TOTAL BOLETOS (VINCULADOS A NFS)', moedaRel(totalBol), COR_REL.navy),
       );
@@ -16219,9 +16732,9 @@ function slidesResumo(d, op) {
 }
 
 async function slideGrafico(op = {}) {
-  const s = serieTendencia(insumos);
+  const s = serieTendencia(insumos, { soEclic: !!op.soEclic });
   const svg = svgEvolucao(s, { largura: 1100, altura: 360 });
-  const el = slideBase('Evolução Mensal do Consumo');
+  const el = slideBase('Evolução Mensal do Consumo', op.soEclic ? 'Real: notas fiscais lançadas no e-clic por mês (BM)' : null);
   el.push({ tipo: 'imagem', x: 0.02, y: 1.75, w: 13.31, h: 4.356, dados: await svgParaPng(svg, 1100, 360, 2), svg });
   return { elementos: el };
 }
@@ -16245,7 +16758,7 @@ function linhasEstimadoMes(d, mesIso, { comConsumido = true } = {}) {
   const todos = d.ters.length >= terceiros.length;
   const idsInsRel = new Set(d.ters.map((t) => t.insumoId));
   const idsPed = new Set(d.peds.map((p) => p.ped.id));
-  const nfsMes = comConsumido ? notas.filter((n) => idsPed.has(n.pedidoId) && n.data && formatarData(n.data, 'iso-mes') === mesIso) : [];
+  const nfsMes = comConsumido ? notas.filter((n) => idsPed.has(n.pedidoId) && (!d.soEclic || n.eclic) && n.data && formatarData(n.data, 'iso-mes') === mesIso) : [];
   const consumoPorIns = new Map();
   nfsMes.forEach((n) => {
     const id = insumoDoPedido(pedidoPorId(n.pedidoId))?.id || null;
@@ -16304,7 +16817,7 @@ function slidesEstimadoConsumido(d) {
     celula(moedaRel(linhas.reduce((t, l) => t + l.consumido, 0)), { negrito: true, cor: COR_REL.titulo, alinhar: 'right', preenchimento: F }),
   ];
   const nNfs = nfsMes.length - foraNfs;
-  const sub = `Consumido = notas fiscais emitidas em ${mesNome} (${nNfs} NF${nNfs === 1 ? '' : 's'}) · Estimado = projeção por insumo`
+  const sub = `Consumido = notas fiscais ${d.soEclic ? 'lançadas no e-clic e ' : ''}emitidas em ${mesNome} (${nNfs} NF${nNfs === 1 ? '' : 's'}) · Estimado = projeção por insumo`
     + (foraNfs ? ` · Fora da tabela (insumo sem estimado no mês): ${foraNfs} NF · ${moedaRel(foraValor)}` : '');
   return slidesTabelaMes(`Estimado x Consumido (${mesNome})`, sub, ['Insumo', 'Terceiro', 'Estimado', 'Consumido'], dados, total, [3.9, 4.23, 2.1, 2.1]);
 }
@@ -16330,11 +16843,15 @@ function slidesEstimadoProximoMes(d) {
 
 /** Atividades Contratuais (contrato inteiro): previsto x comprometido x consumido, com total. */
 function slidesAtividades(d, op) {
-  const lista = ordenar(insumos.map((ins) => ({ ins, r: resumoInsumo(ins) })), 'ins.nome');
+  /* v1.100: consumido so com NFs lancadas no e-clic */
+  const lista = ordenar(insumos.map((ins) => {
+    const r = resumoInsumo(ins);
+    return { ins, r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
+  }), 'ins.nome');
   if (!lista.length) return [];
   const cab = [
     celCab('Atividade', { alinhar: 'left' }), celCab('Previsto (R$)', { alinhar: 'right' }), celCab('Comprometido (R$)', { alinhar: 'right' }),
-    celCab('Consumido NFs (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }),
+    celCab(d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }),
     celCab('Comprometido %'), celCab('Consumido %'), celCab('Status'),
   ];
   const linhas = lista.map(({ ins, r }) => {
@@ -16412,7 +16929,8 @@ function slidesPedido(p, d, op) {
       { texto: p.ped.numero, rowspan: nb }, { texto: l.nf.numero, negrito: true, rowspan: nb, tamanho: String(l.nf.numero).length > 9 ? 7.5 : 9 },
       { texto: dataRel(l.nf.data), rowspan: nb }, { texto: moedaRel(l.nf.valor), rowspan: nb }, { texto: dataRel(l.vencimento), rowspan: nb },
       { texto: l.grd, rowspan: nb },
-      { texto: l.nf.eclic ? '● Sim' : '● Não', cor: l.nf.eclic ? COR_REL.verde : COR_REL.vermelho, negrito: true, rowspan: nb },
+      /* v1.103: data em que a NF foi submetida no e-clic no lugar do "Sim" (sem data: Sim) */
+      { texto: l.nf.eclic ? `● ${l.nf.eclicData ? dataRel(l.nf.eclicData) : 'Sim'}` : '● Não', cor: l.nf.eclic ? COR_REL.verde : COR_REL.vermelho, negrito: true, rowspan: nb },
       ...celBoleto(l.bols[0]),
     ];
     const linhas = [primeira, ...l.bols.slice(1).map((b) => celBoleto(b))];
@@ -16427,7 +16945,7 @@ function slidesPedido(p, d, op) {
     total = {
       linhas: [[
         { texto: `TOTAL NFs (${p.nfs.length})`, colspan: 3, alinhar: 'right', negrito: true, preenchimento: f },
-        { texto: moedaRel(p.consumido), negrito: true, preenchimento: f },
+        { texto: moedaRel(p.totalNfs ?? p.consumido), negrito: true, preenchimento: f },
         {
           colspan: 9, alinhar: 'left', preenchimento: f, partes: [
             { texto: '● ', cor: COR_REL.verde }, { texto: `Lançadas no e-clic: ${lanc.length} NF · ${moedaRel(somar(lanc.map((l) => l.nf), 'valor'))}        ` },
@@ -16480,7 +16998,7 @@ function slidesPedido(p, d, op) {
       const cor = corSituacaoRel(p.perc);
       el.push(
         ...kpiLateral(0.46, 2.05, 2.933, 'VALOR DO PEDIDO', moedaRel(p.valor), COR_REL.navy),
-        ...kpiLateral(3.592, 2.05, 2.933, 'TOTAL NF', moedaRel(p.consumido), COR_REL.vermelho),
+        ...kpiLateral(3.592, 2.05, 2.933, d.soEclic ? 'CONSUMIDO (E-CLIC)' : 'TOTAL NF', moedaRel(p.consumido), COR_REL.vermelho),
         ...kpiLateral(6.725, 2.05, 2.933, 'SALDO', moedaRel(p.saldo), COR_REL.verde),
         ...kpiLateral(9.857, 2.05, 2.933, 'UTILIZAÇÃO', percRel(p.perc), cor, { ponto: cor }),
       );
@@ -16494,16 +17012,33 @@ function slidesPedido(p, d, op) {
   });
 }
 
+/** v1.100: ultimo slide com o texto do REIDI (o mesmo do relatorio para o cliente). */
+function slideTextoReidi() {
+  const tr = textoReidiRelatorio();
+  if (!tr.titulo && !tr.texto) return null;
+  const el = slideBase('Observação fiscal — REIDI');
+  el.push({
+    tipo: 'texto', x: 0.55, y: 2.0, w: 12.2, h: 3.2, vertical: 'top', tamanho: 15, cor: '1F3A8A', alinhar: 'justify',
+    partes: [
+      ...(tr.titulo ? [{ texto: tr.titulo, cor: 'E00000', negrito: true, italico: true, sublinhado: true, tamanho: 17, quebra: true }, { texto: ' ', tamanho: 8, quebra: true }] : []),
+      ...(tr.texto ? [{ texto: tr.texto, italico: true }] : []),
+    ],
+  });
+  return { elementos: el };
+}
+
 async function montarSlidesTerceiros(ids, op) {
-  const d = dadosRelatorio(ids);
+  /* v1.100: mesmas regras do relatorio para o cliente: consumido/saldo/% so com NFs lancadas no e-clic */
+  const d = dadosRelatorio(ids, { soEclic: true });
   const slides = [];
   if (op.capa) slides.push(slideCapa(d));
   if (op.atividades) slides.push(...slidesAtividades(d, op));
   slides.push(...slidesResumo(d, op));
-  if (op.grafico) slides.push(await slideGrafico(op));
+  if (op.grafico) slides.push(await slideGrafico({ ...op, soEclic: true }));
   /* v1.95: Estimado x Consumido (mes atual) + Estimado do mes seguinte, no lugar do "Consumido do mes" */
   if (op.consumoMes) slides.push(...slidesEstimadoConsumido(d), ...slidesEstimadoProximoMes(d));
   if (op.relacaoNotas) d.peds.forEach((p) => slides.push(...slidesPedido(p, d, op)));
+  if (op.textoReidi) { const sr = slideTextoReidi(); if (sr) slides.push(sr); }
   return { slides, d };
 }
 
@@ -16530,6 +17065,8 @@ function runsPptx(cel, padrao) {
       ...(p.cor || cel.cor || padrao.cor ? { color: p.cor || cel.cor || padrao.cor } : {}),
       ...(p.tamanho || cel.tamanho || padrao.tamanho ? { fontSize: p.tamanho || cel.tamanho || padrao.tamanho } : {}),
       bold: p.negrito ?? cel.negrito ?? false,
+      ...(p.italico ?? cel.italico ? { italic: true } : {}),
+      ...(p.sublinhado ? { underline: { style: 'sng' } } : {}),
       ...(p.quebra ? { breakLine: true } : {}),
     },
   }));
@@ -16606,7 +17143,7 @@ function estiloParteHtml(p, cel, padrao) {
   const cor = p.cor || cel.cor || padrao.cor;
   const tam = p.tamanho || cel.tamanho || padrao.tamanho;
   const neg = p.negrito ?? cel.negrito ?? false;
-  return `${cor ? `color:#${cor};` : ''}${tam ? `font-size:${tam}pt;` : ''}font-weight:${neg ? 700 : 400};`;
+  return `${cor ? `color:#${cor};` : ''}${tam ? `font-size:${tam}pt;` : ''}font-weight:${neg ? 700 : 400};${p.italico ?? cel.italico ? 'font-style:italic;' : ''}${p.sublinhado ? 'text-decoration:underline;' : ''}`;
 }
 
 function textoHtml(cel, padrao) {
@@ -16708,13 +17245,54 @@ function abaGerarRelatorios() {
     caixaOpcao(opcoesRelCliente, 'totalGeral', 'Incluir linha de total geral'),
     caixaOpcao(opcoesRelCliente, 'grafico', 'Incluir gráfico de evolução mensal'),
     caixaOpcao(opcoesRelCliente, 'visaoPedidos', 'Incluir Visão Gerencial por Pedido de Compra (valor, consumido, saldo e %)'),
-    caixaOpcao(opcoesRelCliente, 'atividades', 'Incluir Atividades Contratuais — insumos (Previsto x Comprometido)'));
+    caixaOpcao(opcoesRelCliente, 'atividades', 'Incluir Atividades Contratuais — insumos (Previsto x Comprometido)'),
+    h('div', { class: 'ctc-cluster' },
+      caixaOpcao(opcoesRelCliente, 'textoReidi', 'Incluir o texto do REIDI ao fim do relatório'),
+      criarBotao({ texto: 'Alterar texto do REIDI', icone: 'editar', variante: 'outline', tamanho: 'sm', onClick: () => abrirTextoReidiRelatorio() })));
   const painelCliente = criarPainel({
     titulo: 'Relatório para o cliente (PDF)', icone: 'download',
     conteudo: h('div', { class: 'ctc-stack' },
-      h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Contrato inteiro, todos os terceiros. Abre numa nova aba já pronto para "Salvar como PDF" (A4 paisagem).'),
+      h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Contrato inteiro, todos os terceiros. Consumido, saldo e % contam só as NFs lançadas no e-clic (as NFs a lançar continuam na relação de notas). Abre numa nova aba já pronto para "Salvar como PDF" (A4 paisagem).'),
       opCliente,
       criarBotao({ texto: 'Gerar relatório para o cliente (PDF)', icone: 'download', variante: 'primary', onClick: gerarRelatorioCliente })),
+  }).elemento;
+
+  /* v1.96: Notas / Cargas a receber (NFs nao assinadas no e-clic); v1.97: escolha dos terceiros */
+  const listaTerCargas = ordenar(terceiros, 'nome');
+  if (terceirosCargas) terceirosCargas = terceirosCargas.filter((id) => terceiros.some((t) => t.id === id));
+  const escolhidosCargas = () => (terceirosCargas == null ? listaTerCargas.map((t) => t.id) : terceirosCargas);
+  const chipsCargas = h('div', { class: 'ctc-cluster' });
+  const textoCargas = h('p', { class: 'ctc-text-sm ctc-text-muted' });
+  const desenharChipsCargas = () => {
+    const sel = new Set(escolhidosCargas());
+    chipsCargas.replaceChildren(...(listaTerCargas.length ? listaTerCargas.map((t) => {
+      const n = notasCargasReceber([t.id]).length;
+      return h('button', {
+        type: 'button', class: ['ctc-chip', sel.has(t.id) && 'is-active'], 'aria-pressed': String(sel.has(t.id)),
+        onClick: () => {
+          const atual = new Set(escolhidosCargas());
+          if (atual.has(t.id)) atual.delete(t.id); else atual.add(t.id);
+          terceirosCargas = atual.size === listaTerCargas.length ? null : [...atual];
+          desenharChipsCargas();
+        },
+      }, `${t.nome} (${n})`);
+    }) : [h('span', { class: 'ctc-text-sm ctc-text-subtle' }, 'Nenhum terceiro cadastrado.')]));
+    textoCargas.textContent = `NFs lançadas e ainda não assinadas no e-clic (${notasCargasReceber().length} na seleção): nota, terceiro, produtos da nota e previsão de chegada (2 a 4 dias após a emissão). A4 retrato.`;
+  };
+  desenharChipsCargas();
+  const painelCargas = criarPainel({
+    titulo: 'Notas / Cargas a receber (PDF)', icone: 'download',
+    conteudo: h('div', { class: 'ctc-stack' },
+      textoCargas,
+      h('div', { class: 'ctc-cluster' },
+        h('span', { class: 'ctc-text-sm ctc-text-strong' }, 'Terceiros'),
+        criarBotao({ texto: 'Selecionar todos', variante: 'outline', tamanho: 'sm', onClick: () => { terceirosCargas = null; desenharChipsCargas(); } }),
+        criarBotao({ texto: 'Limpar', variante: 'outline', tamanho: 'sm', onClick: () => { terceirosCargas = []; desenharChipsCargas(); } })),
+      chipsCargas,
+      criarBotao({
+        texto: 'Gerar Notas / Cargas a receber (PDF)', icone: 'download', variante: 'primary',
+        onClick: () => { if (!escolhidosCargas().length) { toast.aviso('Escolha ao menos um terceiro'); return; } gerarPdfCargas(); },
+      })),
   }).elemento;
 
   /* Apresentacao FD por terceiro */
@@ -16777,12 +17355,15 @@ function abaGerarRelatorios() {
       caixaOpcao(opcoesRelTerceiro, 'linhaTotal', 'Incluir linha de total'),
       caixaOpcao(opcoesRelTerceiro, 'grafico', 'Incluir gráfico de evolução mensal'),
       caixaOpcao(opcoesRelTerceiro, 'consumoMes', 'Estimado x Consumido do mês atual e Estimado do mês seguinte (projeção por insumo; só insumos com estimado) — após a evolução mensal'),
-      caixaOpcao(opcoesRelTerceiro, 'capa', 'Página inicial: Previsto do Contrato x Consumido (NFs) x Saldo — contrato inteiro'),
+      caixaOpcao(opcoesRelTerceiro, 'capa', 'Página inicial: Previsto do Contrato x Consumido (NFs e-clic) x Saldo — contrato inteiro'),
+      h('div', { class: 'ctc-cluster' },
+        caixaOpcao(opcoesRelTerceiro, 'textoReidi', 'Incluir o texto do REIDI no último slide'),
+        criarBotao({ texto: 'Alterar texto do REIDI', icone: 'editar', variante: 'outline', tamanho: 'sm', onClick: () => abrirTextoReidiRelatorio() })),
       h('div', { class: 'ctc-cluster' }, botaoPdf, botaoPpt),
       h('p', { class: 'ctc-text-xs ctc-text-muted' }, 'O PowerPoint usa um gerador carregado da internet na primeira vez. O PDF não precisa dele.')),
   }).elemento;
 
-  return h('div', { class: 'ctc-stack' }, painelCliente, painelTerceiro, painelLogosRelatorio());
+  return h('div', { class: 'ctc-stack' }, painelCliente, painelCargas, painelTerceiro, painelLogosRelatorio());
 }
 
 /* =============================================================================
@@ -17068,7 +17649,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.95.0';
+const VERSAO_FD = '1.104.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -17273,7 +17854,7 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
         }))) return;
         sair();
       },
-      rodape: 'Faturamento Direto v1.95 · KZ App Standard v1.7',
+      rodape: 'Faturamento Direto v1.104 · KZ App Standard v1.7',
     },
     paginas: {
       tendencia: { titulo: 'Tendência', caminho: ['Principal'], render: paginaTendencia },
@@ -17765,7 +18346,7 @@ const ASSIST_SIN_FD = [
   ['obra', 'projeto', 'empreendimento'],
   ['relatorio', 'apresentacao', 'pdf', 'powerpoint', 'ppt'],
   ['filtro', 'filtrar', 'pesquisar', 'buscar', 'procurar', 'localizar'],
-  ['vencido', 'atrasado', 'vencer', 'vencimento'],
+  ['vencido', 'atrasado', 'aguardando', 'comprovante', 'vencer', 'vencimento'],
   ['eclic', 'clic', 'grd'],
   ['composicao', 'detalhe', 'detalhamento', 'abrir'],
   ['ver', 'vejo', 'visualizar', 'consultar', 'enxergar', 'acompanhar', 'olhar'],
@@ -17928,7 +18509,7 @@ function assistConversaFD(n) {
 }
 
 /* ---------- painel ---------- */
-const SUGESTOES_FD = ['Como funciona o controle?', 'Qual o saldo do faturamento direto?', 'Como lançar uma NF?', 'Como cadastrar um pedido?', 'O que faz cada botão?', 'Quais boletos estão vencidos?', 'Como salvar na nuvem?', 'O que é REIDI?'];
+const SUGESTOES_FD = ['Como funciona o controle?', 'Qual o saldo do faturamento direto?', 'Como lançar uma NF?', 'Como cadastrar um pedido?', 'O que faz cada botão?', 'Quais boletos estão aguardando comprovante?', 'Como salvar na nuvem?', 'O que é REIDI?'];
 function assistAbrir() {
   let p = document.getElementById('assist-painel');
   if (!p) {
@@ -18191,7 +18772,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nota fiscal'), tit: 'Nota fiscal', txt: 'A NF que o boleto paga.', obrig: true },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nº doc'), tit: 'Nº doc. boleto', txt: 'Número do documento.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Valor do boleto'), tit: 'Valor do boleto', txt: 'Opcional; usado nos totais em aberto.' },
-    { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Vencimento'), tit: 'Vencimento', txt: 'Em aberto e com vencimento passado vira <b>Vencido</b> sozinho.' },
+    { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Vencimento'), tit: 'Vencimento', txt: 'Em aberto e com vencimento passado vira <b>Aguardando comprovante</b> sozinho.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Pagamento'), tit: 'Pagamento', txt: 'Com a data de pagamento, o status passa a <b>Pago</b>.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Status'), tit: 'Status', txt: 'Em aberto, Pago, Cancelado ou Em contestação.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: BT('Lançar boleto', 'modal'), edicao: true, tit: 'Lançar boleto', txt: 'Grava o boleto ligado à NF.' },
@@ -18201,6 +18782,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', sel: SEL('.fd-filtro-btn'), tit: '▼ Filtro estilo Excel', txt: 'Cada coluna tem o ▼: ordenar A–Z/Z–A, pesquisar e marcar os valores que quer ver. Coluna filtrada fica laranja.' },
     { pagina: 'base', sel: BT('Limpar filtros'), tit: 'Limpar filtros', txt: 'Tira todos os filtros e a ordenação das colunas.' },
     { pagina: 'base', sel: BT('Exportar esta base'), tit: 'Exportar esta base', txt: 'Exporta para o Excel do jeito que está na tela (com filtros e ordem).' },
+    { pagina: 'base', sel: BT('Importar base'), edicao: true, tit: 'Importar base', txt: 'Importa a planilha da própria base (Exportar esta base ou Exportar tudo): só entram NFs, itens e boletos que ainda não existem.' },
     { pagina: 'base', sel: BT('Importar NF'), edicao: true, tit: 'Importar NF', txt: 'Importa NFs por arquivo (XML/PDF) ou várias por planilha.' },
     { pagina: 'base', sel: BT('Importar boletos'), edicao: true, tit: 'Importar boletos', txt: 'Importa boletos de uma planilha.' },
     { pagina: 'base', sel: BT('Novo terceiro'), edicao: true, tit: 'Novo terceiro / Novo pedido / Novo boleto / Nova NF', txt: 'Atalhos para cadastrar cada item da base.' },
@@ -18298,6 +18880,7 @@ const AJUDA_FD = {
   nova_nf: { grupo: 'Base de faturamento', t: 'Nova NF', p: 'nova nf nota fiscal lancar', f: 'Lança uma nota fiscal ligada a um pedido: número, data, BM, valor, quantidades por produto, REIDI, DIFAL e GRD do e-clic.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Nova NF'), tour: 'nf_nova' },
   novo_boleto: { grupo: 'Base de faturamento', t: 'Novo boleto', p: 'novo boleto lancar', f: 'Lança um boleto de uma NF: número, valor, vencimento, pagamento e status.', onde: 'Base de faturamento, barra de cima, e dentro da NF.', edicao: true, pagina: 'base', sel: BT('Novo boleto'), tour: 'boleto_novo' },
   importar_nf: { grupo: 'Base de faturamento', t: 'Importar NF', p: 'importar nf xml pdf varias planilha', f: 'Importa NFs por arquivo (XML/PDF, uma a uma com conferência) ou várias de uma vez por planilha.', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Importar NF') },
+  importar_base: { grupo: 'Base de faturamento', t: 'Importar base', p: 'importar base planilha excel notas boletos itens', f: 'Importa a planilha da própria base (a de <b>Exportar esta base</b> ou a de <b>Exportar tudo</b>). Só entram NFs, itens e boletos que ainda não existem; o pedido precisa estar cadastrado. Mostra o resumo antes de confirmar.', onde: 'Base de faturamento.', edicao: true, pagina: 'base', sel: BT('Importar base') },
   importar_boletos: { grupo: 'Base de faturamento', t: 'Importar boletos', p: 'importar boletos planilha', f: 'Importa boletos de uma planilha (informe o Nº NF e, se a NF se repetir, o Nº Pedido).', onde: 'Base de faturamento, barra de cima.', edicao: true, pagina: 'base', sel: BT('Importar boletos') },
   filtro_excel: { grupo: 'Base de faturamento', t: '▼ Filtro da coluna', p: 'filtro coluna excel ordenar marcar valores seta', f: 'Abre o filtro estilo Excel da coluna: ordenar A–Z/Z–A (ou menor/maior), pesquisar e marcar os valores que quer ver. A coluna filtrada fica laranja.', onde: 'No título de cada coluna da Base de faturamento.', pagina: 'base', sel: SEL('.fd-filtro-btn') },
   limpar_filtros: { grupo: 'Base de faturamento', t: 'Limpar filtros', p: 'limpar filtros ordenacao', f: 'Tira todos os filtros e a ordenação das colunas.', onde: 'Base de faturamento.', pagina: 'base', sel: BT('Limpar filtros') },
@@ -18334,7 +18917,7 @@ const AJUDA_FD = {
 const ASSIST_TAREFAS_FD = [
   { t: 'Como funciona o controle (visão geral)', p: 'como funciona controle sistema explicacao resumo visao geral funcionamento comecar inicio primeiros passos para que serve',
     texto: 'O controle acompanha o <b>faturamento direto</b> da obra: quanto de cada insumo pode ser faturado direto ao cliente, quanto já foi pedido aos fornecedores e quanto as notas fiscais já consumiram.',
-    passos: ['<b>Obra e aditivos:</b> dados, prazo, BMs e aditivos de prazo e valor.', '<b>Insumos:</b> cada insumo com o valor total (vigente = valor + aditivos) e a projeção por BM.', '<b>Terceiros:</b> os fornecedores de cada insumo.', '<b>Pedidos e produtos:</b> os pedidos de compra com os produtos (quantidade e valor).', '<b>Notas fiscais:</b> cada NF abate as quantidades e o saldo do pedido e entra no consumido do insumo.', '<b>Boletos:</b> pagamento das NFs (vencidos e em aberto).', '<b>Dashboard:</b> pizzas do total dos insumos e dos pedidos e a árvore insumo › fornecedor › pedido.', '<b>Salvar:</b> Controlador › Ferramentas (nuvem ou JSON).'],
+    passos: ['<b>Obra e aditivos:</b> dados, prazo, BMs e aditivos de prazo e valor.', '<b>Insumos:</b> cada insumo com o valor total (vigente = valor + aditivos) e a projeção por BM.', '<b>Terceiros:</b> os fornecedores de cada insumo.', '<b>Pedidos e produtos:</b> os pedidos de compra com os produtos (quantidade e valor).', '<b>Notas fiscais:</b> cada NF abate as quantidades e o saldo do pedido e entra no consumido do insumo.', '<b>Boletos:</b> pagamento das NFs (aguardando comprovante e em aberto).', '<b>Dashboard:</b> pizzas do total dos insumos e dos pedidos e a árvore insumo › fornecedor › pedido.', '<b>Salvar:</b> Controlador › Ferramentas (nuvem ou JSON).'],
     tour: 'navegar' },
   { t: 'Para que serve cada tela', p: 'para que serve cada tela aba menu lista explicar onde fica',
     passos: ['<b>📊 Visão gerencial › Dashboard:</b> gráficos e árvore por insumo (tela principal).', '<b>📊 Visão gerencial › Tendência:</b> previsto x real x tendência por insumo.', '<b>💰 Insumos:</b> cadastro dos insumos e Projeção por BM.', '<b>🧾 Pedidos e produtos:</b> pedidos por terceiro com produtos e saldos.', '<b>🗂️ Base de faturamento:</b> notas e boletos com filtro estilo Excel.', '<b>📤 Importar / Exportar:</b> planilhas e arquivo JSON.', '<b>⚙️ Configurações:</b> Obra e aditivos, Tabela ICMS / DIFAL.'],
@@ -18430,12 +19013,12 @@ function assistDadosFD(pergunta) {
       const tot = somar(peds, 'valor'); const cons = somar(notas.filter((x) => ids.has(x.pedidoId)), 'valor');
       return `<div class='as-tit'>🏭 ${assistEscFD(ter.nome)}</div><table class='as-tab'>${assistLinhaFD(`Pedidos (${peds.length})`, formatarMoeda(tot))}${assistLinhaFD('Consumido (NFs)', `${formatarMoeda(cons)} <small>(${pct(cons, tot)})</small>`)}${assistLinhaFD('Saldo', formatarMoeda(tot - cons), true)}</table>`;
     }
-    if (quer(/\b(vencid|atrasad)/) || (quer(/\bboleto/) && (pergNum || quer(/\b(aberto|pagar|vencer)\b/)))) {
+    if (quer(/\b(vencid|atrasad|aguardando|comprovante)/) || (quer(/\bboleto/) && (pergNum || quer(/\b(aberto|pagar|vencer)\b/)))) {
       const lista = boletos.map((b) => ({ b, st: statusBoleto(b) }));
-      const venc = lista.filter((x) => x.st === 'Vencido'); const aberto = lista.filter((x) => ['Em aberto', 'Vencido', 'Em contestação'].includes(x.st));
+      const venc = lista.filter((x) => x.st === 'Aguardando comprovante'); const aberto = lista.filter((x) => ['Em aberto', 'Aguardando comprovante', 'Em contestação'].includes(x.st));
       const nfDe = (b) => notas.find((x) => x.id === b.notaId);
       return `<div class='as-tit'>💳 Boletos</div><table class='as-tab'>${assistLinhaFD(`Em aberto (${aberto.length})`, formatarMoeda(somar(aberto.map((x) => x.b), 'valor')))}${assistLinhaFD(`Vencidos (${venc.length})`, formatarMoeda(somar(venc.map((x) => x.b), 'valor')), true)}${assistLinhaFD(`Pagos (${lista.filter((x) => x.st === 'Pago').length})`, formatarMoeda(somar(lista.filter((x) => x.st === 'Pago').map((x) => x.b), 'valor')))}</table>`
-        + (venc.length ? `<div class='as-outros'>Vencidos: ${venc.slice(0, 8).map((x) => `NF ${assistEscFD((nfDe(x.b) || {}).numero || '?')} (${formatarData(x.b.vencimento)})`).join(' · ')}${venc.length > 8 ? '…' : ''}</div>` : '')
+        + (venc.length ? `<div class='as-outros'>Aguardando comprovante: ${venc.slice(0, 8).map((x) => `NF ${assistEscFD((nfDe(x.b) || {}).numero || '?')} (${formatarData(x.b.vencimento)})`).join(' · ')}${venc.length > 8 ? '…' : ''}</div>` : '')
         + "<div class='as-bts'><button type='button' class='as-bt' data-pagina='base'>📍 Ir para a “Base de faturamento”</button></div>";
     }
     if (quer(/\b(sem boleto|nf sem|notas sem|eclic|e clic|grd)/) || (quer(/divergent/) && pergNum)) {
