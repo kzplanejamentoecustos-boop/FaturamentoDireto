@@ -7402,7 +7402,10 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.105.0
+   Versao: 1.106.0
+   1.106.0: Aditivo de pedido: o acrescimo nos produtos ja contratados pode ser informado pelo valor
+            (R$); a quantidade de referencia = valor / unit. COM REIDI (6 casas). Aba Aditivos mostra
+            "Acrescimo por valor" e as quantidades com todas as casas.
    1.105.0: Visual: Dashboard com faixa de pendencias (e-clic, boletos, pedidos quase sem saldo);
             Pedidos e Base com indicadores proprios no lugar das pizzas repetidas; Base com a barra
             enxuta (Importar... e Novo... em janela de escolha); Insumos com coluna Avanco e graficos
@@ -10721,7 +10724,7 @@ function abaAditivosPedido(ped) {
         dados: (a.itens || []).map((i) => {
           const pr = produtoPorId(i.produtoId);
           return {
-            produto: pr?.descricao || i.descricao, tipo: i.novo ? 'Produto novo' : 'Acréscimo', unidade: pr?.unidade || i.unidade || '',
+            produto: pr?.descricao || i.descricao, tipo: i.novo ? 'Produto novo' : i.valorInformado != null ? 'Acréscimo por valor' : 'Acréscimo', unidade: pr?.unidade || i.unidade || '',
             antes: vn(i.qtdAnterior), adicional: vn(i.qtdAdicional), depois: vn(i.qtdAnterior) + vn(i.qtdAdicional),
             unit: pr ? unitComEfetivo(pr) : vn(i.unitCom), valor: valorItemAditivo(i),
           };
@@ -10731,9 +10734,10 @@ function abaAditivosPedido(ped) {
           { campo: 'produto', titulo: 'Produto', fixa: true },
           { campo: 'tipo', titulo: 'Tipo', render: (v) => criarBadge({ texto: v, variante: v === 'Produto novo' ? 'success' : 'info' }) },
           { campo: 'unidade', titulo: 'Un' },
-          { campo: 'antes', titulo: 'Qtd antes', tipo: 'numero' },
-          { campo: 'adicional', titulo: 'Qtd do aditivo', tipo: 'numero' },
-          { campo: 'depois', titulo: 'Qtd depois', tipo: 'numero' },
+          /* v1.106: quantidades com todas as casas (o acrescimo por valor gera ate 6 casas) */
+          { campo: 'antes', titulo: 'Qtd antes', tipo: 'numero', render: (v) => numExato(v) },
+          { campo: 'adicional', titulo: 'Qtd do aditivo', tipo: 'numero', render: (v) => numExato(v) },
+          { campo: 'depois', titulo: 'Qtd depois', tipo: 'numero', render: (v) => numExato(v) },
           { campo: 'unit', titulo: 'Unit. COM REIDI', tipo: 'moeda' },
           { campo: 'valor', titulo: 'Valor do aditivo', tipo: 'moeda', total: 'soma' },
         ],
@@ -10782,6 +10786,10 @@ function abrirAditivoPedido(ped) {
   };
 
   /* ---- produtos ja contratados ---- */
+  /* v1.106: o acrescimo pode ser informado pela quantidade OU pelo valor (R$); pelo valor, a
+     quantidade de referencia = valor / unit. COM REIDI do produto (6 casas, como numExato). */
+  const valoresDigitados = new Map();   /* produtoId -> texto do valor (R$), quando o acrescimo veio pelo valor */
+  const qtdDoValor = (valor, unit) => (valor != null && valor >= 0 && unit > 0 ? Number((valor / unit).toFixed(6)) : null);
   const celulasExistentes = new Map();
   const tabelaExistentes = h('div', { class: 'ctc-table-wrap' }, h('table', { class: 'ctc-table ctc-table--compact ctc-table--striped' },
     h('thead', {}, h('tr', {}, ...['Produto', 'Un', 'Qtd contratada', 'Qtd faturada', 'Unit. COM REIDI', 'Qtd do aditivo', 'Qtd depois', 'Valor do aditivo']
@@ -10789,15 +10797,34 @@ function abrirAditivoPedido(ped) {
     h('tbody', {}, ...(prods.length ? prods.map((pr) => {
       const a = analisarProduto(pr);
       const depois = h('td', { class: 'ctc-col--num' }, numExato(vn(pr.quantidade)));
-      const valor = h('td', { class: 'ctc-col--num' }, '');
-      celulasExistentes.set(pr.id, { depois, valor, pr });
+      const unit = unitComEfetivo(pr);
+      /* quantidade digitada: o valor passa a ser calculado (qtd x unit) */
+      const inpQtd = campoNum('', (t) => { acrescimos.set(pr.id, t); valoresDigitados.delete(pr.id); });
+      /* valor digitado: a quantidade de referencia e calculada (valor / unit) */
+      const inpValor = h('input', {
+        type: 'text', inputmode: 'decimal', class: 'ctc-input ctc-input--sm ctc-input--num', value: '', placeholder: 'R$ 0,00',
+        disabled: !(unit > 0), title: unit > 0 ? 'Digite o valor (R$): a quantidade é calculada pelo Unit. COM REIDI' : 'Produto sem Unit. COM REIDI: informe a quantidade',
+        onInput: (e) => {
+          const t = e.target.value;
+          if (String(t).trim() === '') {
+            valoresDigitados.delete(pr.id); acrescimos.delete(pr.id); inpQtd.value = '';
+          } else {
+            valoresDigitados.set(pr.id, t);
+            const q = qtdDoValor(paraNumero(t), unit);
+            acrescimos.set(pr.id, q == null ? '' : String(q).replace('.', ','));
+            inpQtd.value = q == null ? '' : numExato(q);
+          }
+          atualizarPrevia();
+        },
+      });
+      celulasExistentes.set(pr.id, { depois, valor: inpValor, pr });
       return h('tr', {},
         h('td', {}, pr.descricao), h('td', {}, pr.unidade || ''),
         h('td', { class: 'ctc-col--num' }, numExato(vn(pr.quantidade))),
         h('td', { class: 'ctc-col--num' }, numExato(a.qtdFaturada)),
         h('td', { class: 'ctc-col--num' }, formatarMoeda(a.unitCom)),
-        h('td', { class: 'ctc-col--num' }, campoNum('', (t) => acrescimos.set(pr.id, t))),
-        depois, valor);
+        h('td', { class: 'ctc-col--num' }, inpQtd),
+        depois, h('td', { class: 'ctc-col--num' }, inpValor));
     }) : [h('tr', {}, h('td', { colspan: 8, class: 'ctc-text-subtle' }, 'Pedido sem produtos: use "Novo produto no aditivo".'))]))));
 
   /* ---- produtos novos ---- */
@@ -10831,11 +10858,15 @@ function abrirAditivoPedido(ped) {
     const itens = [];
     const erros = [];
     acrescimos.forEach((texto, id) => {
-      if (String(texto).trim() === '') return;
-      const q = paraNumero(texto);
       const pr = produtoPorId(id);
+      let valorInformado = null;
+      if (valoresDigitados.has(id)) {
+        valorInformado = paraNumero(valoresDigitados.get(id));
+        if (valorInformado == null || valorInformado < 0) { erros.push(`${pr?.descricao || 'Produto'}: valor do aditivo inválido.`); return; }
+      } else if (String(texto).trim() === '') return;
+      const q = paraNumero(texto);
       if (q == null || q < 0) { erros.push(`${pr?.descricao || 'Produto'}: quantidade do aditivo inválida.`); return; }
-      if (q > 0) itens.push({ tipo: 'acrescimo', pr, qtd: q, valor: q * unitComEfetivo(pr) });
+      if (q > 0) itens.push({ tipo: 'acrescimo', pr, qtd: q, valor: q * unitComEfetivo(pr), valorInformado });
     });
     novos.forEach((n, i) => {
       const vazio = !n.descricao.trim() && !String(n.quantidade).trim() && !String(n.unitSem).trim() && !String(n.unitCom).trim();
@@ -10857,7 +10888,8 @@ function abrirAditivoPedido(ped) {
     celulasExistentes.forEach(({ depois, valor, pr }, id) => {
       const q = qtdDe(id);
       depois.textContent = numExato(vn(pr.quantidade) + q);
-      valor.textContent = q ? formatarMoeda(q * unitComEfetivo(pr)) : '';
+      /* veio pela quantidade: mostra o valor calculado no campo de valor (sem mexer no que foi digitado) */
+      if (!valoresDigitados.has(id)) valor.value = q ? formatarNumero(q * unitComEfetivo(pr), 2) : '';
     });
     novos.forEach((n) => {
       const vals = valoresNovo(n);
@@ -10874,7 +10906,7 @@ function abrirAditivoPedido(ped) {
       titulo: `Valor do pedido: ${formatarMoeda(ped.valor)} → ${formatarMoeda(vn(ped.valor) + total)} (aditivo + ${formatarMoeda(total)})`,
       mensagem: erros.length ? erros.join(' ')
         : itens.length ? `${nAcr} produto(s) com acréscimo de quantidade e ${nNovo} produto(s) novo(s). O saldo do pedido sobe no mesmo valor.`
-          : 'Informe a quantidade a acrescentar nos produtos e/ou inclua produtos novos.',
+          : 'Informe a quantidade ou o valor (R$) a acrescentar nos produtos e/ou inclua produtos novos.',
     }));
   }
 
@@ -10898,7 +10930,7 @@ function abrirAditivoPedido(ped) {
     const adt = { id: novoIdFD('adp'), numero: String(cab.numero).trim(), data: cab.data, motivo: String(cab.motivo || '').trim(), criadoEm: new Date().toISOString(), valorAntes, valorDepois: valorAntes + total, itens: [] };
     itens.forEach((i) => {
       if (i.tipo === 'acrescimo') {
-        adt.itens.push({ produtoId: i.pr.id, descricao: i.pr.descricao, unidade: i.pr.unidade || '', qtdAnterior: vn(i.pr.quantidade), qtdAdicional: i.qtd, unitCom: unitComEfetivo(i.pr), novo: false });
+        adt.itens.push({ produtoId: i.pr.id, descricao: i.pr.descricao, unidade: i.pr.unidade || '', qtdAnterior: vn(i.pr.quantidade), qtdAdicional: i.qtd, unitCom: unitComEfetivo(i.pr), novo: false, valorInformado: i.valorInformado ?? null });
         i.pr.quantidade = vn(i.pr.quantidade) + i.qtd;
       } else {
         const id = novoIdFD('pro');
@@ -10922,7 +10954,7 @@ function abrirAditivoPedido(ped) {
     conteudo: [
       criarAlerta({
         tipo: 'info', titulo: `REIDI do pedido: ${rotuloReidiPedido(ped)}`,
-        mensagem: 'Acrescente quantidade aos produtos já contratados e/ou inclua produtos novos. Ao registrar, as quantidades e o valor do pedido mudam, e o aditivo fica na aba Aditivos do pedido.',
+        mensagem: 'Acrescente quantidade aos produtos já contratados (pela quantidade ou pelo valor em R$: a quantidade é calculada pelo Unit. COM REIDI) e/ou inclua produtos novos. Ao registrar, as quantidades e o valor do pedido mudam, e o aditivo fica na aba Aditivos do pedido.',
       }),
       cabecalho.elemento,
       h('h4', { class: 'ctc-text-strong' }, 'Acréscimo nos produtos do pedido'),
@@ -17763,7 +17795,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.105.0';
+const VERSAO_FD = '1.106.0';
 
 /* ---- Entrada somente por controlador ---- */
 
