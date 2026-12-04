@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise Faturamento Direto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: relatório técnico de trabalho, direto, conclusão primeiro.
+   IDEA: mapa de linha de metrô — cada área é uma linha, cada achado uma estação.
+   PICTURE: o mapa de achados (pontos por área, coloridos pela prioridade).
+   COLOUR and TYPE: branco, vermelho/âmbar/azul por prioridade, preto; Figtree 800 + Figtree.
+   LAYOUT: título e conclusão, mapa grande, filtros, lista de achados em cartões. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#e9edf2);--mut:light-dark(#5b6470,#9aa4b1);
+--line:light-dark(#e3e7ec,#262c35);--card:light-dark(#f6f8fa,#151a21);
+--p1:#e6261f;--p2:#ffb400;--p3:#0a5cff;--ok:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:24px;line-height:1.15;margin:0 0 12px}
+.lead{font-size:17px;max-width:68ch;margin:0 0 8px}
+.mut{color:var(--mut)}
+.kpis{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 0}
+.kpi{flex:1 1 150px;border-top:6px solid var(--c);padding:10px 0 0}
+.kpi b{display:block;font-size:40px;font-weight:800;line-height:1}
+.kpi span{font-size:14px;color:var(--mut)}
+.map{margin-top:28px;border:1px solid var(--line);border-radius:14px;padding:18px 18px 10px}
+.row{display:grid;grid-template-columns:220px minmax(0,1fr) 36px;align-items:center;gap:12px;padding:7px 0}
+.row .nm{font-weight:600;font-size:15px}
+.track{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}
+.track::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;background:var(--line);border-radius:3px}
+.dot{position:relative;width:20px;height:20px;border-radius:50%;background:var(--bg);border:5px solid var(--c);cursor:pointer;padding:0}
+.dot:hover,.dot:focus-visible{transform:scale(1.25);outline:none}
+.row .n{text-align:right;font-weight:800}
+.leg{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:8px 0 4px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;border:4px solid var(--c);margin-right:6px;vertical-align:-1px}
+.note{background:var(--card);border-left:6px solid var(--ink);padding:14px 18px;border-radius:8px;margin:0 0 8px;max-width:80ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .band{padding-block:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select,input{font:inherit;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:40px}
+input{flex:1 1 200px}
+.count{font-size:14px;color:var(--mut);margin-left:auto}
+.list{display:grid;gap:12px}
+.it{border:1px solid var(--line);border-left:8px solid var(--c);border-radius:12px;padding:14px 18px;background:var(--bg);scroll-margin-top:90px}
+.it.hl{box-shadow:0 0 0 3px var(--c)}
+.it h3{margin:0 0 6px;font-size:17px;line-height:1.3}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-bottom:8px}
+.tag{font-weight:600;color:var(--c)}
+.ver{color:var(--ok);font-weight:600}
+.it p{margin:4px 0;max-width:90ch}
+.it p b{font-weight:600}
+code{font-size:13.5px;background:var(--card);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+ol.plan{padding-left:22px;max-width:80ch}ol.plan li{margin:6px 0}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 30px}.row .track{grid-column:1/-1;order:3}.kpi b{font-size:32px}.count{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.dot{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Faturamento Direto v1.103: 15 correções urgentes, a maioria por perda ou troca de dados</h1>
+  <p class="lead">Lemos o arquivo <code>Faturamento_Direto_v1_103.html</code> (19.137 linhas) inteiro, por áreas. Os problemas mais graves são exclusões que apagam o registro errado, salvamentos na nuvem que sobrescrevem o trabalho de outra pessoa, importações que gravam dados mesmo depois de Cancelar, e senhas fracas guardadas dentro do próprio arquivo.</p>
+  <p class="mut" style="font-size:14px;margin:0">Análise feita só por leitura do código, em 04/12/2026. Os itens marcados como <span class="ver">conferido</span> foram reconferidos linha a linha. Os demais vêm da leitura por área e devem ser confirmados no momento da correção.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="map" aria-label="Mapa de achados por área">
+    <div class="leg"><span><i style="--c:var(--p1)"></i>Prioridade 1: corrigir já</span><span><i style="--c:var(--p2)"></i>Prioridade 2: regras e consistência</span><span><i style="--c:var(--p3)"></i>Prioridade 3: técnica e manutenção</span></div>
+    <div id="map"></div>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0">
+  <div class="note"><b>Antes de mexer:</b> a linha 7 do arquivo diz que ele é <i>gerado</i> por <code>ferramentas/gerar-arquivo-unico.py</code> a partir de arquivos de origem (<code>app.js</code>, <code>compartilhado/*.js</code>, CSS). As mudanças devem ser feitas nesses arquivos de origem; editar o HTML direto se perde na próxima geração. Os números de linha abaixo são do HTML gerado.</div>
+  <h2 style="margin-top:22px">Ordem sugerida</h2>
+  <ol class="plan">
+    <li><b>Proteger os dados:</b> exclusão por id, Cancelar das importações, controle de versão ao salvar na nuvem e rascunho por base.</li>
+    <li><b>Segurança:</b> trocar a senha padrão do Administrador, tirar a senha reversível dos controladores e revisar as regras do Firestore.</li>
+    <li><b>Regras de negócio:</b> distrato travando o pedido, REIDI das NFs antigas, BM0, uma tolerância única de centavos e um único "mês da NF".</li>
+    <li><b>Importações:</b> comparar nº de pedido/NF/CNPJ só pelos dígitos e reimportar planilhas com várias abas.</li>
+    <li><b>Técnica:</b> atualizar o SheetJS, prazos na nuvem e cache dos cálculos pesados.</li>
+  </ol>
+</section>
+
+<div class="bar"><div class="band">
+  <button class="chip" data-p="0" aria-pressed="true">Todas</button>
+  <button class="chip" data-p="1" aria-pressed="false">Prioridade 1</button>
+  <button class="chip" data-p="2" aria-pressed="false">Prioridade 2</button>
+  <button class="chip" data-p="3" aria-pressed="false">Prioridade 3</button>
+  <select id="area" aria-label="Área"><option value="">Todas as áreas</option></select>
+  <input id="q" type="search" placeholder="Buscar (ex.: boleto, REIDI, 9047)" aria-label="Buscar">
+  <span class="count" id="count"></span>
+</div></div>
+
+<main class="band"><div class="list" id="list"></div></main>
+
+<footer class="band mut" style="font-size:14px;padding-top:0">Fora do alcance desta análise: as regras do Firestore (<code>firestore.rules</code>) não estão no arquivo, e nenhuma correção foi testada no app. Nada foi alterado no arquivo original.</footer>
+
+<script>
+{
+const A={dados:'Dados e exclusões',nuvem:'Nuvem e rascunho',seg:'Segurança',ped:'Pedidos, aditivos e distrato',nf:'Notas e boletos',calc:'Cálculos, BM e tendência',imp:'Importação e exportação',rel:'Relatórios e PDFs',tec:'Desempenho e técnica'};
+const F=[
+// Prioridade 1
+[1,'dados','Excluir pode apagar o registro errado','9047, 9055, 9065, 9075, 9085, 9093, 9218, 9323, 10235, 10402, 10811',
+'Todas as exclusões fazem <code>lista.splice(lista.indexOf(obj), 1)</code>. Se o objeto já saiu da lista, <code>indexOf</code> devolve -1 e o <code>splice(-1,1)</code> apaga o <b>último</b> item. Acontece com clique duplo em "Excluir pedido" (o modal usa <code>fechar: false</code>) ou com uma janela aberta durante recarga ou importação da base.',
+'Excluir pelo id e só se achar: <code>const i = lista.findIndex(x =&gt; x.id === obj.id); if (i &gt;= 0) lista.splice(i, 1);</code>. Desabilitar o botão enquanto a confirmação estiver aberta.',1],
+[1,'nuvem','"Salvar na nuvem" sobrescreve o trabalho de outra pessoa sem aviso','7906–7914, 7053–7064, 3964–3976',
+'O salvamento lê e grava o documento (<code>getDoc</code> + <code>writeBatch.set</code>) sem transação e sem conferir revisão. Se dois controladores abrem a mesma base e salvam em sequência, as mudanças do primeiro somem, e a versão anterior não fica guardada.',
+'Guardar um número de <code>revisao</code> na meta, memorizar ao abrir e usar <code>runTransaction</code> ao salvar. Se a revisão mudou, oferecer "Salvar como nova versão" ou "Recarregar". Manter as últimas N versões.',0],
+[1,'nuvem','Rascunho recuperado pode apagar uma versão mais nova da nuvem','18967–18974, 19013–19020, 17633',
+'O rascunho guarda a base inteira e o <code>vinculoNuvem</code>, mas não a data da versão de origem. Ao recuperar um rascunho antigo e salvar, ele substitui a versão que outra pessoa salvou depois.',
+'Gravar <code>salvoEmOrigem</code> no rascunho e comparar com o <code>salvoEm</code> atual da nuvem antes de oferecer a recuperação ou de salvar.',0],
+[1,'nuvem','Rascunho com uma chave só para todas as bases locais','18951',
+'A chave é <code>fd:${obraNuvem || \'local\'}</code>. Toda base aberta de JSON usa <code>fd:local</code>: editar a base B apaga o rascunho guardado da base A, e duas abas abertas brigam pela mesma chave.',
+'Uma chave por base (id do vínculo da nuvem ou nome do arquivo + obra) e lista dos rascunhos existentes na tela de entrada.',0],
+[1,'imp','Cancelar durante a leitura grava a importação assim mesmo','14816–14908 (Importar base), 17378–17418 (importação geral)',
+'O <code>onFechar</code> só desfaz se a "foto" dos dados já existir, mas ela só é criada depois que o arquivo termina de ser lido. Ao cancelar enquanto aparece "Lendo...", a leitura continua e chama <code>plano.aplicar()</code>. NFs e boletos entram sem confirmação e vão para a nuvem no próximo salvamento. No modo "Substituir tudo" as listas já foram esvaziadas.',
+'Flag <code>cancelado</code> testada depois de cada <code>await</code>. Melhor: montar o plano sem aplicar e só aplicar no "Confirmar".',1],
+[1,'imp','"Substituir tudo" esquece distratos e anexos','17318–17330',
+'<code>fotografarDados()</code> e a limpeza do modo substituir tratam obra, aditivos, insumos, terceiros, pedidos, produtos, notas e boletos, mas não <code>distratos</code>, <code>anexosObra</code> nem <code>aliquotas</code>. Ficam distratos apontando para pedidos que não existem mais, e o Cancelar não os restaura.',
+'Incluir essas coleções na foto, na restauração e na limpeza.',0],
+[1,'seg','Senha padrão do Administrador fixa no código','7718–7721',
+'O hash SHA-256 de "sal:senha" está no arquivo, com sal constante <code>ctc-admin</code>, e o comentário diz "Mantida a senha padrao do modelo". É o mesmo em todo app feito do modelo, e um SHA-256 de uma passada se quebra offline em pouco tempo.',
+'Trocar a senha já. Melhor: aposentar o perfil Administrador local e usar só os papéis do login KZ/Firebase. Se ficar, usar PBKDF2 com 300 mil+ iterações e sal aleatório.',1],
+[1,'seg','Senhas dos controladores reversíveis e enviadas para a nuvem','3555–3567, 3558–3560, 5989–5994, 6639, 6680',
+'Cada controlador tem um hash rápido (SHA-256) e também uma cópia cifrada da senha (<code>senhaCifrada</code>) que a senha do Administrador abre (botão "Mostrar senha"). A base, com a lista de controladores, vai inteira no JSON e na nuvem, onde qualquer membro leitor pode baixá-la.',
+'Remover <code>senhaCifrada</code> e o "Mostrar senha" (trocar por "redefinir senha"), usar PBKDF2 (<code>derivarChave</code> já existe) e não enviar <code>controladores</code> para a nuvem.',0],
+[1,'seg','Permissões verificadas só no navegador','3663, 4670, 5898–5944, 7863–7920, 7109–7130',
+'O perfil decide só o que aparece na tela (<code>definirSomenteLeitura</code> troca uma classe CSS). As ações de nuvem (salvar, substituir, remover, renomear) não conferem se o papel KZ é editor. A proteção real depende das regras do Firestore, que não estão no arquivo.',
+'Revisar <code>firestore.rules</code>: gravar em <code>faturamento</code> só com papel editor/admin, e o próprio usuário não pode alterar <code>membros/{uid}</code>. No app, bloquear ações de nuvem para leitores.',0],
+[1,'ped','Distrato aprovado não trava o pedido','8783, 10596, 10451, 10481, 10569, 11257',
+'O valor distratado é calculado uma vez na aprovação, mas depois ainda dá para editar ou excluir produto, "Alterar REIDI", excluir aditivo ou excluir NF. Excluir uma NF de R$ 3.000 num pedido distratado faz o pedido voltar a ter saldo de R$ 3.000.',
+'Com distrato Solicitado ou Aprovado, bloquear essas ações (como já é feito para o aditivo) ou exigir "Voltar para solicitado" antes.',0],
+[1,'ped','NF pode ser lançada em pedido sem saldo ou distratado','11679, 10458, 11258, 11429',
+'Os botões "Nova NF deste pedido" e "Lançar NF" já chegam com o pedido escolhido, e a opção pré-selecionada nunca fica desabilitada. A NF entra mesmo com o pedido esgotado ou distratado.',
+'No envio da NF, bloquear ou pedir confirmação quando houver distrato; esconder esses botões em pedidos distratados.',0],
+[1,'ped','"Alterar REIDI" muda o REIDI de NFs já lançadas, mas o texto diz que não','8799–8803, 10316, 10372',
+'<code>sincronizarReidiNotas</code> recalcula o REIDI de toda NF sem ajuste manual usando o unitário SEM REIDI <b>atual</b> do produto. Mudar esse unitário altera NFs antigas, inclusive as já lançadas no e-clic, enquanto a mensagem diz "As NFs já lançadas não mudam".',
+'Gravar o unitário SEM de referência no item da NF no lançamento, ou recalcular só as NFs ainda fora do e-clic. Corrigir o texto.',1],
+[1,'calc','BM0 vira BM1 em quase todo o app','8305, 8329, 8336, 8340, 9135, 9195 (contra 8300 e 9185)',
+'O campo aceita BM inicial 0, mas a maioria dos cálculos usa <code>obra.bmInicial || 1</code>, que troca 0 por 1. O formulário usa <code>?? 1</code>. Numa obra com BM0, as NFs ficam deslocadas um mês e o BM0 some das opções.',
+'Uma função única <code>bmIni = () =&gt; vn(obra.bmInicial ?? 1)</code> usada em todos os pontos.',1],
+[1,'imp','Planilhas exportadas com várias abas não voltam pela importação','13105–13116, 14179, 14201',
+'<code>lerPlanilhaFD</code> lê só a primeira aba (<code>SheetNames[0]</code>), mas toda exportação com mais de uma aba coloca a aba "Leia-me" na frente. Reimportar "Exportar NFs e boletos" dá "Nada novo para importar", embora o próprio Leia-me diga que o arquivo pode ser importado de volta.',
+'Usar <code>lerLivroFD</code> e escolher a aba pelo tipo, ignorando o "Leia-me".',1],
+[1,'rel','Valor por extenso errado no anexo de distrato','16267–16277',
+'O "e" antes do último grupo só entra quando as unidades não são zero: R$ 1.500.000 sai "um milhão quinhentos mil reais" e R$ 2.001.000 sai "dois milhões mil reais". Os centavos podem arredondar para 100 ("um real e cem centavos"). É um documento formal.',
+'Aplicar o "e" ao último grupo não nulo, arredondar para centavos antes (<code>Math.round(v*100)</code>) e testar valores típicos.',1],
+// Prioridade 2
+[2,'calc','Saldo do pedido desconta frete e itens sem vínculo','8538–8545, 8626–8627, 11253, 11283',
+'O consumido do pedido soma <code>nf.valor</code>, que inclui frete e itens sem pedido, mas o valor do pedido é só a soma dos produtos. Saldo em R$ e saldo em quantidade deixam de bater, e o pedido pode aparecer como "Excedido" por causa do frete. Na tela, o saldo dos produtos também não fecha com o do pedido.',
+'Definir uma regra única (por exemplo, consumido = só itens vinculados) e mostrar o frete à parte.',0],
+[2,'calc','Cada tela usa uma tolerância diferente para "negativo" e "excedido"','8549, 8193, 8604, 8414, 9368, 9298, 8357, 10479, 11130, 11681',
+'Há limites de 0,05, 0,005, 0,004 e "qualquer valor abaixo de zero". Um saldo de -R$ 0,03 aparece em vermelho mas com status "OK"; um resíduo de cálculo (-1e-10) deixa a linha do insumo vermelha.',
+'Uma constante <code>TOLERANCIA_MOEDA = 0.005</code> em todos os pontos e somas em centavos inteiros.',0],
+[2,'calc','Arredondamento e divisões de dinheiro','8155, 11602',
+'<code>arred2</code> arredonda negativos diferente dos positivos (-2,675 vira -2,67; +2,675 vira 2,68). O unitário da NF é <code>valorTotal/quantidade</code> (100/3), então quantidade × unitário não volta ao total digitado.',
+'<code>Math.sign(v) * Math.round(Math.abs(v)*100 + 1e-9) / 100</code> e arredondar para centavos ao gravar NF, boleto e totais.',0],
+[2,'calc','Duas definições de "mês da NF" e mês de referência que pula','8578, 8711–8712, 8378, 16639, 8386–8394, 8705–8707',
+'A tendência usa o mês do BM; o slide "Estimado x Consumido" usa a data de emissão. Uma NF lançada num BM futuro empurra o mês de referência da tendência para frente. NF sem BM e sem data some da projeção, mas aparece na tendência.',
+'Usar <code>mesDaNota</code> em todo lugar, uma única definição de mês de referência e um aviso de "NFs fora do calendário".',0],
+[2,'calc','Encurtar o calendário funde a projeção sem volta','8440–8446',
+'<code>normalizarProjecoes</code> roda a cada alteração e soma os meses fora do calendário no primeiro/último mês, apagando os originais. Digitar um fim de obra errado acumula os meses finais de todos os insumos, e corrigir a data não desfaz.',
+'Guardar os valores fora do calendário sem fundir ou pedir confirmação antes.',0],
+[2,'calc','"Estimado/mês" ainda usa a regra linear antiga','8364–8367, 9272, 9290, 9307, 14418',
+'É calculado como valor vigente ÷ nº de meses, enquanto o resto do app usa a Projeção por BM desde a v1.37.',
+'Mostrar o previsto do mês atual da grade ou renomear a coluna para "Média mensal".',0],
+[2,'calc','Aditivo de valor continua estendendo o prazo','9124, 8304',
+'Ao trocar um aditivo de "Prazo" para "Valor", o <code>novoBmFinal</code> é mantido, e <code>bmFinalVigente</code> considera esse campo em todos os aditivos.',
+'<code>novoBmFinal: v.tipo === \'Valor\' ? null : (v.novoBmFinal ?? null)</code>.',0],
+[2,'calc','Colar do Excel na projeção desloca os meses','9841, 9853',
+'As células vazias são removidas antes de gravar: colar "100 | vazio | 300" coloca o 300 no segundo mês. Várias linhas viram uma sequência só, e o aviso conta valores que foram ignorados.',
+'Separar por tabulação mantendo os vazios, avisar quando vierem várias linhas e contar só o que foi gravado.',0],
+[2,'calc','DIFAL zero sem aviso quando falta alíquota','8564–8568',
+'Sem alíquota interna cadastrada para a UF de destino, o DIFAL vira 0 silenciosamente.',
+'Mostrar "Sem alíquota interna cadastrada para XX".',0],
+[2,'ped','Trocar UF, insumo ou fornecedor não trata o que já existe','9879–9881, 8231–8234, 9957',
+'Mudar a UF do terceiro não atualiza a UF nem o DIFAL dos pedidos dele. Mudar o insumo do terceiro leva pedidos e NFs para outro insumo sem aviso. Na edição do pedido dá para trocar o fornecedor com NFs lançadas.',
+'Perguntar se aplica a nova UF aos pedidos, avisar ao trocar insumo e bloquear a troca de fornecedor quando houver NFs.',0],
+[2,'ped','Aprovar distrato com saldo zero ou negativo aumenta o pedido','10948–10958',
+'Se a última NF chega antes da aprovação, um saldo de -R$ 50 é "distratado" e o valor do pedido sobe. Se o pedido não existir, a aprovação quebra.',
+'Bloquear quando o saldo for ≤ R$ 0,005 e tratar pedido ausente.',0],
+[2,'ped','Produto pode entrar com preço COM REIDI zerado','10039–10047, 8489',
+'Ao preencher de arquivo, se faltar um dos preços, <code>completarValoresReidi</code> avisa em <code>falta</code>, mas o aviso é ignorado e o produto é salvo com valor 0.',
+'Mostrar o aviso e não salvar (ou marcar o produto como pendente).',0],
+[2,'ped','Quantidade contratada pode ficar abaixo da já faturada','10133',
+'O formulário aceita qualquer quantidade ≥ 0, sem comparar com o faturado. O saldo fica negativo sem aviso.',
+'Validar contra a quantidade faturada.',0],
+[2,'ped','Excluir aditivo ou produto deixa itens de aditivo órfãos','10235, 9065, 10811, 10507',
+'Se o ADT-01 cria o produto X e o ADT-02 acrescenta quantidade em X, excluir o ADT-01 apaga X mas o item do ADT-02 continua sendo somado.',
+'Bloquear a exclusão quando o produto aparecer em outro aditivo.',0],
+[2,'ped','"Melhorar meu texto" estraga "nº" e "NF-e"','10891–10897',
+'A regra <code>\\bn\\b → "não"</code> casa o "n" de "nº", e "Pedido nº 4500" vira "Pedido nãoº 4500"; o texto automático do distrato já contém "nº". "NF-e" vira "nota fiscal-e" e "NFs" vira "notas fiscal".',
+'Usar lookarounds Unicode com flag <code>u</code> e revisar a lista de trocas.',1],
+[2,'ped','Botões do pedido e distrato desatualizados','10476–10486, 11007, 11021, 10958',
+'Os botões do rodapé do pedido não se atualizam depois de solicitar ou aprovar distrato. O número do distrato usa o ano de hoje, não a data do formulário; a verificação de número repetido compara texto exato; motivo "Outro" vazio é aceito; a data de aprovação é sempre hoje.',
+'Remontar as ações ao atualizar o detalhe e validar número, ano e motivo.',0],
+[2,'nf','NF repetida não é detectada com zeros à esquerda','11430, 11434',
+'A comparação usa o texto normalizado: "000123" (XML) não bate com "123" digitado, e a mesma NF entra duas vezes.',
+'Comparar só os dígitos sem zeros à esquerda, junto com o CNPJ do emitente e a chave de acesso quando houver.',0],
+[2,'nf','Status do boleto não segue a data de pagamento','11753, 8612–8614, 12425',
+'"Pago" sem data é aceito; apagar a data de um boleto pago não volta para "Em aberto"; "Em contestação" com pagamento aparece como "Pago". Boleto sem vencimento fica "Em aberto", valor que não existe no filtro.',
+'Derivar o status da data de pagamento e do cancelamento, deixando só "Em contestação" manual, e incluir "Em aberto" no filtro.',0],
+[2,'nf','Faltam validações no boleto e nas datas','11750–11761, 11415, 9959',
+'O boleto aceita número repetido na mesma NF, soma maior que a NF, vencimento antes da NF, pagamento no futuro e valor negativo. NF e pedido aceitam qualquer data.',
+'Regras no formulário e confirmação quando a soma passar do valor da NF.',0],
+[2,'nf','Trocar o pedido da NF mantém itens do pedido anterior','11642–11652',
+'Os itens "sem pedido" não são limpos quando o pedido da NF muda.',
+'Limpar ou confirmar ao trocar o pedido.',0],
+[2,'rel','Relatório para o cliente mistura e-clic e todas as NFs no mesmo bloco','15653–15654, 15683',
+'O KPI "REIDI nas NFs" conta só NFs do e-clic e o rodapé "TOTAL NFs" do mesmo bloco conta todas. O rótulo do consumido alterna entre "Consumido (e-clic)" e "Total NF".',
+'Rótulos fixos "Consumido e-clic" e "REIDI NFs e-clic", iguais aos da visão por pedido.',0],
+[2,'rel','Capa e tabelas podem não bater','15079–15108',
+'A capa soma todas as NFs do e-clic, inclusive órfãs (pedido ou terceiro excluído); as tabelas somam só as ligadas a pedidos existentes. "Comprometido" não respeita o recorte por terceiro nas apresentações.',
+'Calcular a capa a partir das mesmas linhas das tabelas e avisar sobre NFs órfãs.',0],
+[2,'rel','Ficha da NF mistura saldo da época com saldo atual','15985–15989, 16003–16008',
+'"Posição do pedido" usa só as NFs anteriores, mas "Saldo após NF" soma todas as outras, inclusive posteriores e de outros pedidos.',
+'Usar só as NFs anteriores do mesmo pedido.',0],
+[2,'rel','Notas / Cargas a receber em dias corridos e por "não assinada"','16136–16165, 16192, 17158',
+'A previsão de 2 a 4 dias ignora fim de semana (NF de sexta prevista para domingo). NF já recebida mas nunca lançada no e-clic aparece para sempre como carga atrasada.',
+'Dias úteis com lista de feriados, campo "recebida em" ou idade máxima, e separar "Cargas a receber" de "Pendentes de e-clic".',0],
+[2,'rel','Boleto no relatório com regra e data erradas','15024–15037, 15667',
+'<code>statusBoletoRel</code> mostra "Vence hoje" também para vencidos (o ramo "Atrasado" citado no comentário não existe). A coluna "Data de emissão" na faixa do boleto mostra a data da NF.',
+'Ajustar a regra (dias &lt; 0) e usar a data do boleto.',0],
+[2,'rel','Resumo da apresentação pode passar do slide','16572–16584',
+'O último terceiro é fundido com o TOTAL (até 12 linhas) e blocos grandes não quebram; no 1º slide a tabela vai além de 7,5 pol.',
+'Quebrar blocos maiores que a página ou reduzir o limite do primeiro slide.',0],
+[2,'imp','Nº de pedido, NF e CNPJ comparados como texto','14620, 14627, 14709, 13177, 13862, 13174, 14484, 14504, 13788',
+'"0045001234" não bate com 45001234; CNPJ que começa com 0 vira 13 dígitos quando o Excel guarda como número; CNPJ com e sem pontuação gera "Atualizar". A função de XML (13454) já compara só os dígitos.',
+'Chave única: dígitos sem zeros à esquerda, e <code>padStart(14,\'0\')</code> no CNPJ.',0],
+[2,'imp','Vínculo de NF e terceiro pelo número ou nome, sem conferir o fornecedor','13451–13459, 13161, 14482',
+'O <code>xPed</code> do XML é procurado em todos os fornecedores, e a busca por nome usa <code>includes</code> nos dois sentidos ("AÇO" casa com qualquer um). Pedidos importados acham o terceiro só pelo nome: "XYZ Ltda." e "XYZ LTDA" viram dois terceiros.',
+'Filtrar pelo CNPJ do emitente primeiro e reaproveitar <code>acharTerceiroLido</code>.',0],
+[2,'imp','% REIDI ambíguo e valor unitário genérico ignorado','13187, 13815, 13119–13140, 13193',
+'"0,65" (querendo 0,65%) vira 65%. Uma coluna "Valor Unitário" sem SEM/COM nunca é mapeada, e os produtos entram com valor 0.',
+'Multiplicar por 100 só com célula em formato %, avisar na prévia e mapear "valor unitário" e "preço".',0],
+[2,'imp','GRD preenchida sobrepõe "Não" no e-clic','14655',
+'Uma linha com "Lançada no e-clic = Não" e GRD preenchida entra como lançada e sem data, o que muda o consumido do relatório (regra v1.98) e a coluna "Via assinada" (v1.103) mostra "Sim".',
+'Respeitar o "Não" explícito e avisar na prévia.',0],
+[2,'imp','Números e datas de planilha mal interpretados','2723–2727, 2811–2822, 13145, 13486–13491',
+'"1,234.56" vira 1,23456; "03-04-2026" vira 4 de março; um serial do Excel em texto vira o ano 45292; ISO com "Z" cai no dia anterior; data fora dos BMs deixa a NF sem BM sem aviso.',
+'Usar o último separador como decimal, reconhecer dd-mm-aaaa e serial, e avisar na prévia quantas NFs ficaram sem BM.',0],
+[2,'imp','Mensagens e itens na importação','13163, 14480, 14623, 14708, 14783–14796, 13223, 14350',
+'"Linha 2" aponta a linha errada (o cabeçalho das exportações está na linha 4). No "Importar base", dois itens idênticos na mesma NF viram um. Escolher de novo o mesmo arquivo não dispara nada, e só os 10 primeiros erros aparecem.',
+'Guardar o nº original da linha, chave de item com posição, limpar o campo de arquivo e mostrar o total de erros.',0],
+// Prioridade 3
+[3,'tec','SheetJS 0.18.5 com falhas conhecidas e bibliotecas sem SRI','13040, 14985, 16925–16934, 17275',
+'A versão do npm/jsdelivr tem falhas publicadas (prototype pollution e ReDoS) e lê planilhas de terceiros. Nenhum script de CDN tem <code>integrity</code>. Sem internet, Excel, PDF e PowerPoint não funcionam, e o carregamento do PptxGen não tem prazo.',
+'SheetJS 0.20.x de cdn.sheetjs.com (ou embutido), SRI, aviso "requer internet" e timeout no carregamento.',0],
+[3,'nuvem','Operações da nuvem sem prazo e com tamanho medido errado','6870–6873, 3894–3898, 3930, 3862, 7029–7030',
+'O <code>executar</code> do KZ não usa prazo: com rede ruim a tela de "salvando" pode ficar presa. O timeout do outro provedor não cancela a gravação e gera duplicatas. O limite de 900 KB conta caracteres, mas o Firestore limita bytes (acentos ocupam 2).',
+'Prazo com mensagem de "estado incerto", id reutilizado na nova tentativa e <code>TextEncoder</code> para medir; planejar compressão.',0],
+[3,'nuvem','Importar JSON com configuração de nuvem deixa estado pela metade','5878–5881, 7037, 6058–6118, 4005–4027',
+'A base é trocada antes de <code>adotarNuvemDaBase</code>, que lança erro neste app. A tela diz "Base não importada", mas a base já mudou. O painel "Banco de dados na nuvem" sempre falha aqui, e a configuração do Firebase vinda de JSON/localStorage poderia desviar os dados para outro projeto.',
+'Ignorar <code>nuvem.firebase</code> no app KZ, só trocar a base no fim e remover o painel.',0],
+[3,'nuvem','Alterações feitas durante o envio ficam como salvas','6639–6640, 6665–6666, 6680–6681',
+'O contador de alterações é zerado depois do <code>await</code>; edições feitas durante o upload perdem a proteção de saída. Exportar JSON zera mesmo se o download for cancelado.',
+'Guardar o número antes do envio e subtrair só ele.',0],
+[3,'nuvem','Rascunho e aviso de versão','18954, 18963–18983, 19038–19069, 17643, 17446–17450, 19104–19132',
+'O rascunho faz <code>JSON.stringify</code> da base inteira (com anexos) a cada alteração e engole erros de cota. Um gravar atrasado pode ressuscitar um rascunho já apagado. "Atualizar agora" espera 1,5 s fixos. A verificação de versão baixa o HTML inteiro (1,2 MB) a cada 10 min e a cada troca de aba. Salvar JSON não apaga o rascunho, ao contrário do comentário. O rascunho e o login do Portal podem abrir ao mesmo tempo.',
+'<code>structuredClone</code> + fila de operações, aguardar a gravação antes de recarregar, um <code>versao.json</code> pequeno, alinhar textos e encadear os modais.',0],
+[3,'tec','Cálculos refeitos inteiros a cada tela','8515, 8593–8599, 8257, 9383–9385, 11172, 11238–11346, 12209–12296',
+'<code>analisarProduto</code> percorre todas as NFs para cada produto; <code>analisarNota</code> é O(N²); buscas por id são lineares dentro de laços; a base "Notas e boletos" é remontada a cada filtro e renderizada sem paginação.',
+'Montar uma vez por alteração mapas por id e totais por produto/insumo/mês, e paginar ou virtualizar a grade.',0],
+[3,'seg','HTML impresso com valores sem escape','15542–15543, 16328–16335, 12042',
+'As logos do relatório entram como <code>&lt;img src="${logo}"&gt;</code> sem <code>esc()</code>; uma base adulterada pode injetar script na janela de impressão (mesma origem). Em 12042, um título com <code>$&amp;</code> embaralha o cabeçalho.',
+'<code>esc()</code> e aceitar só <code>data:image/</code>; usar <code>.replace(..., () =&gt; esc(t))</code>.',0],
+[3,'seg','Outros pontos de segurança','3535, 4188, 5794, 6964–6976, 3917',
+'Sal gerado com <code>Math.random()</code> quando falta <code>crypto</code>; logo aceita URL externa (rastreia quem abre); <code>carregarPerfil</code> lista todas as obras para qualquer usuário logado; cada armazenamento cria uma nova instância do Firebase.',
+'Falhar sem <code>crypto</code>, aceitar só imagens embutidas e consultar só as obras do usuário.',0],
+[3,'rel','Janela do PDF pode ser bloqueada','17063–17070, 17201–17204, 16097',
+'A apresentação em PDF abre a janela depois de <code>await</code> (e ainda gera PNGs que não usa); navegadores podem bloquear o pop-up. A impressão espera as Google Fonts.',
+'Abrir a janela no clique e passar adiante; pular a conversão para PNG; timeout de 2 s nas fontes.',0],
+[3,'tec','Código duplicado e morto','8962, 8852–8856, 8548, 9216–9324, 12156–12289, 13523–13543, 14923–14964, 16096–16397',
+'Exclusões refeitas inline, filtro Excel refeito à mão, REIDI calculado em quatro lugares, pdf.js carregado duas vezes, exportarTudo repetindo as exportações individuais, três cabeçalhos de PDF iguais. <code>filtroPainel</code>, <code>elSvg</code>, <code>COR_GRAFICO</code> e <code>divergente</code> não são usados.',
+'Reaproveitar as funções existentes (<code>reidiDosItens</code>, <code>thFiltroExcel</code>, <code>excluirProduto</code>) e criar um gerador único de documento A4.',0],
+[3,'tec','Listeners que sobram e tamanho do arquivo','17772, 17873–17883, 6781–6784',
+'Um <code>MutationObserver</code> nunca é desligado ao sair e o <code>keydown</code> das boas-vindas pode ficar preso. Quatro imagens em base64 somam cerca de 119 KB (10% do arquivo).',
+'Desconectar ao sair e converter as imagens para WebP ou reduzir a resolução.',0]
+];
+const C={1:'var(--p1)',2:'var(--p2)',3:'var(--p3)'};
+const P={1:'Prioridade 1',2:'Prioridade 2',3:'Prioridade 3'};
+const strip=s=>s.replace(/<[^>]+>/g,'').replace(/&[a-z]+;/g,' ');
+let fp=0;
+const kp=document.getElementById('kpis');
+kp.innerHTML=[[1,'corrigir já'],[2,'regras e consistência'],[3,'técnica e manutenção']].map(([p,t])=>`<div class="kpi" style="--c:${C[p]}"><b>${F.filter(f=>f[0]===p).length}</b><span>${P[p]}: ${t}</span></div>`).join('')+`<div class="kpi" style="--c:var(--ok)"><b>${F.filter(f=>f[6]).length}</b><span>itens reconferidos linha a linha</span></div>`;
+document.getElementById('map').innerHTML=Object.keys(A).map(a=>{const it=F.map((f,i)=>[f,i]).filter(([f])=>f[1]===a).sort((x,y)=>x[0][0]-y[0][0]);return `<div class="row"><span class="nm">${A[a]}</span><span class="track">${it.map(([f,i])=>`<button class="dot" style="--c:${C[f[0]]}" data-i="${i}" title="${f[2].replace(/"/g,'&quot;')}" aria-label="${f[2].replace(/"/g,'&quot;')}"></button>`).join('')}</span><span class="n">${it.length}</span></div>`}).join('');
+const sel=document.getElementById('area');
+sel.innerHTML+=Object.entries(A).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+const list=document.getElementById('list'),q=document.getElementById('q'),cnt=document.getElementById('count');
+function render(){
+  const t=q.value.trim().toLowerCase(),a=sel.value;
+  const rows=F.map((f,i)=>[f,i]).filter(([f])=>(!fp||f[0]===fp)&&(!a||f[1]===a)&&(!t||strip(f.slice(2,6).join(' ')).toLowerCase().includes(t)));
+  cnt.textContent=`${rows.length} de ${F.length} achados`;
+  list.innerHTML=rows.length?rows.map(([f,i])=>`<article class="it" id="f${i}" style="--c:${C[f[0]]}"><h3>${f[2]}</h3><div class="meta"><span class="tag">${P[f[0]]}</span><span>${A[f[1]]}</span><span>Linhas ${f[3]}</span>${f[6]?'<span class="ver">✓ conferido</span>':''}</div><p><b>Problema:</b> ${f[4]}</p><p><b>Mudança sugerida:</b> ${f[5]}</p></article>`).join(''):'<div class="empty">Nenhum achado com esses filtros.</div>';
+}
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{fp=+b.dataset.p;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()}));
+sel.addEventListener('change',render);q.addEventListener('input',render);
+document.getElementById('map').addEventListener('click',e=>{const d=e.target.closest('.dot');if(!d)return;fp=0;sel.value='';q.value='';document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.p==='0'));render();const el=document.getElementById('f'+d.dataset.i);el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),1600)});
+render();
+}
+</script>
+</body>
+</html>
