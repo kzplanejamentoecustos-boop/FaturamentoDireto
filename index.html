@@ -15978,26 +15978,37 @@ function visaoPedidosHtml(d, op) {
   ${op.reidi ? `<th>${d.soEclic ? 'REIDI NFs e-clic (R$)' : 'REIDI nas NFs (R$)'}</th>` : ''}<th>Saldo (R$)</th><th class="c">% Consumido</th><th>% Saldo</th></tr></thead>${grupos.join('')}</table>`;
 }
 
+/** Unidade e quantidades (prevista / faturada) do insumo para os relatorios; com soEclic, so NFs do e-clic. */
+function qtdsRelInsumo(ins, r, soEclic) {
+  const qf = qtdFaturadaInsumo(ins, soEclic ? { ...r, nfs: r.nfs.filter((n) => n.eclic) } : r);
+  const prev = ins.quantidade == null || ins.quantidade === '' ? null : vn(ins.quantidade);
+  return {
+    un: ins.unidade || qf.unidade || '—',
+    prev: prev == null ? '—' : formatarNumero(prev, 2),
+    fat: qf.qtd > 0 ? formatarNumero(qf.qtd, 2) : '—',
+  };
+}
+
 function atividadesHtml(d, op) {
   /* v1.98: no relatorio para o cliente, consumido = so NFs lancadas no e-clic */
   const lista = ordenar(insumos.map((ins) => {
     const r = resumoInsumo(ins);
-    return { ins, r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
+    return { ins, q: qtdsRelInsumo(ins, r, d.soEclic), r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
   }), 'ins.nome');
-  const linhas = lista.map(({ ins, r }) => {
+  const linhas = lista.map(({ ins, r, q }) => {
     const perc = r.vigente > 0 ? (r.comprometido / r.vigente) * 100 : 0;
     const percFat = r.vigente > 0 ? (r.faturado / r.vigente) * 100 : 0;
-    return `<tbody><tr><td class="e quebra-texto">${esc(ins.nome)}</td><td>${moedaRel(r.vigente)}</td><td>${moedaRel(r.comprometido)}</td>
+    return `<tbody><tr><td class="e quebra-texto">${esc(ins.nome)}</td><td class="c">${esc(q.un)}</td><td>${q.prev}</td><td>${q.fat}</td><td>${moedaRel(r.vigente)}</td><td>${moedaRel(r.comprometido)}</td>
       <td>${moedaRel(r.faturado)}</td><td class="verde">${moedaRel(r.saldoContratar)}</td><td class="e">${miniBarraHtml(perc).replace('class="mini"', 'class="mini" style="justify-content:flex-start"')}</td>
       <td>${percRel(percFat)}</td><td class="c">${pontoHtml(corSituacaoRel(perc))}</td></tr></tbody>`;
   });
-  if (!lista.length) linhas.push('<tbody><tr class="vazio"><td colspan="8">Nenhuma atividade contratual cadastrada</td></tr></tbody>');
+  if (!lista.length) linhas.push('<tbody><tr class="vazio"><td colspan="11">Nenhuma atividade contratual cadastrada</td></tr></tbody>');
   if (op.totalGeral && lista.length) {
     const p = lista.reduce((t, x) => t + x.r.vigente, 0); const c = lista.reduce((t, x) => t + x.r.comprometido, 0); const f = lista.reduce((t, x) => t + x.r.faturado, 0);
-    linhas.push(`<tbody><tr class="total"><td class="e">TOTAL</td><td>${moedaRel(p)}</td><td>${moedaRel(c)}</td><td>${moedaRel(f)}</td><td>${moedaRel(p - c)}</td>
+    linhas.push(`<tbody><tr class="total"><td class="e">TOTAL</td><td></td><td></td><td></td><td>${moedaRel(p)}</td><td>${moedaRel(c)}</td><td>${moedaRel(f)}</td><td>${moedaRel(p - c)}</td>
       <td class="e">${miniBarraHtml(p > 0 ? (c / p) * 100 : 0).replace('class="mini"', 'class="mini" style="justify-content:flex-start"')}</td><td>${percRel(p > 0 ? (f / p) * 100 : 0)}</td><td></td></tr></tbody>`);
   }
-  return `<table class="tab tab-painel" data-inteira><thead><tr><th class="cab-th" colspan="8">📑 Atividades Contratuais — Previsto x Comprometido x Consumido<span class="cont"></span></th></tr><tr><th class="e" style="width:30%">Atividade</th><th>Previsto (R$)</th><th>Comprometido (R$)</th><th>${d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)'}</th><th>Saldo a contratar (R$)</th><th class="e">Comprometido %</th><th>Consumido %</th><th class="c">Status</th></tr></thead>
+  return `<table class="tab tab-painel" data-inteira><thead><tr><th class="cab-th" colspan="11">📑 Atividades Contratuais — Previsto x Comprometido x Consumido<span class="cont"></span></th></tr><tr><th class="e" style="width:22%">Atividade</th><th class="c">Un.</th><th>Qtd. prevista</th><th>${d.soEclic ? 'Qtd. faturada e-clic' : 'Qtd. faturada'}</th><th>Previsto (R$)</th><th>Comprometido (R$)</th><th>${d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)'}</th><th>Saldo a contratar (R$)</th><th class="e">Comprometido %</th><th>Consumido %</th><th class="c">Status</th></tr></thead>
   ${linhas.join('')}</table>`;
 }
 
@@ -17083,19 +17094,23 @@ function slidesAtividades(d, op) {
   /* v1.100: consumido so com NFs lancadas no e-clic */
   const lista = ordenar(insumos.map((ins) => {
     const r = resumoInsumo(ins);
-    return { ins, r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
+    return { ins, q: qtdsRelInsumo(ins, r, d.soEclic), r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
   }), 'ins.nome');
   if (!lista.length) return [];
   const cab = [
-    celCab('Atividade', { alinhar: 'left' }), celCab('Previsto (R$)', { alinhar: 'right' }), celCab('Comprometido (R$)', { alinhar: 'right' }),
+    celCab('Atividade', { alinhar: 'left' }), celCab('Un.'), celCab('Qtd. prevista', { alinhar: 'right' }),
+    celCab(d.soEclic ? 'Qtd. faturada e-clic' : 'Qtd. faturada', { alinhar: 'right' }), celCab('Previsto (R$)', { alinhar: 'right' }), celCab('Comprometido (R$)', { alinhar: 'right' }),
     celCab(d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }),
-    celCab('Comprometido %'), celCab('Consumido %'), celCab('Status'),
+    celCab('Comp. %'), celCab('Cons. %'), celCab('Status'),
   ];
-  const linhas = lista.map(({ ins, r }) => {
+  const linhas = lista.map(({ ins, r, q }) => {
     const pComp = r.vigente > 0 ? (r.comprometido / r.vigente) * 100 : 0;
     const pCons = r.vigente > 0 ? (r.faturado / r.vigente) * 100 : 0;
     return [
       { texto: ins.nome, alinhar: 'left' },
+      { texto: q.un, alinhar: 'center' },
+      { texto: q.prev, alinhar: 'right' },
+      { texto: q.fat, alinhar: 'right' },
       { texto: moedaRel(r.vigente), alinhar: 'right' },
       { texto: moedaRel(r.comprometido), alinhar: 'right' },
       { texto: moedaRel(r.faturado), alinhar: 'right' },
@@ -17112,6 +17127,7 @@ function slidesAtividades(d, op) {
   const cons = lista.reduce((t, x) => t + x.r.faturado, 0);
   const total = [
     { texto: 'TOTAL', negrito: true, alinhar: 'left', preenchimento: T },
+    { texto: '', preenchimento: T }, { texto: '', preenchimento: T }, { texto: '', preenchimento: T },
     { texto: moedaRel(prev), negrito: true, alinhar: 'right', preenchimento: T },
     { texto: moedaRel(comp), negrito: true, alinhar: 'right', preenchimento: T },
     { texto: moedaRel(cons), negrito: true, alinhar: 'right', preenchimento: T },
@@ -17130,8 +17146,8 @@ function slidesAtividades(d, op) {
     const todas = [cab, ...parte];
     const altura = Math.min(0.36, 4.75 / todas.length);
     el.push({
-      tipo: 'tabela', x: 0.46, y: 1.68, w: 12.33, colunas: [3.6, 1.45, 1.4, 1.4, 1.5, 1.05, 1.05, 0.88],
-      linhas: todas, alturas: todas.map(() => altura), tamanho: todas.length > 12 ? 9 : 10, cor: COR_REL.texto,
+      tipo: 'tabela', x: 0.46, y: 1.68, w: 12.33, colunas: [2.55, 0.5, 1.15, 1.15, 1.3, 1.3, 1.3, 1.3, 0.62, 0.62, 0.54],
+      linhas: todas, alturas: todas.map(() => altura), tamanho: todas.length > 12 ? 8 : 9, cor: COR_REL.texto,
     });
     el.push(linhaLegenda(6.45, [
       { texto: 'Status (% comprometido do previsto da atividade):   ' },
@@ -17891,7 +17907,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.108.2';
+const VERSAO_FD = '1.109.0';
 
 /* ---- Entrada somente por controlador ---- */
 
