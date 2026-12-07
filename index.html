@@ -9392,9 +9392,21 @@ function paginaInsumos() {
           if (l.qf.foraUnidade.length) avisos.push(`Fora da soma (unidade diferente de "${l.qf.unidade || '—'}"): ${l.qf.foraUnidade.map((f) => `${formatarNumero(f.qtd, 2)} ${f.unidade}`).join('; ')}`);
           if (l.qf.nfsSemItens) avisos.push(`${l.qf.nfsSemItens} NF(s) sem produtos/quantidade lançados`);
           const pctQ = l.quantidade > 0 ? (v / l.quantidade) * 100 : null;
-          return h('div', { class: 'ctc-stack', title: avisos.join('\n') || null },
-            h('span', {}, `${formatarNumero(v, 2)}${avisos.length ? ' ⚠' : ''}`),
-            pctQ != null && v > 0 ? h('span', { class: 'ctc-text-xs ctc-text-muted' }, `${formatarPercentual(pctQ)} da prevista`) : null);
+          const aviso = avisos.length ? h('span', { style: { color: 'var(--ctc-warning-solid, #d97706)', marginLeft: '4px' } }, '⚠') : null;
+          /* nada faturado: traco discreto, para os numeros reais se destacarem */
+          if (!(v > 0)) {
+            return h('div', { title: avisos.join('\n') || 'Nenhuma quantidade faturada em NF', style: { textAlign: 'right' } },
+              h('span', { class: 'ctc-text-muted' }, '—'), aviso);
+          }
+          /* numero em cima; embaixo, barrinha + % da quantidade prevista */
+          return h('div', {
+            title: [pctQ != null ? `${formatarPercentual(pctQ)} da quantidade prevista` : null, ...avisos].filter(Boolean).join('\n') || null,
+            style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', minWidth: '110px' },
+          },
+          h('div', { style: { fontWeight: '600', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } }, formatarNumero(v, 2), aviso),
+          pctQ != null ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+            h('div', { style: { width: '56px' } }, criarProgresso({ percentual: pctQ, tamanho: 'sm', variante: pctQ > 100 ? 'danger' : 'success', rotulo: 'Quantidade faturada' })),
+            h('span', { class: 'ctc-text-xs ctc-text-muted', style: { minWidth: '38px', textAlign: 'right', whiteSpace: 'nowrap' } }, formatarPercentual(pctQ))) : null);
         },
       },
       { campo: 'valorTotal', titulo: 'Valor total', tipo: 'moeda', total: 'soma' },
@@ -17887,7 +17899,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.108.0';
+const VERSAO_FD = '1.108.1';
 
 /* ---- Entrada somente por controlador ---- */
 
