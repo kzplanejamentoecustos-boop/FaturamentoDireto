@@ -9279,8 +9279,12 @@ function abrirModalInsumo(ins = null) {
     campos: [
       { nome: 'nome', rotulo: 'Insumo', obrigatorio: true, placeholder: 'Ex.: Aço' },
       { nome: 'valorTotal', rotulo: 'Valor total do insumo', tipo: 'moeda', obrigatorio: true, regras: { minimo: 0 } },
+      { nome: 'unidade', rotulo: 'Unidade', placeholder: 'kg, t, m³, m², vb...', regras: { maxCaracteres: 12 } },
+      { nome: 'quantidade', rotulo: 'Quantidade prevista', tipo: 'numero', dica: 'Quantidade prevista para o valor total.', regras: { minimo: 0 } },
     ],
     onEnviar: (v) => {
+      v.unidade = String(v.unidade || '').trim();
+      v.quantidade = v.quantidade === '' || v.quantidade == null ? null : vn(v.quantidade);
       if (editando) Object.assign(ins, v);
       else insumos.push({ id: novoIdFD('ins'), modoProjecao: 'manual', projecao: {}, ...v });
       modal.fechar();
@@ -9310,7 +9314,7 @@ function paginaInsumos() {
   const linhas = insumos.map((ins) => {
     const r = resumoInsumo(ins);
     return {
-      ins, ...(codigos.get(ins.id) || {}), nome: ins.nome, valorTotal: vn(ins.valorTotal), aditivos: r.vigente - vn(ins.valorTotal), vigente: r.vigente,
+      ins, ...(codigos.get(ins.id) || {}), nome: ins.nome, unidade: ins.unidade || '', quantidade: ins.quantidade == null || ins.quantidade === '' ? null : vn(ins.quantidade), valorTotal: vn(ins.valorTotal), aditivos: r.vigente - vn(ins.valorTotal), vigente: r.vigente,
       mensal: estimadoMensal(ins), falta: distribuicaoInsumo(ins).falta,
       terceiros: r.ters.length, comprometido: r.comprometido, faturado: r.faturado, saldo: r.saldoFaturar,
     };
@@ -9323,6 +9327,8 @@ function paginaInsumos() {
     colunas: [
       COLUNA_CODIGO,
       { campo: 'nome', titulo: 'Insumo' },
+      { campo: 'unidade', titulo: 'Un.' },
+      { campo: 'quantidade', titulo: 'Quantidade', tipo: 'numero', casas: 2 },
       { campo: 'valorTotal', titulo: 'Valor total', tipo: 'moeda', total: 'soma' },
       ...(temAditivoValor() ? [
         { campo: 'aditivos', titulo: 'Aditivos', tipo: 'moeda', total: 'soma' },
@@ -14668,7 +14674,7 @@ function abrirImportacaoPlanilha({
 
 /* ---- Insumos ---- */
 
-const CAB_INSUMOS = ['Insumo', 'Valor Total', 'Aditivos', 'Valor Vigente', 'Estimado por Mês', 'Falta Distribuir nos BMs', 'Em Pedidos', 'Faturado', 'Saldo a Faturar'];
+const CAB_INSUMOS = ['Insumo', 'Unidade', 'Quantidade', 'Valor Total', 'Aditivos', 'Valor Vigente', 'Estimado por Mês', 'Falta Distribuir nos BMs', 'Em Pedidos', 'Faturado', 'Saldo a Faturar'];
 
 function cabecalhoInsumos() {
   return temAditivoValor() ? CAB_INSUMOS : CAB_INSUMOS.filter((c) => c !== 'Aditivos' && c !== 'Valor Vigente');
@@ -14678,7 +14684,7 @@ function linhasExportInsumos(lista) {
   const comAditivo = temAditivoValor();
   return lista.map((ins) => {
     const r = resumoInsumo(ins);
-    return [ins.nome, vn(ins.valorTotal), ...(comAditivo ? [r.vigente - vn(ins.valorTotal), r.vigente] : []), (estimadoMensal(ins)),
+    return [ins.nome, ins.unidade || '', ins.quantidade == null || ins.quantidade === '' ? '' : vn(ins.quantidade), vn(ins.valorTotal), ...(comAditivo ? [r.vigente - vn(ins.valorTotal), r.vigente] : []), (estimadoMensal(ins)),
       distribuicaoInsumo(ins).falta, r.comprometido, r.faturado, r.saldoFaturar];
   });
 }
@@ -14688,24 +14694,42 @@ function exportarInsumos(lista = insumos) {
 }
 
 function planejarImportacaoInsumos(brutas) {
-  const mapa = [['nome', ['insumo', 'nome']], ['valorTotal', ['valortotal', 'valortotaldoinsumo', 'valor']]];
+  const mapa = [['nome', ['insumo', 'nome']], ['valorTotal', ['valortotal', 'valortotaldoinsumo', 'valor']],
+    ['unidade', ['unidade', 'umed', 'und', 'unid']], ['quantidade', ['quantidade', 'qtd', 'qtde', 'quant']]];
   const linhas = brutas.map((b) => mapearPorApelidos(b, mapa)).filter((l) => l.nome);
   const ops = linhas.map((l) => {
     const existente = insumos.find((i) => normalizarTexto(i.nome) === normalizarTexto(l.nome));
     const valor = numPlanilha(l.valorTotal);
-    return { l, existente, valor, acao: existente ? (valor != null && valor !== vn(existente.valorTotal) ? 'Atualizar valor' : 'Sem mudança') : 'Criar' };
+    const unidade = l.unidade == null ? '' : String(l.unidade).trim();
+    const qtd = numPlanilha(l.quantidade);
+    if (!existente) return { l, existente, valor, unidade, qtd, mud: [], acao: 'Criar' };
+    /* celula vazia na planilha mantem o que ja esta no insumo */
+    const mud = [];
+    if (valor != null && valor !== vn(existente.valorTotal)) mud.push('valor');
+    if (unidade && unidade !== (existente.unidade || '')) mud.push('unidade');
+    if (qtd != null && qtd !== (existente.quantidade == null || existente.quantidade === '' ? null : vn(existente.quantidade))) mud.push('quantidade');
+    return { l, existente, valor, unidade, qtd, mud, acao: mud.length ? `Atualizar ${mud.join(', ')}` : 'Sem mudança' };
   });
   const validos = ops.filter((o) => o.acao !== 'Sem mudança');
   return {
     quantidade: validos.length,
     tabela: {
-      dados: ops.map((o) => ({ nome: o.l.nome, atual: o.existente ? vn(o.existente.valorTotal) : null, novo: o.valor, acao: o.acao })),
-      colunas: [{ campo: 'nome', titulo: 'Insumo' }, { campo: 'atual', titulo: 'Valor atual', tipo: 'moeda' }, { campo: 'novo', titulo: 'Valor da planilha', tipo: 'moeda' }, { campo: 'acao', titulo: 'Ação' }],
+      dados: ops.map((o) => ({ nome: o.l.nome, unidade: o.unidade, qtd: o.qtd, atual: o.existente ? vn(o.existente.valorTotal) : null, novo: o.valor, acao: o.acao })),
+      colunas: [{ campo: 'nome', titulo: 'Insumo' }, { campo: 'unidade', titulo: 'Un.' }, { campo: 'qtd', titulo: 'Quantidade', tipo: 'numero', casas: 2 }, { campo: 'atual', titulo: 'Valor atual', tipo: 'moeda' }, { campo: 'novo', titulo: 'Valor da planilha', tipo: 'moeda' }, { campo: 'acao', titulo: 'Ação' }],
     },
     aplicar: () => {
       validos.forEach((o) => {
-        if (o.existente) o.existente.valorTotal = o.valor;
-        else insumos.push({ id: novoIdFD('ins'), nome: String(o.l.nome), valorTotal: o.valor ?? 0, modoProjecao: 'manual', projecao: {} });
+        if (o.existente) {
+          if (o.mud.includes('valor')) o.existente.valorTotal = o.valor;
+          if (o.mud.includes('unidade')) o.existente.unidade = o.unidade;
+          if (o.mud.includes('quantidade')) o.existente.quantidade = o.qtd;
+        } else {
+          insumos.push({
+            id: novoIdFD('ins'), nome: String(o.l.nome), valorTotal: o.valor ?? 0,
+            ...(o.unidade ? { unidade: o.unidade } : {}), ...(o.qtd != null ? { quantidade: o.qtd } : {}),
+            modoProjecao: 'manual', projecao: {},
+          });
+        }
       });
       return `${validos.length} insumo(s)`;
     },
@@ -14714,8 +14738,8 @@ function planejarImportacaoInsumos(brutas) {
 
 function importarInsumos() {
   abrirImportacaoPlanilha({
-    titulo: 'Importar insumos', cabecalhoModelo: ['Insumo', 'Valor Total'], nomeModelo: 'modelo-insumos.csv', lerPdf: linhasInsumosDePdf,
-    explicacao: 'Colunas usadas: Insumo e Valor Total (as demais colunas da exportação são ignoradas). Insumo já existente tem o valor total atualizado; insumo novo é criado.',
+    titulo: 'Importar insumos', cabecalhoModelo: ['Insumo', 'Unidade', 'Quantidade', 'Valor Total'], nomeModelo: 'modelo-insumos.csv', lerPdf: linhasInsumosDePdf,
+    explicacao: 'Colunas usadas: Insumo, Unidade, Quantidade e Valor Total (as demais colunas da exportação são ignoradas). Insumo já existente tem esses campos atualizados (célula vazia mantém o que já está); insumo novo é criado.',
     planejar: planejarImportacaoInsumos,
   });
 }
@@ -17795,7 +17819,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.106.0';
+const VERSAO_FD = '1.107.0';
 
 /* ---- Entrada somente por controlador ---- */
 
