@@ -8591,6 +8591,14 @@ function mesDaNota(nf) {
   return mes && ini && mes < ini ? ini : mes;   /* dias antes do BM1 entram no BM1 */
 }
 
+/** v1.110: mes do consumo nos relatorios e-clic = mes de lancamento no e-clic (sem a data, cai no mes da NF). */
+function mesEclicDaNota(nf) {
+  if (!nf.eclicData) return mesDaNota(nf);
+  const mes = formatarData(nf.eclicData, 'iso-mes');
+  const ini = mesBM1();
+  return mes && ini && mes < ini ? ini : mes;
+}
+
 function analisarNota(nf) {
   const itens = nf.itens || [];
   const semVinculo = nf.itensSemVinculo || [];
@@ -8766,7 +8774,7 @@ function serieTendencia(lista, { soEclic = false } = {}) {
     if (soEclic && !nf.eclic) return;   /* v1.98: relatorio para o cliente */
     const ins = insumoDaNota(nf);
     if (!ins || !ids.has(ins.id)) return;
-    const i = meses.indexOf(mesDaNota(nf));
+    const i = meses.indexOf(soEclic ? mesEclicDaNota(nf) : mesDaNota(nf));
     if (i >= 0) real[i] += vn(nf.valor);
     else foraDoPrazo += vn(nf.valor);
   });
@@ -16240,7 +16248,7 @@ function htmlRelatorioCliente(op) {
   if (op.grafico) {
     u.push(`<section class="grafico-pag" data-pagina="propria">
       <div class="grafico">${svgEvolucao(serieTendencia(insumos, { soEclic: true }), { largura: 1300, altura: 700 })}</div>
-      <div class="nota">Real: notas fiscais lançadas no e-clic por mês (BM) · Tendência: saldo do previsto distribuído conforme a projeção por BM · Percentuais sobre o previsto do contrato (${moedaRel(d.previsto)}).</div>
+      <div class="nota">Real: notas fiscais lançadas no e-clic, pelo mês de lançamento no e-clic · Tendência: saldo do previsto distribuído conforme a projeção por BM · Percentuais sobre o previsto do contrato (${moedaRel(d.previsto)}).</div>
     </section>`);
   }
   /* conteudo corrido: preenche as folhas e continua na seguinte quando precisa */
@@ -16982,7 +16990,7 @@ function slidesResumo(d, op) {
 async function slideGrafico(op = {}) {
   const s = serieTendencia(insumos, { soEclic: !!op.soEclic });
   const svg = svgEvolucao(s, { largura: 1100, altura: 360 });
-  const el = slideBase('Evolução Mensal do Consumo', op.soEclic ? 'Real: notas fiscais lançadas no e-clic por mês (BM)' : null);
+  const el = slideBase('Evolução Mensal do Consumo', op.soEclic ? 'Real: notas fiscais lançadas no e-clic, pelo mês de lançamento no e-clic' : null);
   el.push({ tipo: 'imagem', x: 0.02, y: 1.75, w: 13.31, h: 4.356, dados: await svgParaPng(svg, 1100, 360, 2), svg });
   return { elementos: el };
 }
@@ -17006,7 +17014,10 @@ function linhasEstimadoMes(d, mesIso, { comConsumido = true } = {}) {
   const todos = d.ters.length >= terceiros.length;
   const idsInsRel = new Set(d.ters.map((t) => t.insumoId));
   const idsPed = new Set(d.peds.map((p) => p.ped.id));
-  const nfsMes = comConsumido ? notas.filter((n) => idsPed.has(n.pedidoId) && (!d.soEclic || n.eclic) && n.data && formatarData(n.data, 'iso-mes') === mesIso) : [];
+  /* v1.110: relatorio e-clic conta a NF no mes em que foi lancada no e-clic */
+  const nfsMes = comConsumido ? notas.filter((n) => idsPed.has(n.pedidoId) && (d.soEclic
+    ? n.eclic && mesEclicDaNota(n) === mesIso
+    : n.data && formatarData(n.data, 'iso-mes') === mesIso)) : [];
   const consumoPorIns = new Map();
   nfsMes.forEach((n) => {
     const id = insumoDoPedido(pedidoPorId(n.pedidoId))?.id || null;
@@ -17065,7 +17076,7 @@ function slidesEstimadoConsumido(d) {
     celula(moedaRel(linhas.reduce((t, l) => t + l.consumido, 0)), { negrito: true, cor: COR_REL.titulo, alinhar: 'right', preenchimento: F }),
   ];
   const nNfs = nfsMes.length - foraNfs;
-  const sub = `Consumido = notas fiscais ${d.soEclic ? 'lançadas no e-clic e ' : ''}emitidas em ${mesNome} (${nNfs} NF${nNfs === 1 ? '' : 's'}) · Estimado = projeção por insumo`
+  const sub = `Consumido = notas fiscais ${d.soEclic ? 'lançadas no e-clic' : 'emitidas'} em ${mesNome} (${nNfs} NF${nNfs === 1 ? '' : 's'}) · Estimado = projeção por insumo`
     + (foraNfs ? ` · Fora da tabela (insumo sem estimado no mês): ${foraNfs} NF · ${moedaRel(foraValor)}` : '');
   return slidesTabelaMes(`Estimado x Consumido (${mesNome})`, sub, ['Insumo', 'Terceiro', 'Estimado', 'Consumido'], dados, total, [3.9, 4.23, 2.1, 2.1]);
 }
@@ -17907,7 +17918,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.109.0';
+const VERSAO_FD = '1.110.0';
 
 /* ---- Entrada somente por controlador ---- */
 
