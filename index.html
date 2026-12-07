@@ -8646,6 +8646,60 @@ function resumoInsumo(ins) {
   };
 }
 
+/* ---- Quantidade faturada do insumo (somada dos itens das NFs, na unidade do insumo) ---- */
+
+/** Unidade em forma comparavel: "TO", "ton", "t" -> "t"; "L", "lt" -> "l"; "m³" -> "m3"... */
+function unidadeCanonica(u) {
+  const t = normalizarTexto(String(u || '')).replace(/[\s.]/g, '').replace(/³/g, '3').replace(/²/g, '2');
+  if (!t) return '';
+  if (['t', 'to', 'ton', 'tn', 'tonelada', 'toneladas'].includes(t)) return 't';
+  if (['kg', 'kgs', 'quilo', 'quilos', 'quilograma', 'quilogramas'].includes(t)) return 'kg';
+  if (['l', 'lt', 'lts', 'litro', 'litros'].includes(t)) return 'l';
+  if (['m3', 'metrocubico'].includes(t)) return 'm3';
+  if (['m2', 'metroquadrado'].includes(t)) return 'm2';
+  if (['m', 'metro', 'metros'].includes(t)) return 'm';
+  if (['un', 'und', 'unid', 'unidade', 'unidades', 'pc', 'pç', 'peca', 'pecas'].includes(t)) return 'un';
+  if (['vb', 'verba'].includes(t)) return 'vb';
+  return t;
+}
+
+/** Fator para converter uma quantidade da unidade "de" para a unidade "para" (null se nao der). */
+function fatorUnidade(de, para) {
+  const a = unidadeCanonica(de); const b = unidadeCanonica(para);
+  if (a === b) return 1;
+  if (a === 'kg' && b === 't') return 0.001;
+  if (a === 't' && b === 'kg') return 1000;
+  return null;
+}
+
+/**
+ * Soma as quantidades dos itens das NFs do insumo, convertidas para a unidade do insumo.
+ * Sem unidade no insumo: usa a unidade dos produtos, se for uma so.
+ * Retorna { qtd, unidade, foraUnidade: [{ unidade, qtd }], nfsSemItens }.
+ */
+function qtdFaturadaInsumo(ins, r = resumoInsumo(ins)) {
+  const itens = [];
+  let nfsSemItens = 0;
+  r.nfs.forEach((n) => {
+    const its = (n.itens || []).filter((i) => i.produtoId);
+    if (!its.length) { if (vn(n.valor) > 0) nfsSemItens += 1; return; }
+    its.forEach((i) => itens.push({ qtd: vn(i.quantidade), un: produtoPorId(i.produtoId)?.unidade || i.unidade || '' }));
+  });
+  let unidade = ins.unidade || '';
+  if (!unidade) {
+    const uns = [...new Set(itens.map((i) => unidadeCanonica(i.un)).filter(Boolean))];
+    if (uns.length === 1) unidade = itens.find((i) => unidadeCanonica(i.un) === uns[0]).un;
+  }
+  let qtd = 0;
+  const fora = new Map();
+  itens.forEach((i) => {
+    const f = unidade ? fatorUnidade(i.un, unidade) : null;
+    if (f != null) qtd += i.qtd * f;
+    else { const k = i.un || 'sem unidade'; fora.set(k, (fora.get(k) || 0) + i.qtd); }
+  });
+  return { qtd, unidade, foraUnidade: [...fora].map(([u, q]) => ({ unidade: u, qtd: q })), nfsSemItens };
+}
+
 /* ---- Numeracao hierarquica ---- */
 
 /**
@@ -9313,8 +9367,10 @@ function paginaInsumos() {
   const codigos = codigosHierarquia();
   const linhas = insumos.map((ins) => {
     const r = resumoInsumo(ins);
+    const qf = qtdFaturadaInsumo(ins, r);
     return {
-      ins, ...(codigos.get(ins.id) || {}), nome: ins.nome, unidade: ins.unidade || '', quantidade: ins.quantidade == null || ins.quantidade === '' ? null : vn(ins.quantidade), valorTotal: vn(ins.valorTotal), aditivos: r.vigente - vn(ins.valorTotal), vigente: r.vigente,
+      ins, ...(codigos.get(ins.id) || {}), nome: ins.nome, unidade: ins.unidade || '', quantidade: ins.quantidade == null || ins.quantidade === '' ? null : vn(ins.quantidade),
+      qtdFaturada: qf.qtd, qf, valorTotal: vn(ins.valorTotal), aditivos: r.vigente - vn(ins.valorTotal), vigente: r.vigente,
       mensal: estimadoMensal(ins), falta: distribuicaoInsumo(ins).falta,
       terceiros: r.ters.length, comprometido: r.comprometido, faturado: r.faturado, saldo: r.saldoFaturar,
     };
@@ -9328,7 +9384,19 @@ function paginaInsumos() {
       COLUNA_CODIGO,
       { campo: 'nome', titulo: 'Insumo' },
       { campo: 'unidade', titulo: 'Un.' },
-      { campo: 'quantidade', titulo: 'Quantidade', tipo: 'numero', casas: 2 },
+      { campo: 'quantidade', titulo: 'Qtd. prevista', tipo: 'numero', casas: 2 },
+      {
+        campo: 'qtdFaturada', titulo: 'Qtd. faturada', tipo: 'numero', casas: 2,
+        render: (v, l) => {
+          const avisos = [];
+          if (l.qf.foraUnidade.length) avisos.push(`Fora da soma (unidade diferente de "${l.qf.unidade || '—'}"): ${l.qf.foraUnidade.map((f) => `${formatarNumero(f.qtd, 2)} ${f.unidade}`).join('; ')}`);
+          if (l.qf.nfsSemItens) avisos.push(`${l.qf.nfsSemItens} NF(s) sem produtos/quantidade lançados`);
+          const pctQ = l.quantidade > 0 ? (v / l.quantidade) * 100 : null;
+          return h('div', { class: 'ctc-stack', title: avisos.join('\n') || null },
+            h('span', {}, `${formatarNumero(v, 2)}${avisos.length ? ' ⚠' : ''}`),
+            pctQ != null && v > 0 ? h('span', { class: 'ctc-text-xs ctc-text-muted' }, `${formatarPercentual(pctQ)} da prevista`) : null);
+        },
+      },
       { campo: 'valorTotal', titulo: 'Valor total', tipo: 'moeda', total: 'soma' },
       ...(temAditivoValor() ? [
         { campo: 'aditivos', titulo: 'Aditivos', tipo: 'moeda', total: 'soma' },
@@ -14674,7 +14742,7 @@ function abrirImportacaoPlanilha({
 
 /* ---- Insumos ---- */
 
-const CAB_INSUMOS = ['Insumo', 'Unidade', 'Quantidade', 'Valor Total', 'Aditivos', 'Valor Vigente', 'Estimado por Mês', 'Falta Distribuir nos BMs', 'Em Pedidos', 'Faturado', 'Saldo a Faturar'];
+const CAB_INSUMOS = ['Insumo', 'Unidade', 'Quantidade', 'Faturado (Qtd.)', 'Valor Total', 'Aditivos', 'Valor Vigente', 'Estimado por Mês', 'Falta Distribuir nos BMs', 'Em Pedidos', 'Faturado', 'Saldo a Faturar'];
 
 function cabecalhoInsumos() {
   return temAditivoValor() ? CAB_INSUMOS : CAB_INSUMOS.filter((c) => c !== 'Aditivos' && c !== 'Valor Vigente');
@@ -14684,7 +14752,7 @@ function linhasExportInsumos(lista) {
   const comAditivo = temAditivoValor();
   return lista.map((ins) => {
     const r = resumoInsumo(ins);
-    return [ins.nome, ins.unidade || '', ins.quantidade == null || ins.quantidade === '' ? '' : vn(ins.quantidade), vn(ins.valorTotal), ...(comAditivo ? [r.vigente - vn(ins.valorTotal), r.vigente] : []), (estimadoMensal(ins)),
+    return [ins.nome, ins.unidade || '', ins.quantidade == null || ins.quantidade === '' ? '' : vn(ins.quantidade), qtdFaturadaInsumo(ins, r).qtd, vn(ins.valorTotal), ...(comAditivo ? [r.vigente - vn(ins.valorTotal), r.vigente] : []), (estimadoMensal(ins)),
       distribuicaoInsumo(ins).falta, r.comprometido, r.faturado, r.saldoFaturar];
   });
 }
@@ -17819,7 +17887,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.107.0';
+const VERSAO_FD = '1.108.0';
 
 /* ---- Entrada somente por controlador ---- */
 
