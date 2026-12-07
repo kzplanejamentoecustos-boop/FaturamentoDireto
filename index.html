@@ -16795,196 +16795,602 @@ function slideBase(titulo, subtitulo = null, { subtituloAlto = false } = {}) {
   return el;
 }
 
-/** Cartao com barra lateral (KPIs dos slides). */
-function kpiLateral(x, y, w, rotulo, valor, cor, { ponto = null } = {}) {
-  const el = [
-    { tipo: 'retangulo', x, y, w, h: 0.85, preenchimento: 'F0F4F8', borda: 'F0F4F8' },
-    { tipo: 'retangulo', x, y, w: 0.07, h: 0.85, preenchimento: cor, borda: cor },
-    { tipo: 'texto', x: x + 0.15, y: y + 0.06, w: w - 0.2, h: 0.25, texto: rotulo, tamanho: 8, negrito: true, cor: COR_REL.cinza, vertical: 'middle' },
-    { tipo: 'texto', x: x + 0.15, y: y + 0.32, w: w - 0.2, h: 0.45, texto: valor, tamanho: 16, negrito: true, cor, vertical: 'middle' },
-  ];
-  if (ponto) el.push({ tipo: 'circulo', x: x + w - 0.42, y: y + 0.3, w: 0.24, h: 0.24, preenchimento: ponto });
+/* =============================================================================
+   v1.111: layout do modelo "Relatorio de Faturamento Direto" (capa, atividades,
+   resumo por pedido, pedidos por insumo e slide de cada pedido). Medidas em
+   polegadas tiradas do modelo enviado; fonte Open Sans.
+   ========================================================================== */
+
+const CM = {
+  titulo: '00144D', azul: '2041E8', comp: '4A63D9', compClaro: 'A9B8F5', verde: '2D9E6B', vermelho: 'E63946',
+  ambar: 'E0A100', ambarTexto: 'B87500', navy: '1A2F4E', cinza: '6C757D', cinzaTexto: '495057', cinzaClaro: '868E96',
+  linha: 'DEE2E6', linhaForte: 'ADB5BD', trilho: 'E9ECEF', trilhoVerde: 'BFE3D1', cartao: 'F3F5FA', cartaoBorda: 'E1E6EF',
+  divisor: 'D5DBE5', totalFundo: 'EEF2FD', blocoCab: 'DCE4FB', blocoBorda: 'D0D7E5', kpiFundo: 'F4F6FA', escuro: '343A40',
+  encerrado: '565E66', encerradoTexto: '3A4148', encerradoFundo: 'ECEEF2', encerradoBorda: 'D5DAE1', pilulaVerde: 'E3F3EA',
+};
+
+/** Texto do slide (Open Sans, centrado na vertical). conteudo: texto ou lista de partes. */
+const txtM = (x, y, w, h, conteudo, o = {}) => ({
+  tipo: 'texto', x, y, w, h, fonte: 'titulo', vertical: 'middle', cor: CM.cinzaTexto, tamanho: 10,
+  ...(Array.isArray(conteudo) ? { partes: conteudo } : { texto: conteudo }), ...o,
+});
+/** Retangulo (arredondado: cantos suaves dos cartoes). */
+const retM = (x, y, w, h, cor, o = {}) => ({
+  tipo: 'retangulo', x, y, w, h, preenchimento: cor, borda: o.borda || cor, espessura: o.espessura || (o.borda ? 0.75 : 0.25),
+  ...(o.arredondado ? { arredondado: true } : {}),
+});
+/** Barra de progresso: trilho + preenchimento proporcional (0..100). */
+function barraM(x, y, w, h, perc, corTrilho, corBarra) {
+  const el = [retM(x, y, w, h, corTrilho)];
+  const p = Math.max(0, Math.min(100, vn(perc)));
+  if (p > 0.05) el.push(retM(x, y, Math.max(0.02, (w * p) / 100), h, corBarra));
   return el;
 }
 
-function linhaLegenda(y, partes) {
-  return { tipo: 'texto', x: 0.46, y, w: 12.3, h: 0.25, tamanho: 8, cor: COR_REL.cinza, vertical: 'middle', partes };
+/** Nome em maiusculas vira "Nome Proprio" (S.A., Ltda.); nomes ja digitados normalmente ficam como estao. */
+function nomeExibicaoRel(nome) {
+  const s = String(nome || '').trim();
+  if (!s || s !== s.toUpperCase()) return s;
+  const minusc = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+  return s.toLowerCase().split(/\s+/).map((p, i) => {
+    if (/^s\.?\/?a\.?$/.test(p)) return 'S.A.';
+    if (/^ltda\.?$/.test(p)) return 'Ltda.';
+    if (/^(me|epp|eireli)$/.test(p)) return p.toUpperCase();
+    if (i > 0 && minusc.has(p)) return p;
+    return p.charAt(0).toUpperCase() + p.slice(1);
+  }).join(' ');
 }
 
-const legendaStatusPedido = () => linhaLegenda(6.45, [
-  { texto: 'Status (% consumido do valor do pedido):   ' },
-  { texto: '● ', cor: COR_REL.verde }, { texto: 'até 79,9%   ' },
-  { texto: '● ', cor: COR_REL.ambar }, { texto: 'de 80% a 99,9%   ' },
-  { texto: '● ', cor: COR_REL.vermelho }, { texto: '100% ou mais' },
+/** Encurta um texto para caber numa linha (com reticencias). */
+const cortarRel = (t, n) => { const s = String(t || ''); return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s; };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/** Cabecalho padrao: faixa, fundo, logos, sobretitulo azul, titulo, subtitulo e (opcional) selo "Posicao em". */
+function slideModelo(sobretitulo, titulo, subtitulo, { posicao = null } = {}) {
+  const el = [
+    { tipo: 'imagem', x: 0, y: 0, w: 13.333, h: 7.5, dados: IMAGENS_MODELO.fundoSlide },
+    { tipo: 'imagem', x: 0, y: 0, w: 13.333, h: 0.23, dados: IMAGENS_MODELO.faixaSlide },
+    { tipo: 'imagem', x: 0.39, y: 6.79, w: 12.56, h: 0.42, dados: IMAGENS_MODELO.rodapeSlide },
+    retM(0.56, 0.36, 0.07, 0.25, CM.azul),
+    txtM(0.72, 0.33, posicao ? 9.3 : 12.0, 0.31, String(sobretitulo || '').toUpperCase(), { tamanho: 13, negrito: true, cor: CM.azul, espacamento: 1.5 }),
+    txtM(0.56, 0.65, posicao ? 9.5 : 12.22, 0.53, titulo, { tamanho: 24, negrito: true, cor: CM.titulo }),
+  ];
+  if (subtitulo) el.push(txtM(0.56, 1.19, 12.22, 0.25, subtitulo, { tamanho: 12, cor: CM.cinza }));
+  if (posicao) {
+    el.push(
+      retM(10.28, 0.67, 2.5, 0.42, CM.titulo, { arredondado: true }),
+      txtM(10.28, 0.67, 2.5, 0.42, [{ texto: 'Posição em  ', cor: 'C9D3F5', tamanho: 12 }, { texto: posicao, cor: 'FFFFFF', tamanho: 13, negrito: true }], { alinhar: 'center' }),
+    );
+  }
+  return el;
+}
+
+const legendaM = (y, partes) => txtM(0.56, y, 12.22, 0.3, partes, { tamanho: 9, cor: CM.cinza, vertical: 'top' });
+
+const legendaBoletoM = (data) => legendaM(6.49, [
+  { texto: `Status do boleto (posição em ${data}):  ` },
+  { texto: '● ', cor: CM.verde }, { texto: 'Pago   ' },
+  { texto: '● ', cor: CM.vermelho }, { texto: 'Vence em até 2 dias   ' },
+  { texto: '● ', cor: CM.ambarTexto }, { texto: 'Aguardando comprovante   ' },
+  { texto: '● ', cor: CM.azul }, { texto: 'A vencer      Utilização:  ' },
+  { texto: '● ', cor: CM.verde }, { texto: 'até 79,9%   ' },
+  { texto: '● ', cor: CM.ambar }, { texto: '80% a 99,9%   ' },
+  { texto: '● ', cor: CM.vermelho }, { texto: '100% ou mais' },
 ]);
 
-const legendaStatusBoleto = (data) => linhaLegenda(6.45, [
-  { texto: `Status do boleto (posição em ${data}):   ` },
-  { texto: '● ', cor: COR_REL.verde }, { texto: 'Pago   ' },
-  { texto: '● ', cor: COR_REL.ambar }, { texto: 'Vence em até 2 dias   ' },
-  { texto: '● ', cor: COR_REL.vermelho }, { texto: 'Aguardando comprovante   ' },
-  { texto: '● ', cor: COR_REL.cinzaPonto }, { texto: 'A vencer      |      Via assinada da NF:   ' },
-  { texto: '● ', cor: COR_REL.verde }, { texto: 'Data do lançamento no e-clic   ' },
-  { texto: '● ', cor: COR_REL.vermelho }, { texto: 'Não' },
-]);
+/** Status do boleto nas cores do modelo, com a linha de detalhe (pago em / vence). */
+function statusBoletoM(b) {
+  const st = statusBoleto(b);
+  const vence = b.vencimento ? `vence ${dataRel(b.vencimento)}` : '';
+  if (st === 'Pago') return { chave: 'pago', texto: 'Pago', cor: CM.verde, det: b.pagamento ? `pago em ${dataRel(b.pagamento)}` : '' };
+  if (st === 'Cancelado') return { chave: 'cancelado', texto: 'Cancelado', cor: CM.cinzaClaro, det: '' };
+  if (st === 'Aguardando comprovante') return { chave: 'aguardando', texto: 'Aguard. comprovante', cor: CM.ambarTexto, det: vence };
+  if (st === 'Em contestação') return { chave: 'contestacao', texto: 'Em contestação', cor: CM.ambarTexto, det: vence };
+  if (b.vencimento) {
+    const dias = Math.round((paraData(b.vencimento) - paraData(hojeIso())) / 86400000);
+    if (dias <= 2) return { chave: 'vence2', texto: dias <= 0 ? 'Vence hoje' : `Vence em ${dias}d`, cor: CM.vermelho, det: vence };
+  }
+  return { chave: 'avencer', texto: 'A vencer', cor: CM.azul, det: vence };
+}
+
+/** Resumo dos boletos e NFs a lancar de um conjunto de linhas de NF: [{ texto, cor, vazio }]. */
+function resumoBoletosM(linhasNf) {
+  const cont = {};
+  linhasNf.forEach((l) => l.bols.forEach((b) => { const k = statusBoletoM(b).chave; cont[k] = (cont[k] || 0) + 1; }));
+  const itens = [];
+  if (cont.pago) itens.push({ texto: plural(cont.pago, 'pago', 'pagos'), cor: CM.verde });
+  if (cont.vence2) itens.push({ texto: `${cont.vence2} vence${cont.vence2 === 1 ? '' : 'm'} em até 2 dias`, cor: CM.vermelho });
+  if (cont.aguardando) itens.push({ texto: `${cont.aguardando} aguardando comprovante`, cor: CM.ambarTexto });
+  if (cont.contestacao) itens.push({ texto: `${cont.contestacao} em contestação`, cor: CM.ambarTexto });
+  if (cont.avencer) itens.push({ texto: `${cont.avencer} a vencer`, cor: CM.azul });
+  const naoLanc = linhasNf.filter((l) => !l.nf.eclic).length;
+  if (naoLanc) itens.push({ texto: `${naoLanc} a lançar no e-clic`, cor: CM.cinzaTexto, vazio: true });
+  return itens;
+}
+
+/** Situacao do pedido: encerrado (100% consumido e boletos pagos), esgotado, atencao, saldo, sem NF. */
+function situacaoPedidoM(p) {
+  const temNf = p.nfs.length > 0;
+  const bols = p.nfs.flatMap((l) => l.bols).filter((b) => statusBoleto(b) !== 'Cancelado');
+  const esgotado = p.perc >= 99.995;
+  const encerrado = esgotado && temNf && p.nfs.every((l) => l.nf.eclic) && bols.length > 0 && bols.every((b) => statusBoleto(b) === 'Pago');
+  const corStatus = esgotado ? CM.vermelho : p.perc >= 80 ? CM.ambar : CM.verde;
+  return {
+    encerrado, esgotado, temNf, corStatus,
+    corTexto: encerrado ? CM.encerrado : esgotado ? CM.vermelho : p.perc >= 80 ? CM.ambarTexto : CM.verde,
+    corLateral: encerrado ? CM.linhaForte : corStatus,
+    rotulo: encerrado ? 'PEDIDO ENCERRADO' : !temNf ? 'Sem NF emitida' : esgotado ? 'Pedido esgotado' : p.perc >= 80 ? 'Atenção: acima de 80%' : 'Saldo disponível',
+  };
+}
+
+/** Barra de utilizacao do pedido (encerrado: cinza; esgotado: cheia; demais: trilho verde-claro). */
+function barraPedidoM(x, y, w, h, p, sit) {
+  if (sit.encerrado) return [retM(x, y, w, h, CM.linhaForte)];
+  if (sit.esgotado) return [retM(x, y, w, h, CM.azul)];
+  return barraM(x, y, w, h, p.perc, CM.trilhoVerde, CM.azul);
+}
+
+/* ---- Capa ---- */
 
 function slideCapa(d) {
-  /* v1.99: capa igual a do PDF do cliente: consumido = NFs lancadas no e-clic (cartao em destaque);
-     abaixo, quadro suave com o total de todas as NFs e a abertura lancadas x a lancar */
+  /* consumido = NFs lancadas no e-clic; abaixo, total das NFs emitidas com a abertura lancadas x a lancar */
   const nfsLanc = notas.filter((n) => n.eclic);
   const nfsNao = notas.filter((n) => !n.eclic);
   const vL = somar(nfsLanc, 'valor');
   const vN = somar(nfsNao, 'valor');
   const perc = d.previsto > 0 ? (vL / d.previsto) * 100 : 0;
-  const el = slideBase('Relatório de Faturamento Direto',
-    `Obra: ${obra.nome || '—'}   |   Período: ${dataRel(obra.inicio)} → ${dataRel(fimVigente())}   |   Posição em ${d.agora.data}`);
-  el.push({ tipo: 'texto', x: 0.55, y: 1.7, w: 12.2, h: 0.3, texto: `Terceiro(s): ${d.ters.map((t) => t.nome).join(', ') || '—'}`, tamanho: 11, cor: COR_REL.titulo, fonte: 'titulo', vertical: 'middle' });
-  el.push({ tipo: 'texto', x: 0.5, y: 2.45, w: 12.33, h: 0.35, texto: 'PREVISTO DO CONTRATO  x  CONSUMIDO  x  SALDO', tamanho: 12, negrito: true, cor: COR_REL.navy, vertical: 'middle', espacamento: 1 });
-  const cartoes = [
-    ['VALOR TOTAL PREVISTO (CONTRATO)', moedaRel(d.previsto), `Soma das ${d.nInsumos} atividade(s) contratual(is) cadastrada(s)`, COR_REL.navy],
-    ['CONSUMIDO (NFS LANÇADAS NO E-CLIC)', moedaRel(vL), `${nfsLanc.length} nota(s) fiscal(is) · ${percRel(perc)} do previsto`, COR_REL.vermelho],
-    ['SALDO (PREVISTO − CONSUMIDO)', moedaRel(d.previsto - vL), `${percRel(100 - perc)} do previsto ainda disponível`, COR_REL.verde],
-  ];
-  cartoes.forEach(([rot, val, det, cor], i) => {
-    const x = 0.5 + i * 4.2265;
+  const ini = obra.inicio ? paraData(obra.inicio) : null;
+  const fim = fimVigente() ? paraData(fimVigente()) : null;
+  const hoje = paraData(hojeIso());
+  const pPrazo = ini && fim && fim > ini ? Math.max(0, Math.min(100, ((hoje - ini) / (fim - ini)) * 100)) : null;
+  const el = slideModelo(obra.nome || 'Obra', 'Relatório de Faturamento Direto', null, { posicao: d.agora.data });
+  el.push(
+    txtM(0.56, 1.19, 12.22, 0.25, [
+      { texto: 'Prazo do contrato  ', cor: CM.cinza },
+      { texto: `${dataRel(obra.inicio)} → ${dataRel(fimVigente())}`, negrito: true, cor: CM.navy },
+      ...(pPrazo != null ? [{ texto: `   ·   ${formatarPercentual(pPrazo, { casas: 0 })} do prazo decorrido`, cor: CM.cinza }] : []),
+    ], { tamanho: 12 }),
+    txtM(0.56, 1.46, 12.22, 0.25, [
+      { texto: 'Fornecedores  ', cor: CM.cinza },
+      { texto: d.ters.map((t) => nomeExibicaoRel(t.nome)).join('   ·   ') || '—', negrito: true, cor: CM.navy },
+    ], { tamanho: 12 }),
+  );
+  [
+    ['PREVISTO', moedaRel(d.previsto), plural(d.nInsumos, 'atividade contratual cadastrada', 'atividades contratuais cadastradas'), CM.titulo],
+    ['CONSUMIDO', moedaRel(vL), `${plural(nfsLanc.length, 'NF', 'NFs')} no e-clic · ${percRel(perc)} do previsto`, CM.azul],
+    ['SALDO', moedaRel(d.previsto - vL), `${percRel(100 - perc)} do previsto disponível`, CM.verde],
+  ].forEach(([rot, val, det, cor], i) => {
+    const x = 0.56 + i * 4.165;
     el.push(
-      { tipo: 'retangulo', x, y: 2.9, w: 3.877, h: 1.65, preenchimento: i === 1 ? 'FFF5F6' : 'F8FAFC', borda: i === 1 ? 'F5C2C7' : COR_REL.borda, espessura: i === 1 ? 1.5 : 0.75 },
-      { tipo: 'retangulo', x, y: 2.9, w: 3.877, h: 0.08, preenchimento: cor, borda: cor },
-      { tipo: 'texto', x: x + 0.22, y: 3.08, w: 3.437, h: 0.3, texto: rot, tamanho: 10, negrito: true, cor: i === 1 ? 'B42318' : COR_REL.cinza, vertical: 'middle' },
-      { tipo: 'texto', x: x + 0.22, y: 3.42, w: 3.437, h: 0.6, texto: val, tamanho: i === 1 ? 28 : 24, negrito: true, cor, vertical: 'middle' },
-      { tipo: 'texto', x: x + 0.22, y: 4.05, w: 3.437, h: 0.35, texto: det, tamanho: 10, cor: COR_REL.textoSub, vertical: 'middle' },
+      retM(x, 1.83, 3.89, 1.44, 'FFFFFF', { borda: CM.linha }),
+      retM(x, 1.83, 0.06, 1.44, cor),
+      txtM(x + 0.25, 2.06, 3.5, 0.22, rot, { tamanho: 11, negrito: true, cor: CM.cinza }),
+      txtM(x + 0.25, 2.36, 3.56, 0.5, val, { tamanho: 28, negrito: true, cor }),
+      txtM(x + 0.25, 2.94, 3.5, 0.22, det, { tamanho: 13, cor: CM.cinza }),
     );
-    if (i < 2) el.push({ tipo: 'texto', x: x + 3.907, y: 3.525, w: 0.3, h: 0.4, texto: i === 0 ? '−' : '=', tamanho: 22, negrito: true, cor: COR_REL.navy, alinhar: 'center', vertical: 'middle' });
   });
-  /* v1.99: total das NFs emitidas, com a abertura lancadas x a lancar (visual suave) */
-  {
-    const tot = vL + vN;
-    const pL = tot > 0 ? (vL / tot) * 100 : 0;
-    const x = 0.5 + 4.2265;
-    const y = 4.72;
-    const w = 3.877;
-    const wi = w - 0.44;
-    const CINZA_TXT = '6C757D';
-    const COR_L = '93A5C1';
-    const COR_N = 'F1D592';
-    el.push(
-      { tipo: 'retangulo', x, y, w, h: 1.35, preenchimento: 'FFFFFF', borda: 'EDF0F4', espessura: 0.5 },
-      { tipo: 'texto', x: x + 0.22, y: y + 0.08, w: 2.2, h: 0.28, texto: `Total das NFs emitidas · ${nfsLanc.length + nfsNao.length} NF`, tamanho: 9, cor: CINZA_TXT, vertical: 'middle' },
-      { tipo: 'texto', x: x + 2.0, y: y + 0.08, w: wi - 1.78, h: 0.28, texto: moedaRel(tot), tamanho: 11, negrito: true, cor: '495057', alinhar: 'right', vertical: 'middle' },
-      { tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: wi, h: 0.06, preenchimento: tot > 0 ? COR_N : 'EEF1F5', borda: tot > 0 ? COR_N : 'EEF1F5' },
-    );
-    if (pL > 0.05) el.push({ tipo: 'retangulo', x: x + 0.22, y: y + 0.45, w: Math.max(0.02, (wi * pL) / 100), h: 0.06, preenchimento: COR_L, borda: COR_L });
-    const linhaAbertura = (yy, corPonto, partes, valor) => [
-      { tipo: 'texto', x: x + 0.22, y: yy, w: 2.62, h: 0.28, tamanho: 8, cor: CINZA_TXT, vertical: 'middle', partes: [{ texto: '■ ', cor: corPonto }, ...partes] },
-      { tipo: 'texto', x: x + 2.5, y: yy, w: wi - 2.28, h: 0.28, texto: moedaRel(valor), tamanho: 9.5, cor: CINZA_TXT, alinhar: 'right', vertical: 'middle' },
-    ];
-    el.push(
-      ...linhaAbertura(y + 0.6, COR_L, [{ texto: `Lançadas no e-clic · ${nfsLanc.length} NF · ${percRel(pL)} ` }, { texto: '↑ consumido', cor: COR_REL.vermelho }], vL),
-      { tipo: 'retangulo', x: x + 0.22, y: y + 0.93, w: wi, h: 0.005, preenchimento: 'EDF0F4', borda: 'EDF0F4' },
-      ...linhaAbertura(y + 0.97, COR_N, [{ texto: `A lançar no e-clic · ${nfsNao.length} NF · ${percRel(tot > 0 ? 100 - pL : 0)}` }], vN),
-    );
-  }
-  el.push({ tipo: 'texto', x: 0.5, y: 6.35, w: 12.33, h: 0.3, texto: 'Previsto: soma dos valores previstos nas Atividades Contratuais. Consumido: notas fiscais lançadas (assinadas) no e-clic; as NFs a lançar entram no total das NFs, mas não no consumido. Saldo = Previsto − Consumido.', tamanho: 9, italico: true, cor: COR_REL.cinza, alinhar: 'center', vertical: 'middle' });
+  el.push(...barraM(0.56, 3.53, 12.22, 0.14, perc, CM.verde, CM.azul));
+  const tot = vL + vN;
+  const pL = tot > 0 ? (vL / tot) * 100 : 0;
+  el.push(
+    retM(0.56, 3.97, 12.22, 1.97, 'FFFFFF', { borda: CM.linha }),
+    txtM(0.78, 4.25, 6.94, 0.36, `Notas fiscais emitidas · ${nfsLanc.length + nfsNao.length} NF`, { tamanho: 13, negrito: true, cor: CM.navy }),
+    txtM(8.39, 4.22, 4.17, 0.42, moedaRel(tot), { tamanho: 20, negrito: true, cor: CM.navy, alinhar: 'right' }),
+    ...barraM(0.78, 4.83, 11.77, 0.17, pL, tot > 0 ? CM.ambar : CM.trilho, CM.azul),
+    txtM(0.78, 5.19, 7.5, 0.25, [{ texto: '■  ', cor: CM.azul }, { texto: `Lançadas no e-clic · ${nfsLanc.length} NF · ${percRel(pL)}` }], { tamanho: 13, cor: CM.cinza }),
+    txtM(8.39, 5.19, 4.17, 0.25, moedaRel(vL), { tamanho: 14, negrito: true, cor: CM.azul, alinhar: 'right' }),
+    txtM(0.78, 5.5, 7.5, 0.25, [{ texto: '■  ', cor: CM.ambar }, { texto: `A lançar no e-clic · ${nfsNao.length} NF · ${percRel(tot > 0 ? 100 - pL : 0)}` }], { tamanho: 13, cor: CM.cinza }),
+    txtM(8.39, 5.5, 4.17, 0.25, moedaRel(vN), { tamanho: 14, negrito: true, cor: CM.ambarTexto, alinhar: 'right' }),
+    txtM(0.56, 6.28, 12.22, 0.25, 'Fonte: e-clic. NFs a lançar entram no total emitido, mas ainda não no consumido.', { tamanho: 10, cor: CM.cinza }),
+  );
   return { elementos: el };
 }
 
-const celCab = (texto, extra = {}) => ({ texto, preenchimento: COR_REL.cabecalho, cor: 'FFFFFF', tamanho: 9, negrito: true, alinhar: 'center', ...extra });
+/* ---- Atividades Contratuais ---- */
+
+function slidesAtividades(d, op) {
+  /* consumido e quantidade consumida so com NFs lancadas no e-clic */
+  const lista = ordenar(insumos.map((ins) => {
+    const r = resumoInsumo(ins);
+    return { ins, q: qtdsRelInsumo(ins, r, d.soEclic), r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
+  }), 'ins.nome');
+  if (!lista.length) return [];
+  /* colunas: [x, largura, alinhamento] (a direita das colunas de valor e a mesma no TOTAL) */
+  const C = {
+    nome: [0.56, 3.03], qPrev: [3.64, 1.0], qCons: [4.58, 0.92], prev: [5.56, 1.14], comp: [6.75, 1.08], cons: [7.89, 1.08],
+    saldo: [9.03, 1.17], barra: [10.42, 1.0], pComp: [11.53, 0.56], pCons: [12.19, 0.58],
+  };
+  const comUn = (valor, un) => (valor === '—' ? '—' : `${valor}${un && un !== '—' ? ` ${un}` : ''}`);
+  const linhas = lista.map(({ ins, r, q }) => {
+    const pComp = r.vigente > 0 ? (r.comprometido / r.vigente) * 100 : 0;
+    const pCons = r.vigente > 0 ? (r.faturado / r.vigente) * 100 : 0;
+    return { ins, r, q, pComp, pCons, ativa: r.comprometido > 0.004 };
+  });
+  const POR_SLIDE = 13;
+  const RH = 0.305;
+  const partes = [];
+  for (let i = 0; i < linhas.length; i += POR_SLIDE) partes.push(linhas.slice(i, i + POR_SLIDE));
+  const prev = lista.reduce((t, x) => t + x.r.vigente, 0);
+  const comp = lista.reduce((t, x) => t + x.r.comprometido, 0);
+  const cons = lista.reduce((t, x) => t + x.r.faturado, 0);
+  const acima80 = linhas.filter((l) => l.pComp >= 80).length;
+  return partes.map((parte, pi) => {
+    const el = slideModelo(obra.nome || 'Obra', `Atividades Contratuais${pi ? ' (continuação)' : ''}`,
+      `Previsto x Comprometido x Consumido · contrato inteiro · ${plural(lista.length, 'atividade', 'atividades')}`);
+    const cab = (c, texto, cor, alinhar = 'right') => txtM(C[c][0], 1.74, C[c][1], 0.31, texto, { tamanho: 10, negrito: true, cor, alinhar });
+    el.push(
+      txtM(10.42, 1.53, 2.33, 0.18, '% DO PREVISTO DA ATIVIDADE', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+      retM(10.42, 1.72, 2.33, 0.01, CM.linhaForte),
+      cab('nome', 'Atividade', CM.cinza, 'left'), cab('qPrev', 'Qtd. prevista', CM.cinza), cab('qCons', 'Qtd. cons.', CM.cinza),
+      cab('prev', 'Previsto', CM.cinza), cab('comp', 'Comprometido', CM.comp), cab('cons', 'Consumido', CM.azul),
+      cab('saldo', 'Saldo', CM.verde),
+      txtM(10.42, 1.74, 1.0, 0.31, '0%', { tamanho: 9, cor: CM.cinzaClaro }), txtM(10.42, 1.74, 1.0, 0.31, '100%', { tamanho: 9, cor: CM.cinzaClaro, alinhar: 'right' }),
+      txtM(11.47, 1.74, 0.61, 0.31, 'Comp.', { tamanho: 10, negrito: true, cor: CM.comp, alinhar: 'right' }),
+      cab('pCons', 'Cons.', CM.azul),
+      retM(0.56, 2.04, 12.22, 0.01, CM.linhaForte),
+    );
+    parte.forEach((l, i) => {
+      const y = 2.06 + i * RH;
+      if (i > 0) el.push(retM(0.56, y, 12.22, 0.01, CM.linha));
+      const val = (c, texto, o = {}) => txtM(C[c][0], y, C[c][1], RH, texto, { alinhar: 'right', ...o });
+      const zero = (v) => Math.abs(v) < 0.005;
+      el.push(
+        txtM(C.nome[0], y, C.nome[1], RH, l.ins.nome, { negrito: l.ativa, cor: l.ativa ? CM.navy : CM.cinzaTexto }),
+        val('qPrev', comUn(l.q.prev, l.q.un)),
+        val('qCons', comUn(l.q.fat, l.q.un), l.q.fat === '—' ? { cor: CM.cinzaClaro } : { cor: CM.azul, negrito: true }),
+        val('prev', moedaRel(l.r.vigente), { cor: CM.navy }),
+        val('comp', moedaRel(l.r.comprometido), { cor: zero(l.r.comprometido) ? CM.cinzaClaro : CM.comp }),
+        val('cons', moedaRel(l.r.faturado), { cor: zero(l.r.faturado) ? CM.cinzaClaro : CM.azul }),
+        val('saldo', moedaRel(l.r.vigente - l.r.faturado), { cor: l.r.vigente - l.r.faturado < -0.005 ? CM.vermelho : CM.verde }),
+        ...barraM(C.barra[0], y + 0.11, C.barra[1], 0.1, l.pComp, CM.trilho, CM.compClaro),
+        ...(l.pCons > 0.05 ? [retM(C.barra[0], y + 0.11, Math.max(0.02, Math.min(1, l.pCons / 100) * C.barra[1]), 0.1, CM.azul)] : []),
+        val('pComp', l.ativa ? percRel(l.pComp) : '—', l.ativa ? { cor: CM.comp, negrito: true } : { cor: CM.cinzaClaro }),
+        val('pCons', l.ativa ? percRel(l.pCons) : '—', l.ativa && l.pCons > 0.05 ? { cor: CM.azul, negrito: true } : { cor: CM.cinzaClaro }),
+      );
+    });
+    let yFim = 2.06 + parte.length * RH;
+    if (pi === partes.length - 1 && op.linhaTotal !== false) {
+      const yT = yFim + 0.02;
+      const dir = (c) => C[c][0] + C[c][1];
+      const tot = (c, w, texto, cor) => txtM(dir(c) - w, yT, w, 0.33, texto, { tamanho: 9.5, negrito: true, cor, alinhar: 'right' });
+      const pc = prev > 0 ? (comp / prev) * 100 : 0;
+      const pk = prev > 0 ? (cons / prev) * 100 : 0;
+      el.push(
+        retM(0.56, yT, 12.22, 0.33, CM.totalFundo),
+        txtM(0.72, yT, 2.78, 0.33, 'TOTAL', { tamanho: 10.5, negrito: true, cor: CM.navy }),
+        tot('prev', 1.42, moedaRel(prev), CM.navy), tot('comp', 1.22, moedaRel(comp), CM.comp), tot('cons', 1.22, moedaRel(cons), CM.azul),
+        tot('saldo', 1.31, moedaRel(prev - cons), CM.verde),
+        ...barraM(C.barra[0], yT + 0.11, C.barra[1], 0.1, pc, CM.trilho, CM.compClaro),
+        ...(pk > 0.05 ? [retM(C.barra[0], yT + 0.11, Math.max(0.02, Math.min(1, pk / 100) * C.barra[1]), 0.1, CM.azul)] : []),
+        tot('pComp', 0.56, percRel(pc), CM.comp), tot('pCons', 0.58, percRel(pk), CM.azul),
+      );
+      yFim = yT + 0.33;
+    }
+    el.push(txtM(0.56, Math.min(6.3, yFim + 0.1), 12.22, 0.4, [
+      { texto: 'Barra = 100% do previsto da atividade: ' }, { texto: '■ ', cor: CM.azul }, { texto: 'consumido  ' },
+      { texto: '■ ', cor: CM.compClaro }, { texto: 'comprometido  ' }, { texto: '■ ', cor: CM.linhaForte },
+      { texto: `trilho vazio = sem pedido. ${acima80 ? `${plural(acima80, 'atividade', 'atividades')} com 80% ou mais comprometido.` : 'Todas as atividades abaixo de 80% comprometido.'} Qtd. consumida = lançada no e-clic. Fonte: e-clic.` },
+    ], { tamanho: 9.5, cor: CM.cinza, vertical: 'top' }));
+    return { elementos: el };
+  });
+}
+
+/* ---- Resumo por Pedido de Compra (blocos por insumo / terceiro) ---- */
 
 function slidesResumo(d, op) {
-  const pedidosSel = d.peds;
-  const comprometido = somar(pedidosSel, 'valor');
-  const totalNF = somar(pedidosSel, 'consumido');
-  const totalBol = somar(pedidosSel, 'boletos');
-  const cab = [
-    celCab('Terceiro', { alinhar: 'left' }), celCab('Nº Pedido de Compra'), celCab('Valor do Pedido (R$)', { alinhar: 'right' }),
-    celCab(d.soEclic ? 'Consumido e-clic (R$)' : 'Total NF (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }), celCab('Utilização'), celCab('GRD de distrato'), celCab('Status'),
-  ];
-  /* v1.94: GRD do distrato do pedido (solicitado ou aprovado); sem GRD = N/A */
-  const grdDistrato = (ped) => String(distratoAtivoDoPedido(ped.id)?.grd || '').trim() || 'N/A';
-  const SUB = 'F3F6FA';
-  const T = 'E8F4FC';
-  /* cada terceiro vira um bloco de linhas (nome em celula unica + subtotal se tiver 2 ou mais pedidos) */
-  const montarBloco = (g, peds, comSubtotal) => {
-    const linhasG = peds.map((p, i) => [
-      ...(i === 0 ? [{ texto: g.ter.nome.toUpperCase(), negrito: true, cor: COR_REL.texto, alinhar: 'left', rowspan: peds.length + (comSubtotal ? 1 : 0) }] : []),
-      { texto: p.ped.numero, cor: COR_REL.navy, alinhar: 'center' },
-      { texto: moedaRel(p.valor), alinhar: 'right' }, { texto: moedaRel(p.consumido), alinhar: 'right' },
-      { texto: moedaRel(p.saldo), alinhar: 'right', cor: Math.abs(p.saldo) < 0.005 ? COR_REL.cinza : COR_REL.verde },
-      { texto: percRel(p.perc), alinhar: 'center' },
-      { texto: grdDistrato(p.ped), alinhar: 'center', tamanho: 8, cor: grdDistrato(p.ped) === 'N/A' ? COR_REL.cinza : COR_REL.texto },
-      { texto: '●', tamanho: 14, cor: corSituacaoRel(p.perc), alinhar: 'center' },
-    ]);
-    if (comSubtotal) {
-      linhasG.push([
-        { texto: `Subtotal (${g.peds.length} pedidos)`, negrito: true, alinhar: 'center', preenchimento: SUB, tamanho: 9 },
-        { texto: moedaRel(g.valor), negrito: true, alinhar: 'right', preenchimento: SUB, tamanho: 9 },
-        { texto: moedaRel(g.consumido), negrito: true, alinhar: 'right', preenchimento: SUB, tamanho: 9 },
-        { texto: moedaRel(g.saldo), negrito: true, alinhar: 'right', preenchimento: SUB, tamanho: 9 },
-        { texto: percRel(g.perc), negrito: true, alinhar: 'center', preenchimento: SUB, tamanho: 9 },
-        { texto: '', preenchimento: SUB },
-        { texto: '●', tamanho: 14, cor: corSituacaoRel(g.perc), alinhar: 'center', preenchimento: SUB },
-      ]);
-    }
-    return linhasG;
-  };
+  const peds = d.peds;
+  const grupos = gruposPorTerceiro(peds);
+  const comprometido = somar(peds, 'valor');
+  const consumido = somar(peds, 'consumido');
+  const totalBol = somar(peds, 'boletos');
+  const pCons = comprometido > 0 ? (consumido / comprometido) * 100 : 0;
+  const grdDistrato = (ped) => String(distratoAtivoDoPedido(ped.id)?.grd || '').trim();
+  const COL = { nome: 0.86, valor: [3.17, 1.33], cons: [4.58, 1.33], saldo: [6.0, 1.33], barra: [7.58, 1.56], util: [9.22, 0.64], grd: [10.06, 1.94], status: 12.39 };
+  const RH = 0.195;
+  /* blocos de ate 14 pedidos (um terceiro com mais pedidos vira blocos "continuação") */
   const blocos = [];
-  gruposPorTerceiro(pedidosSel).forEach((g) => {
-    /* terceiro com muitos pedidos: partes de ate 10 linhas (o nome se repete em cada parte) */
-    for (let k = 0; k < g.peds.length; k += 10) {
-      const peds = g.peds.slice(k, k + 10);
-      blocos.push(montarBloco(g, peds, g.peds.length > 1 && k + 10 >= g.peds.length));
-    }
+  grupos.forEach((g) => {
+    for (let k = 0; k < g.peds.length; k += 14) blocos.push({ g, peds: g.peds.slice(k, k + 14), cont: k > 0 });
   });
-  if (!blocos.length) blocos.push([[{ texto: 'Nenhum pedido de compra para os terceiros escolhidos', colspan: 8, alinhar: 'center', cor: COR_REL.cinza }]]);
-  else if (op.linhaTotal) {
-    const s2 = comprometido - totalNF;
-    blocos.push([[
-      { texto: 'TOTAL', negrito: true, alinhar: 'left', preenchimento: T }, { texto: '', preenchimento: T },
-      { texto: moedaRel(comprometido), negrito: true, alinhar: 'right', preenchimento: T }, { texto: moedaRel(totalNF), negrito: true, alinhar: 'right', preenchimento: T },
-      { texto: moedaRel(s2), negrito: true, alinhar: 'right', preenchimento: T },
-      { texto: percRel(comprometido > 0 ? (totalNF / comprometido) * 100 : 0), negrito: true, alinhar: 'center', preenchimento: T }, { texto: '', preenchimento: T }, { texto: '', preenchimento: T },
-    ]]);
-  }
-  /* paginacao por bloco (um terceiro nao se divide entre slides): 7 linhas no 1o slide e 13 nos seguintes */
-  /* o TOTAL acompanha o ultimo terceiro (nunca fica sozinho num slide) */
-  if (blocos.length > 1 && op.linhaTotal && pedidosSel.length) blocos.splice(-2, 2, [...blocos[blocos.length - 2], ...blocos[blocos.length - 1]]);
-  const nLinhas = blocos.reduce((t, b) => t + b.length, 0);
-  /* ate 9 linhas: cabe num slide so, com linhas um pouco mais baixas */
-  const alturaLinha = nLinhas <= 9 ? Math.min(0.32, 2.6 / (nLinhas + 1)) : 0.32;
-  const capacidade1 = nLinhas <= 9 ? 9 : 7;
-  const paginasLinhas = [];
-  let atualP = [];
+  const altura = (b) => 0.24 + b.peds.length * RH;
+  const LIM = 6.5;
+  const pags = [];
+  let atual = { blocos: [], y: 2.33 };
   blocos.forEach((b) => {
-    const cabe = paginasLinhas.length === 0 ? capacidade1 : 13;
-    if (atualP.length && atualP.length + b.length > cabe) { paginasLinhas.push(atualP); atualP = []; }
-    atualP.push(...b);
+    if (atual.blocos.length && atual.y + altura(b) > LIM) { pags.push(atual); atual = { blocos: [], y: 1.82 }; }
+    atual.blocos.push({ ...b, y: atual.y });
+    atual.y += altura(b) + 0.09;
   });
-  paginasLinhas.push(atualP);
-  const slides = [];
-  let pagina = 0;
-  while (pagina < paginasLinhas.length) {
-    const parte = paginasLinhas[pagina];
-    const el = slideBase('Relatório de Faturamento Direto');
-    el.push({ tipo: 'texto', x: 0.54, y: 1.18, w: 12.2, h: 0.4, texto: `Resumo por Pedido de Compra${pagina ? ' (continuação)' : ''}`, tamanho: 20, negrito: true, cor: COR_REL.titulo, fonte: 'titulo', vertical: 'middle' });
-    let yTab = 1.9;
-    if (pagina === 0) {
-      el.push(
-        ...kpiLateral(0.46, 2.65, 2.933, 'COMPROMETIDO', moedaRel(comprometido), COR_REL.laranja),
-        ...kpiLateral(3.592, 2.65, 2.933, d.soEclic ? 'CONSUMIDO (E-CLIC)' : 'TOTAL NFS', moedaRel(totalNF), COR_REL.vermelho),
-        ...kpiLateral(6.725, 2.65, 2.933, 'SALDO (NF VS PC)', moedaRel(comprometido - totalNF), COR_REL.verde),
-        ...kpiLateral(9.857, 2.65, 2.933, 'TOTAL BOLETOS (VINCULADOS A NFS)', moedaRel(totalBol), COR_REL.navy),
-      );
-      yTab = 3.75;
-    }
-    el.push({
-      tipo: 'tabela', x: 0.46, y: yTab, w: 12.33, colunas: [3.0, 1.7, 1.6, 1.55, 1.5, 0.95, 1.35, 0.68],
-      linhas: [cab, ...parte], alturas: [cab, ...parte].map(() => alturaLinha), tamanho: 10, cor: COR_REL.texto,
-    });
-    el.push(legendaStatusPedido());
-    slides.push({ elementos: el });
-    pagina += 1;
+  /* o TOTAL vai no ultimo slide; sem espaco, o ultimo bloco passa para um slide novo junto com ele */
+  if (op.linhaTotal && peds.length && atual.y + 0.24 > LIM + 0.02 && atual.blocos.length > 1) {
+    const ult = atual.blocos.pop();
+    pags.push(atual);
+    atual = { blocos: [{ ...ult, y: 1.82 }], y: 1.82 + altura(ult) + 0.09 };
   }
-  return slides;
+  pags.push(atual);
+  const valoresLinha = (el, y, x, { negrito = false, branco = false } = {}) => {
+    const t = (c, texto, cor, o = {}) => txtM(COL[c][0], y, COL[c][1], 0.17, texto, { tamanho: 9, negrito, cor: branco ? 'FFFFFF' : cor, alinhar: 'right', ...o });
+    const zero = (v) => Math.abs(v) < 0.005;
+    el.push(
+      t('valor', moedaRel(x.valor), negrito ? CM.navy : CM.escuro),
+      t('cons', moedaRel(x.consumido), zero(x.consumido) ? CM.cinzaClaro : CM.azul),
+      t('saldo', moedaRel(x.saldo), x.saldo < -0.005 ? CM.vermelho : zero(x.saldo) ? CM.cinzaClaro : CM.verde, x.saldo < -0.005 ? { negrito: true } : {}),
+      ...barraM(COL.barra[0], y + 0.045, COL.barra[1], 0.08, x.perc, branco ? '3A4A6B' : negrito ? 'FFFFFF' : CM.trilho, branco ? 'FFFFFF' : CM.azul),
+      t('util', percRel(x.perc), zero(x.perc) ? CM.cinzaClaro : CM.azul, { negrito: !zero(x.perc) || negrito }),
+      { tipo: 'circulo', x: COL.status, y: y + 0.03, w: 0.11, h: 0.11, preenchimento: corSituacaoRel(x.perc) === COR_REL.ambar ? CM.ambar : corSituacaoRel(x.perc) },
+    );
+  };
+  return pags.map((pg, pi) => {
+    const el = slideModelo(obra.nome || 'Obra', `Resumo por Pedido de Compra${pi ? ' (continuação)' : ''}`,
+      `Valor do pedido x consumo lançado no e-clic · ${plural(peds.length, 'pedido', 'pedidos')} · ${plural(d.ters.filter((t) => peds.some((p) => p.ter.id === t.id)).length, 'fornecedor', 'fornecedores')}`);
+    let yCab = 1.6;
+    if (pi === 0) {
+      [
+        ['COMPROMETIDO', plural(peds.length, 'pedido', 'pedidos'), moedaRel(comprometido), CM.comp],
+        [d.soEclic ? 'CONSUMIDO E-CLIC' : 'CONSUMIDO', `${percRel(pCons)} do comprometido`, moedaRel(consumido), CM.azul],
+        ['SALDO DOS PEDIDOS', `${percRel(comprometido > 0 ? 100 - pCons : 0)} a consumir`, moedaRel(comprometido - consumido), CM.verde],
+        ['BOLETOS', 'vinculados a NFs', moedaRel(totalBol), CM.navy],
+      ].forEach(([rot, nota, valor, cor], i) => {
+        const x = 0.56 + i * 3.083;
+        el.push(
+          retM(x, 1.53, 2.97, 0.5, CM.kpiFundo), retM(x, 1.53, 0.04, 0.5, cor),
+          txtM(x + 0.16, 1.58, 1.53, 0.15, rot, { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+          txtM(x + 1.41, 1.58, 1.39, 0.15, nota, { tamanho: 8.5, cor: CM.cinzaTexto, alinhar: 'right' }),
+          txtM(x + 0.16, 1.74, 2.64, 0.26, valor, { tamanho: 15, negrito: true, cor }),
+        );
+      });
+      yCab = 2.12;
+    }
+    el.push(
+      txtM(0.67, yCab, 2.5, 0.17, 'Insumo / pedido de compra', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+      txtM(COL.valor[0], yCab, COL.valor[1], 0.17, 'Valor do pedido', { tamanho: 8.5, negrito: true, cor: CM.comp, alinhar: 'right' }),
+      txtM(COL.cons[0], yCab, COL.cons[1], 0.17, d.soEclic ? 'Consumido e-clic' : 'Consumido', { tamanho: 8.5, negrito: true, cor: CM.azul, alinhar: 'right' }),
+      txtM(COL.saldo[0], yCab, COL.saldo[1], 0.17, 'Saldo', { tamanho: 8.5, negrito: true, cor: CM.verde, alinhar: 'right' }),
+      txtM(COL.barra[0], yCab, COL.barra[1], 0.17, '% consumido do pedido', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+      txtM(COL.util[0], yCab, COL.util[1], 0.17, 'Util.', { tamanho: 8.5, negrito: true, cor: CM.azul, alinhar: 'right' }),
+      txtM(COL.grd[0], yCab, COL.grd[1], 0.17, 'GRD de distrato', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+      txtM(12.08, yCab, 0.72, 0.17, 'Status', { tamanho: 8.5, negrito: true, cor: CM.cinza, alinhar: 'center' }),
+    );
+    if (!peds.length) el.push(txtM(0.56, 2.6, 12.22, 0.4, 'Nenhum pedido de compra para os terceiros escolhidos', { tamanho: 12, cor: CM.cinza, alinhar: 'center' }));
+    pg.blocos.forEach((b) => {
+      const h = altura(b) - 0.03;
+      const { g } = b;
+      el.push(
+        retM(0.56, b.y, 12.22, h, 'FFFFFF', { borda: CM.blocoBorda }),
+        retM(0.56, b.y, 12.22, 0.22, CM.blocoCab),
+        retM(0.56, b.y, 0.06, h, CM.azul),
+        txtM(0.72, b.y + 0.025, 2.6, 0.17, [
+          { texto: cortarRel((g.peds[0].ins?.nome || '—').toUpperCase(), 18), tamanho: 9.5, negrito: true, cor: CM.titulo },
+          { texto: `   ${cortarRel(nomeExibicaoRel(g.ter.nome), Math.max(10, 31 - Math.min(18, (g.peds[0].ins?.nome || '—').length)))} · ${plural(g.peds.length, 'pedido', 'pedidos')}${b.cont ? ' (cont.)' : ''}`, tamanho: 8, cor: CM.cinzaTexto },
+        ], { semQuebra: true }),
+      );
+      valoresLinha(el, b.y + 0.025, g, { negrito: true });
+      b.peds.forEach((p, i) => {
+        const y = b.y + 0.24 + i * RH;
+        if (i > 0) el.push(retM(0.72, y - 0.02, 11.94, 0.01, CM.trilho));
+        el.push(txtM(COL.nome, y, 2.08, 0.17, String(p.ped.numero), { tamanho: 9, cor: CM.escuro }));
+        valoresLinha(el, y, p);
+        const grd = grdDistrato(p.ped);
+        el.push(txtM(COL.grd[0], y, COL.grd[1], 0.17, grd || '—', { tamanho: 9, cor: grd ? CM.escuro : CM.cinzaClaro }));
+      });
+    });
+    let yFim = pg.blocos.length ? pg.y : 2.9;
+    if (pi === pags.length - 1 && op.linhaTotal && peds.length) {
+      const yT = Math.min(pg.y, 6.28);
+      el.push(retM(0.56, yT, 12.22, 0.24, CM.navy), txtM(0.72, yT + 0.035, 2.36, 0.17, `TOTAL · ${plural(peds.length, 'pedido', 'pedidos')}`, { tamanho: 9.5, negrito: true, cor: 'FFFFFF' }));
+      valoresLinha(el, yT + 0.035, { valor: comprometido, consumido, saldo: comprometido - consumido, perc: pCons }, { negrito: true, branco: true });
+      yFim = yT + 0.24 + 0.05;
+    }
+    el.push(legendaM(Math.max(6.57, Math.min(6.57, yFim)), [
+      { texto: 'Status (% consumido do pedido):  ' }, { texto: '● ', cor: CM.verde }, { texto: 'até 79,9%   ' },
+      { texto: '● ', cor: CM.ambar }, { texto: '80% a 99,9%   ' }, { texto: '● ', cor: CM.vermelho },
+      { texto: '100% ou mais (pedido esgotado)   ·   Linha azul de cada bloco = subtotal do insumo   ·   Fonte: e-clic.' },
+    ]));
+    return { elementos: el };
+  });
+}
+
+/* ---- Pedidos de compra de um insumo / terceiro (cartoes por pedido) ---- */
+
+function slidesPedidosInsumo(g, d) {
+  const ins = g.peds[0].ins;
+  const nNf = g.peds.reduce((t, p) => t + p.nfs.length, 0);
+  const sits = new Map(g.peds.map((p) => [p, situacaoPedidoM(p)]));
+  const nEnc = g.peds.filter((p) => sits.get(p).encerrado).length;
+  const sub = `Atividade: ${ins?.nome || '—'} · ${plural(g.peds.length, 'pedido de compra', 'pedidos de compra')} · ${nNf ? plural(nNf, 'nota fiscal', 'notas fiscais') : 'sem NF emitida'}${nEnc ? ` · ${plural(nEnc, 'encerrado', 'encerrados')}` : ''}`;
+  const POR_SLIDE = 5;
+  const partes = [];
+  for (let i = 0; i < g.peds.length; i += POR_SLIDE) partes.push(g.peds.slice(i, i + POR_SLIDE));
+  const corUtil = g.perc >= 99.995 ? CM.vermelho : g.perc >= 80 ? CM.ambarTexto : CM.verde;
+  return partes.map((parte, pi) => {
+    const el = slideModelo(`Pedidos de compra · ${cortarRel(ins?.nome || '—', 48)}`, `${nomeExibicaoRel(g.ter.nome)}${partes.length > 1 ? ` (${pi + 1}/${partes.length})` : ''}`, sub, { posicao: d.agora.data });
+    [
+      ['VALOR DOS PEDIDOS', moedaRel(g.valor), CM.navy, CM.navy],
+      [d.soEclic ? 'CONSUMIDO (E-CLIC)' : 'CONSUMIDO', moedaRel(g.consumido), CM.azul, CM.azul],
+      ['SALDO', moedaRel(g.saldo), g.saldo < -0.005 ? CM.vermelho : CM.verde, g.saldo < -0.005 ? CM.vermelho : CM.verde],
+      ['UTILIZAÇÃO', percRel(g.perc), corUtil, corSituacaoRel(g.perc) === COR_REL.ambar ? CM.ambar : corSituacaoRel(g.perc)],
+    ].forEach(([rot, valor, cor, corBarra], i) => {
+      const x = 0.56 + i * 3.11;
+      el.push(
+        retM(x, 1.58, 0.04, 0.56, corBarra),
+        txtM(x + 0.16, 1.58, 2.72, 0.17, rot, { tamanho: 9, negrito: true, cor: CM.cinzaTexto }),
+        txtM(x + 0.16, 1.79, 2.72, 0.33, valor, { tamanho: 16, negrito: true, cor }),
+      );
+    });
+    /* cartoes: encerrados estreitos (1,72"); os demais dividem o espaco que sobra */
+    const GAP = 0.165;
+    const nE = parte.filter((p) => sits.get(p).encerrado).length;
+    const nA = parte.length - nE;
+    const wE = nA ? 1.72 : Math.min(2.46, (12.22 - (parte.length - 1) * GAP) / parte.length);
+    const wA = nA ? Math.min(3.6, (12.22 - nE * wE - (parte.length - 1) * GAP) / nA) : 0;
+    let x = 0.56;
+    parte.forEach((p) => {
+      const sit = sits.get(p);
+      const ehc = sit.encerrado;
+      const w = ehc ? wE : wA;
+      const ix = x + (ehc ? 0.16 : 0.17);
+      const iw = w - (ehc ? 0.33 : 0.34);
+      const linhasNf = p.nfs;
+      const totNf = somar(linhasNf.map((l) => l.nf), 'valor');
+      const resumo = resumoBoletosM(linhasNf);
+      if (ehc) {
+        el.push(
+          retM(x, 2.36, w, 3.98, CM.encerradoFundo, { borda: CM.encerradoBorda, arredondado: true }),
+          retM(x, 2.53, 0.06, 0.47, CM.linhaForte),
+          txtM(ix, 2.53, iw, 0.24, [{ texto: 'PC ', tamanho: 9, cor: CM.encerrado }, { texto: String(p.ped.numero), tamanho: 11, negrito: true, cor: CM.encerradoTexto }]),
+          txtM(ix, 2.79, iw, 0.18, p.ped.dataEmissao ? `emissão ${dataRel(p.ped.dataEmissao)}` : '', { tamanho: 9, cor: CM.encerrado }),
+          retM(ix, 3.14, iw, 0.33, CM.pilulaVerde, { borda: CM.verde, arredondado: true }),
+          txtM(ix, 3.21, iw, 0.19, '✓ ENCERRADO', { tamanho: 10, negrito: true, cor: CM.verde, alinhar: 'center' }),
+          txtM(ix, 3.64, iw, 0.18, 'Valor do pedido', { tamanho: 9, cor: CM.encerrado }),
+          txtM(ix, 3.82, iw, 0.22, moedaRel(p.valor), { tamanho: 10.5, negrito: true, cor: CM.encerradoTexto }),
+          txtM(ix, 4.14, iw, 0.18, `consumido ${formatarPercentual(p.perc, { casas: 0 })}`, { tamanho: 9, cor: CM.encerrado }),
+          retM(ix, 4.42, iw, 0.01, CM.divisor),
+          txtM(ix, 4.53, iw, 0.19, `${linhasNf.length} NF`, { tamanho: 10.5, negrito: true, cor: CM.encerradoTexto }),
+          ...resumo.slice(0, 3).map((r, k) => txtM(ix, 4.75 + k * 0.2, iw, 0.18, [{ texto: r.vazio ? '○ ' : '● ', tamanho: 9, cor: r.cor }, { texto: r.texto, tamanho: 10, negrito: true, cor: r.cor }])),
+        );
+      } else {
+        const saldoNeg = p.saldo < -0.005;
+        el.push(
+          retM(x, 2.36, w, 3.98, CM.cartao, { borda: CM.cartaoBorda, arredondado: true }),
+          retM(x, 2.53, 0.06, 0.47, sit.corStatus === COR_REL.ambar ? CM.ambar : sit.corStatus),
+          txtM(ix, 2.53, iw, 0.24, [{ texto: 'PC ', tamanho: 10, cor: CM.cinza }, { texto: String(p.ped.numero), tamanho: 12.5, negrito: true, cor: CM.titulo }]),
+          txtM(ix, 2.79, iw, 0.18, p.ped.dataEmissao ? `emissão ${dataRel(p.ped.dataEmissao)}` : '', { tamanho: 9, cor: CM.cinza }),
+          txtM(ix, 3.11, iw, 0.44, percRel(p.perc), { tamanho: 24, negrito: true, cor: sit.corTexto }),
+          txtM(ix, 3.58, iw, 0.17, 'utilização do pedido', { tamanho: 10, cor: CM.cinza }),
+          ...barraPedidoM(ix, 3.83, iw, 0.1, p, sit),
+          txtM(ix, 4.06, iw, 0.18, [{ texto: '● ', tamanho: 8, cor: CM.navy }, { texto: 'Valor do pedido' }]),
+          txtM(ix, 4.24, iw, 0.24, moedaRel(p.valor), { tamanho: 12, negrito: true, cor: CM.navy }),
+          txtM(ix, 4.49, iw, 0.18, [{ texto: '● ', tamanho: 8, cor: CM.azul }, { texto: d.soEclic ? 'Consumido (e-clic)' : 'Consumido' }]),
+          txtM(ix, 4.67, iw, 0.24, moedaRel(p.consumido), { tamanho: 12, negrito: true, cor: CM.azul }),
+          txtM(ix, 4.92, iw, 0.18, [{ texto: '● ', tamanho: 8, cor: saldoNeg ? CM.vermelho : CM.verde }, { texto: 'Saldo' }]),
+          txtM(ix, 5.1, iw, 0.24, moedaRel(p.saldo), { tamanho: 12, negrito: true, cor: saldoNeg ? CM.vermelho : CM.verde }),
+          retM(ix, 5.37, iw, 0.01, CM.divisor),
+          txtM(ix, 5.45, iw, 0.19, linhasNf.length
+            ? [{ texto: `${linhasNf.length} NF`, tamanho: 11, negrito: true, cor: CM.navy }, { texto: `  ·  ${moedaRel(totNf)}` }]
+            : [{ texto: '0 NF', tamanho: 11, negrito: true, cor: CM.navy }, { texto: '  emitidas' }]),
+        );
+        if (!linhasNf.length) el.push(txtM(ix, 5.68, iw, 0.18, 'Saldo integral disponível', { tamanho: 10, cor: CM.cinzaTexto }));
+        /* ate 3 linhas de status; com espaco (cartao largo), as linhas juntam dois itens */
+        const porLinha = iw > 3.5 ? 2 : 1;
+        const linhasSt = [];
+        for (let k = 0; k < resumo.length; k += porLinha) linhasSt.push(resumo.slice(k, k + porLinha));
+        linhasSt.slice(0, 3).forEach((grupo, k) => el.push(txtM(ix, 5.68 + k * 0.19, iw, 0.18, grupo.flatMap((r, j) => [
+          ...(j ? [{ texto: '     ' }] : []),
+          { texto: r.vazio ? '○ ' : '● ', tamanho: 9, cor: r.vazio ? CM.cinza : r.cor }, { texto: r.texto, negrito: true, cor: r.cor },
+        ]))));
+      }
+      x += w + GAP;
+    });
+    el.push(legendaBoletoM(d.agora.data));
+    return { elementos: el };
+  });
+}
+
+/* ---- Slide de cada pedido: quadro de utilizacao + lista de NFs e boletos ---- */
+
+function slidesPedido(p, d, op) {
+  const sit = situacaoPedidoM(p);
+  const ins = p.ins;
+  const lanc = p.nfs.filter((l) => l.nf.eclic);
+  const naoLanc = p.nfs.filter((l) => !l.nf.eclic);
+  const vLanc = somar(lanc.map((l) => l.nf), 'valor');
+  const vNao = somar(naoLanc.map((l) => l.nf), 'valor');
+  const subPartes = [p.ped.dataEmissao ? `Emitido em ${dataRel(p.ped.dataEmissao)}` : 'Pedido de compra'];
+  if (p.descricao) subPartes.push(cortarRel(p.descricao, 70));
+  subPartes.push(p.nfs.length ? plural(p.nfs.length, 'nota fiscal', 'notas fiscais') : 'nenhuma nota fiscal emitida');
+  /* NFs por slide: 6 (5 no ultimo, para caber o total) */
+  const paginas = [];
+  let resto = p.nfs.slice();
+  while (resto.length > 5) {
+    const n = resto.length - 6 >= 1 ? 6 : 5;
+    paginas.push(resto.slice(0, n));
+    resto = resto.slice(n);
+  }
+  paginas.push(resto);
+  const resumo = resumoBoletosM(p.nfs.filter((l) => l.nf.eclic || l.bols.length));
+  const saldoNeg = p.saldo < -0.005;
+  return paginas.map((pg, pi) => {
+    const el = slideModelo(`${nomeExibicaoRel(p.ter.nome)} · ${cortarRel(ins?.nome || '—', 40)}`,
+      `Pedido de Compra ${p.ped.numero}${paginas.length > 1 ? ` (${pi + 1}/${paginas.length})` : ''}`, subPartes.join(' · '), { posicao: d.agora.data });
+    /* quadro da esquerda */
+    const corValor = sit.encerrado ? CM.cinzaTexto : null;
+    el.push(
+      retM(0.56, 1.56, 3.47, 4.35, CM.cartao, { borda: CM.cartaoBorda, arredondado: true }),
+      txtM(0.81, 1.81, 2.97, 0.18, 'UTILIZAÇÃO DO PEDIDO', { tamanho: 9, negrito: true, cor: CM.cinza }),
+      txtM(0.81, 2.03, 2.97, 0.61, percRel(p.perc), { tamanho: 30, negrito: true, cor: sit.corTexto }),
+    );
+    if (sit.encerrado) {
+      el.push(
+        retM(0.81, 2.75, 1.64, 0.31, CM.pilulaVerde, { borda: CM.verde, arredondado: true }),
+        txtM(0.81, 2.81, 1.64, 0.19, '✓ PEDIDO ENCERRADO', { tamanho: 9.5, negrito: true, cor: CM.verde, alinhar: 'center' }),
+      );
+    } else el.push(txtM(0.81, 2.75, 2.97, 0.19, sit.rotulo, { tamanho: 10, negrito: true, cor: sit.corTexto }));
+    el.push(
+      ...barraPedidoM(0.81, 3.17, 2.97, 0.11, p, sit),
+      txtM(0.81, 3.5, 2.97, 0.18, [{ texto: '● ', tamanho: 9, cor: CM.navy }, { texto: 'Valor do pedido' }]),
+      txtM(0.97, 3.69, 2.81, 0.31, moedaRel(p.valor), { tamanho: 15, negrito: true, cor: corValor || CM.titulo }),
+      txtM(0.81, 4.06, 2.97, 0.18, [{ texto: '● ', tamanho: 9, cor: CM.azul }, { texto: d.soEclic ? 'Consumido (e-clic)' : 'Consumido' }]),
+      txtM(0.97, 4.25, 2.81, 0.31, moedaRel(p.consumido), { tamanho: 15, negrito: true, cor: corValor || CM.azul }),
+      txtM(0.81, 4.61, 2.97, 0.18, [{ texto: '● ', tamanho: 9, cor: saldoNeg ? CM.vermelho : CM.verde }, { texto: 'Saldo' }]),
+      txtM(0.97, 4.81, 2.81, 0.31, moedaRel(p.saldo), { tamanho: 15, negrito: true, cor: corValor || (saldoNeg ? CM.vermelho : CM.verde) }),
+      retM(0.81, 5.22, 2.97, 0.01, CM.divisor),
+      txtM(0.81, 5.36, 2.97, 0.19, [{ texto: 'Lançadas no e-clic: ' }, { texto: `${lanc.length} NF · ${moedaRel(vLanc)}`, negrito: true, cor: CM.navy }]),
+      txtM(0.81, 5.6, 2.97, 0.19, [{ texto: 'Não lançadas: ' }, { texto: `${naoLanc.length} NF · ${moedaRel(vNao)}`, negrito: true, cor: naoLanc.length ? CM.vermelho : CM.navy }]),
+    );
+    /* lista de NFs */
+    el.push(txtM(4.31, 1.56, 8.47, 0.21, [
+      { texto: 'NOTAS FISCAIS E BOLETOS', negrito: true, cor: CM.navy, tamanho: 10 },
+      ...resumo.filter((r) => !r.vazio).flatMap((r) => [{ texto: '    ● ', cor: r.cor }, { texto: r.texto, negrito: true, cor: r.cor }]),
+    ]));
+    if (!p.nfs.length) {
+      el.push(
+        retM(4.31, 1.89, 8.47, 4.44, CM.cartao, { borda: CM.cartaoBorda, arredondado: true }),
+        txtM(4.31, 3.47, 8.47, 0.42, 'Nenhuma NF emitida', { tamanho: 20, negrito: true, cor: CM.titulo, alinhar: 'center' }),
+        txtM(4.31, 3.94, 8.47, 0.25, [{ texto: 'Saldo integral disponível: ', tamanho: 12 }, { texto: moedaRel(p.saldo), tamanho: 12, negrito: true, cor: CM.verde }], { alinhar: 'center' }),
+      );
+    } else {
+      el.push(
+        txtM(4.5, 1.85, 1.56, 0.17, 'NOTA FISCAL', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+        txtM(6.17, 1.85, 1.44, 0.17, 'VALOR · VIA ASSINADA', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+        txtM(7.72, 1.85, 2.11, 0.17, 'EMISSÃO → VENCIMENTO · BOLETO', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+        txtM(9.92, 1.85, 1.64, 0.17, 'STATUS DO BOLETO', { tamanho: 8.5, negrito: true, cor: CM.cinza }),
+        txtM(11.58, 1.85, 1.17, 0.17, 'GRD BOLETO', { tamanho: 8.5, negrito: true, cor: CM.cinza, alinhar: 'right' }),
+        retM(4.31, 2.04, 8.47, 0.01, CM.navy),
+      );
+      pg.forEach((l, i) => {
+        const y = 2.14 + i * 0.695;
+        const b = l.bols[0] || null;
+        const st = b ? statusBoletoM(b) : null;
+        const corLat = !l.nf.eclic ? CM.linhaForte : st ? st.cor : CM.verde;
+        const venc = b?.vencimento || l.vencimento;
+        el.push(
+          retM(4.31, y, 8.47, 0.61, 'FFFFFF', { borda: CM.cartaoBorda, arredondado: true }),
+          retM(4.31, y, 0.06, 0.61, corLat),
+          txtM(4.5, y + 0.11, 1.56, 0.2, [{ texto: 'NF ', cor: CM.cinza }, { texto: String(l.nf.numero), tamanho: 11.5, negrito: true, cor: CM.titulo }]),
+          txtM(4.5, y + 0.33, 1.56, 0.18, l.grd || '—', { cor: CM.cinza }),
+          txtM(6.17, y + 0.11, 1.44, 0.2, moedaRel(l.nf.valor), { tamanho: 11.5, negrito: true, cor: CM.navy }),
+          txtM(6.17, y + 0.33, 1.44, 0.18, l.nf.eclic ? `● e-clic${l.nf.eclicData ? ` ${dataRel(l.nf.eclicData)}` : ''}` : '● não lançada', { cor: l.nf.eclic ? CM.verde : CM.vermelho }),
+          txtM(7.72, y + 0.11, 2.11, 0.2, venc ? `${dataRel(l.nf.data)} → ${dataRel(venc)}` : dataRel(l.nf.data), { tamanho: 11, cor: CM.navy }),
+          txtM(7.72, y + 0.33, 2.11, 0.18, [{ texto: 'Boleto ', cor: CM.cinza }, { texto: `${b?.numero || '—'}${l.bols.length > 1 ? ` (+${l.bols.length - 1})` : ''}` }]),
+          txtM(9.92, y + 0.11, 1.64, 0.2, st
+            ? [{ texto: '● ', tamanho: 10, cor: st.cor }, { texto: st.texto, tamanho: 10, negrito: true, cor: st.cor }]
+            : [{ texto: '● ', tamanho: 10, cor: CM.linhaForte }, { texto: 'Sem boleto', tamanho: 10, negrito: true, cor: CM.cinza }], { semQuebra: true }),
+          txtM(10.08, y + 0.33, 1.47, 0.18, st ? st.det : '', { cor: CM.cinza }),
+          txtM(11.58, y + 0.11, 1.17, 0.2, (b && textoGrds(b.grds)) || '—', { alinhar: 'right' }),
+        );
+      });
+      if (pi === paginas.length - 1 && op.linhaTotal !== false) {
+        const yT = 2.14 + pg.length * 0.695 + 0.02;
+        el.push(
+          retM(4.31, yT, 8.47, 0.28, CM.totalFundo, { arredondado: true }),
+          txtM(4.5, yT + 0.045, 1.6, 0.19, `TOTAL · ${plural(p.nfs.length, 'NF', 'NFs')}`, { tamanho: 10.5, negrito: true, cor: CM.titulo }),
+          txtM(6.17, yT + 0.045, 2.78, 0.19, moedaRel(p.totalNfs ?? p.consumido), { tamanho: 10.5, negrito: true, cor: CM.titulo }),
+        );
+      }
+    }
+    el.push(legendaBoletoM(d.agora.data));
+    return { elementos: el };
+  });
 }
 
 async function slideGrafico(op = {}) {
@@ -17100,182 +17506,6 @@ function slidesEstimadoProximoMes(d) {
     ['Insumo', 'Terceiro', 'Estimado'], dados, total, [4.3, 5.63, 2.4]);
 }
 
-/** Atividades Contratuais (contrato inteiro): previsto x comprometido x consumido, com total. */
-function slidesAtividades(d, op) {
-  /* v1.100: consumido so com NFs lancadas no e-clic */
-  const lista = ordenar(insumos.map((ins) => {
-    const r = resumoInsumo(ins);
-    return { ins, q: qtdsRelInsumo(ins, r, d.soEclic), r: d.soEclic ? { ...r, faturado: somar(r.nfs.filter((n) => n.eclic), 'valor') } : r };
-  }), 'ins.nome');
-  if (!lista.length) return [];
-  const cab = [
-    celCab('Atividade', { alinhar: 'left' }), celCab('Un.'), celCab('Qtd. prevista', { alinhar: 'right' }),
-    celCab(d.soEclic ? 'Qtd. faturada e-clic' : 'Qtd. faturada', { alinhar: 'right' }), celCab('Previsto (R$)', { alinhar: 'right' }), celCab('Comprometido (R$)', { alinhar: 'right' }),
-    celCab(d.soEclic ? 'Consumido e-clic (R$)' : 'Consumido NFs (R$)', { alinhar: 'right' }), celCab('Saldo (R$)', { alinhar: 'right' }),
-    celCab('Comp. %'), celCab('Cons. %'), celCab('Status'),
-  ];
-  const linhas = lista.map(({ ins, r, q }) => {
-    const pComp = r.vigente > 0 ? (r.comprometido / r.vigente) * 100 : 0;
-    const pCons = r.vigente > 0 ? (r.faturado / r.vigente) * 100 : 0;
-    return [
-      { texto: ins.nome, alinhar: 'left' },
-      { texto: q.un, alinhar: 'center' },
-      { texto: q.prev, alinhar: 'right' },
-      { texto: q.fat, alinhar: 'right' },
-      { texto: moedaRel(r.vigente), alinhar: 'right' },
-      { texto: moedaRel(r.comprometido), alinhar: 'right' },
-      { texto: moedaRel(r.faturado), alinhar: 'right' },
-      /* v1.95: Saldo = total do insumo (previsto) − consumido em NF */
-      { texto: moedaRel(r.vigente - r.faturado), alinhar: 'right', cor: r.vigente - r.faturado < -0.005 ? COR_REL.vermelho : COR_REL.verde },
-      { texto: percRel(pComp), alinhar: 'center' },
-      { texto: percRel(pCons), alinhar: 'center' },
-      { texto: '●', tamanho: 14, cor: corSituacaoRel(pComp), alinhar: 'center' },
-    ];
-  });
-  const T = 'E8F4FC';
-  const prev = lista.reduce((t, x) => t + x.r.vigente, 0);
-  const comp = lista.reduce((t, x) => t + x.r.comprometido, 0);
-  const cons = lista.reduce((t, x) => t + x.r.faturado, 0);
-  const total = [
-    { texto: 'TOTAL', negrito: true, alinhar: 'left', preenchimento: T },
-    { texto: '', preenchimento: T }, { texto: '', preenchimento: T }, { texto: '', preenchimento: T },
-    { texto: moedaRel(prev), negrito: true, alinhar: 'right', preenchimento: T },
-    { texto: moedaRel(comp), negrito: true, alinhar: 'right', preenchimento: T },
-    { texto: moedaRel(cons), negrito: true, alinhar: 'right', preenchimento: T },
-    { texto: moedaRel(prev - cons), negrito: true, alinhar: 'right', preenchimento: T },
-    { texto: percRel(prev > 0 ? (comp / prev) * 100 : 0), negrito: true, alinhar: 'center', preenchimento: T },
-    { texto: percRel(prev > 0 ? (cons / prev) * 100 : 0), negrito: true, alinhar: 'center', preenchimento: T },
-    { texto: '', preenchimento: T },
-  ];
-  /* ate 15 atividades num slide (linhas ajustadas a altura); acima disso, continua no seguinte */
-  const POR_SLIDE = 15;
-  const partes = [];
-  for (let i = 0; i < linhas.length; i += POR_SLIDE) partes.push(linhas.slice(i, i + POR_SLIDE));
-  if (op.linhaTotal !== false) partes[partes.length - 1].push(total);
-  return partes.map((parte, i) => {
-    const el = slideBase(`Atividades Contratuais${i ? ' (continuação)' : ''}`, `Previsto x Comprometido x Consumido — contrato inteiro — posição em ${d.agora.data}`);
-    const todas = [cab, ...parte];
-    const altura = Math.min(0.36, 4.75 / todas.length);
-    el.push({
-      tipo: 'tabela', x: 0.46, y: 1.68, w: 12.33, colunas: [2.55, 0.5, 1.15, 1.15, 1.3, 1.3, 1.3, 1.3, 0.62, 0.62, 0.54],
-      linhas: todas, alturas: todas.map(() => altura), tamanho: todas.length > 12 ? 8 : 9, cor: COR_REL.texto,
-    });
-    el.push(linhaLegenda(6.45, [
-      { texto: 'Status (% comprometido do previsto da atividade):   ' },
-      { texto: '● ', cor: COR_REL.verde }, { texto: 'até 79,9%   ' },
-      { texto: '● ', cor: COR_REL.ambar }, { texto: 'de 80% a 99,9%   ' },
-      { texto: '● ', cor: COR_REL.vermelho }, { texto: '100% ou mais' },
-    ]));
-    return { elementos: el };
-  });
-}
-
-/** Slides de um pedido: cartoes + tabela NF/boleto, paginada pela altura. */
-function slidesPedido(p, d, op) {
-  const COLS = [0.85, 0.82, 0.8, 1.16, 0.8, 1.15, 0.85, 1.05, 0.8, 0.8, 0.8, 1.1, 1.25];
-  const cabecalho = [
-    [celCab('Nº Pedido de Compra', { rowspan: 2, tamanho: 8 }), celCab('NOTA FISCAL', { colspan: 6, preenchimento: COR_REL.faixaNF }), celCab('BOLETO', { colspan: 6, preenchimento: COR_REL.faixaBoleto })],
-    [celCab('Nº NF', { tamanho: 8 }), celCab('Emissão', { tamanho: 8 }), celCab('Valor (R$)', { tamanho: 8 }), celCab('Vencimento', { tamanho: 8 }), celCab('Nº GRD', { tamanho: 8 }),
-      celCab('', { tamanho: 8, partes: [{ texto: 'Via Assinada', quebra: true }, { texto: 'lançado no e-clic', tamanho: 5, negrito: false }] }),
-      celCab('Nº Doc.', { tamanho: 8 }), celCab('Emissão', { tamanho: 8 }), celCab('Vencimento', { tamanho: 8 }), celCab('Pagamento', { tamanho: 8 }), celCab('Status', { tamanho: 8 }), celCab('Nº GRD', { tamanho: 8 })],
-  ];
-  /* blocos: cada NF (linhas da NF + boletos) fica inteira no mesmo slide (v1.94: sem a descricao) */
-  const blocos = p.nfs.map((l) => {
-    const nb = Math.max(1, l.bols.length);
-    const celBoleto = (b) => {
-      if (!b) return ['—', '—', '—', '—', '—', '—'].map((t) => ({ texto: t }));
-      const st = statusBoletoRel(b);
-      return [{ texto: b.numero || '—' }, { texto: dataRel(l.nf.data) }, { texto: dataRel(b.vencimento) }, { texto: b.pagamento ? dataRel(b.pagamento) : '—' },
-        { texto: `● ${st.texto}`, cor: st.cor === COR_REL.cinzaPonto ? COR_REL.cinzaPonto : st.cor, negrito: st.texto !== 'A vencer' },
-        { texto: textoGrds(b.grds) || '—' }];
-    };
-    const primeira = [
-      { texto: p.ped.numero, rowspan: nb }, { texto: l.nf.numero, negrito: true, rowspan: nb, tamanho: String(l.nf.numero).length > 9 ? 7.5 : 9 },
-      { texto: dataRel(l.nf.data), rowspan: nb }, { texto: moedaRel(l.nf.valor), rowspan: nb }, { texto: dataRel(l.vencimento), rowspan: nb },
-      { texto: l.grd, rowspan: nb },
-      /* v1.103: data em que a NF foi submetida no e-clic no lugar do "Sim" (sem data: Sim) */
-      { texto: l.nf.eclic ? `● ${l.nf.eclicData ? dataRel(l.nf.eclicData) : 'Sim'}` : '● Não', cor: l.nf.eclic ? COR_REL.verde : COR_REL.vermelho, negrito: true, rowspan: nb },
-      ...celBoleto(l.bols[0]),
-    ];
-    const linhas = [primeira, ...l.bols.slice(1).map((b) => celBoleto(b))];
-    const alturas = linhas.map(() => 0.3);
-    return { linhas, alturas };
-  });
-  let total = null;
-  if (p.nfs.length && op.linhaTotal) {
-    const lanc = p.nfs.filter((l) => l.nf.eclic);
-    const naoLanc = p.nfs.filter((l) => !l.nf.eclic);
-    const f = 'E8F4FC';
-    total = {
-      linhas: [[
-        { texto: `TOTAL NFs (${p.nfs.length})`, colspan: 3, alinhar: 'right', negrito: true, preenchimento: f },
-        { texto: moedaRel(p.totalNfs ?? p.consumido), negrito: true, preenchimento: f },
-        {
-          colspan: 9, alinhar: 'left', preenchimento: f, partes: [
-            { texto: '● ', cor: COR_REL.verde }, { texto: `Lançadas no e-clic: ${lanc.length} NF · ${moedaRel(somar(lanc.map((l) => l.nf), 'valor'))}        ` },
-            { texto: '● ', cor: COR_REL.vermelho }, { texto: `Não lançadas: ${naoLanc.length} NF · ${moedaRel(somar(naoLanc.map((l) => l.nf), 'valor'))}` },
-          ],
-        },
-      ]],
-      alturas: [0.32],
-    };
-  }
-  const vazio = { linhas: [[{ texto: 'Nenhuma NF lançada', colspan: 13, alinhar: 'center', cor: COR_REL.cinza }]], alturas: [0.32] };
-  /* o total acompanha a ultima NF (nunca fica sozinho num slide) */
-  const fila = p.nfs.length ? blocos.slice() : [vazio];
-  if (total) {
-    const ult = fila[fila.length - 1];
-    fila[fila.length - 1] = { linhas: [...ult.linhas, ...total.linhas], alturas: [...ult.alturas, ...total.alturas] };
-  }
-  /* distribui os blocos pelos slides; depois equilibra: reduz o limite enquanto o numero de
-     slides nao aumenta, para o ultimo slide nao ficar com uma ou duas linhas */
-  const Y0 = 3.15 + 0.64; const Y1 = 2.05 + 0.64;
-  const distribuir = (limite) => {
-    const pgs = [];
-    let atual = { blocos: [], y: Y0 };
-    fila.forEach((b) => {
-      const hb = b.alturas.reduce((a, c) => a + c, 0);
-      if (atual.blocos.length && atual.y + hb > limite) { pgs.push(atual); atual = { blocos: [], y: Y1 }; }
-      atual.blocos.push(b);
-      atual.y += hb;
-    });
-    pgs.push(atual);
-    return pgs;
-  };
-  const LIMITE = 6.35;
-  let paginas = distribuir(LIMITE);
-  if (paginas.length > 1) {
-    for (let lim = LIMITE - 0.05; lim > Y1 + 0.5; lim -= 0.05) {
-      const teste = distribuir(lim);
-      if (teste.length !== paginas.length || teste.some((pg) => !pg.blocos.length)) break;
-      paginas = teste;
-    }
-  }
-  const n = paginas.length;
-  const partesSub = [`Atividade: ${p.ins?.nome || '—'}`, `Pedido de Compra: ${p.ped.numero}${p.ped.dataEmissao ? ` (emissão ${dataRel(p.ped.dataEmissao)})` : ''}`];
-  if (p.descricao) partesSub.push(p.descricao);
-  const subtitulo = partesSub.join('   |   ');
-  return paginas.map((pg, i) => {
-    const el = slideBase(`${p.ter.nome} — PC ${p.ped.numero}${n > 1 ? ` (${i + 1}/${n})` : ''}`, subtitulo, { subtituloAlto: subtitulo.length > 120 });
-    let yTab = 2.05;
-    if (i === 0) {
-      const cor = corSituacaoRel(p.perc);
-      el.push(
-        ...kpiLateral(0.46, 2.05, 2.933, 'VALOR DO PEDIDO', moedaRel(p.valor), COR_REL.navy),
-        ...kpiLateral(3.592, 2.05, 2.933, d.soEclic ? 'CONSUMIDO (E-CLIC)' : 'TOTAL NF', moedaRel(p.consumido), COR_REL.vermelho),
-        ...kpiLateral(6.725, 2.05, 2.933, 'SALDO', moedaRel(p.saldo), COR_REL.verde),
-        ...kpiLateral(9.857, 2.05, 2.933, 'UTILIZAÇÃO', percRel(p.perc), cor, { ponto: cor }),
-      );
-      yTab = 3.15;
-    }
-    const linhas = [...cabecalho, ...pg.blocos.flatMap((b) => b.linhas)];
-    const alturas = [0.32, 0.32, ...pg.blocos.flatMap((b) => b.alturas)];
-    el.push({ tipo: 'tabela', x: 0.46, y: yTab, w: 12.33, colunas: COLS, linhas, alturas, tamanho: 9, cor: COR_REL.texto, alinhar: 'center' });
-    el.push(legendaStatusBoleto(d.agora.data));
-    return { elementos: el };
-  });
-}
-
 /** v1.100: ultimo slide com o texto do REIDI (o mesmo do relatorio para o cliente). */
 function slideTextoReidi() {
   const tr = textoReidiRelatorio();
@@ -17298,10 +17528,16 @@ async function montarSlidesTerceiros(ids, op) {
   if (op.capa) slides.push(slideCapa(d));
   if (op.atividades) slides.push(...slidesAtividades(d, op));
   slides.push(...slidesResumo(d, op));
+  /* v1.111: para cada insumo/terceiro, o slide com os cartoes dos pedidos e, em seguida, o slide de cada pedido */
+  if (op.relacaoNotas) {
+    gruposPorTerceiro(d.peds).forEach((g) => {
+      slides.push(...slidesPedidosInsumo(g, d));
+      g.peds.forEach((p) => slides.push(...slidesPedido(p, d, op)));
+    });
+  }
   if (op.grafico) slides.push(await slideGrafico({ ...op, soEclic: true }));
   /* v1.95: Estimado x Consumido (mes atual) + Estimado do mes seguinte, no lugar do "Consumido do mes" */
   if (op.consumoMes) slides.push(...slidesEstimadoConsumido(d), ...slidesEstimadoProximoMes(d));
-  if (op.relacaoNotas) d.peds.forEach((p) => slides.push(...slidesPedido(p, d, op)));
   if (op.textoReidi) { const sr = slideTextoReidi(); if (sr) slides.push(sr); }
   return { slides, d };
 }
@@ -17342,8 +17578,9 @@ function desenharSlidePptx(pres, slide) {
   slide.elementos.forEach((el) => {
     if (el.tipo === 'imagem') s.addImage({ data: dadosImagemPptx(el.dados), x: el.x, y: el.y, w: el.w, h: el.h });
     else if (el.tipo === 'retangulo' || el.tipo === 'circulo') {
-      s.addShape(el.tipo === 'circulo' ? pres.ShapeType.ellipse : pres.ShapeType.rect, {
+      s.addShape(el.tipo === 'circulo' ? pres.ShapeType.ellipse : el.arredondado ? pres.ShapeType.roundRect : pres.ShapeType.rect, {
         x: el.x, y: el.y, w: el.w, h: el.h, fill: { color: el.preenchimento },
+        ...(el.arredondado ? { rectRadius: Math.min(0.08, el.h / 2) } : {}),
         line: { color: el.borda || el.preenchimento, width: el.espessura || 1 },
       });
     } else if (el.tipo === 'texto') {
@@ -17353,6 +17590,7 @@ function desenharSlidePptx(pres, slide) {
         color: el.cor, align: el.alinhar || 'left', valign: el.vertical || 'top', fit: 'shrink',
       };
       if (el.espacamento) opcoes.charSpacing = el.espacamento;
+      if (el.semQuebra) opcoes.wrap = false;
       s.addText(el.partes ? runsPptx(el, el) : el.texto, opcoes);
     } else if (el.tipo === 'tabela') {
       const linhas = el.linhas.map((linha) => linha.map((cel) => {
@@ -17423,12 +17661,12 @@ function desenharSlideHtml(slide) {
       return `<img class="el" src="${el.dados}" style="${pos(el)}height:${el.h}in" alt="">`;
     }
     if (el.tipo === 'retangulo' || el.tipo === 'circulo') {
-      return `<div class="el" style="${pos(el)}height:${el.h}in;background:#${el.preenchimento};border:${el.espessura || 0.75}pt solid #${el.borda || el.preenchimento};${el.tipo === 'circulo' ? 'border-radius:50%;' : ''}"></div>`;
+      return `<div class="el" style="${pos(el)}height:${el.h}in;background:#${el.preenchimento};border:${el.espessura || 0.75}pt solid #${el.borda || el.preenchimento};${el.tipo === 'circulo' ? 'border-radius:50%;' : el.arredondado ? `border-radius:${Math.min(0.08, el.h / 2)}in;` : ''}"></div>`;
     }
     if (el.tipo === 'texto') {
       const just = { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[el.vertical || 'top'];
       const fonte = el.fonte === 'titulo' ? "'Open Sans', 'Segoe UI', Arial, sans-serif" : "Calibri, Carlito, 'Segoe UI', Arial, sans-serif";
-      return `<div class="el tx" style="${pos(el)}height:${el.h}in;justify-content:${just};text-align:${el.alinhar || 'left'};font-family:${fonte};font-size:${el.tamanho}pt;font-weight:${el.negrito ? 700 : 400};${el.italico ? 'font-style:italic;' : ''}color:#${el.cor};${el.espacamento ? `letter-spacing:${el.espacamento}pt;` : ''}"><div>${textoHtml(el, el)}</div></div>`;
+      return `<div class="el tx" style="${pos(el)}height:${el.h}in;justify-content:${just};text-align:${el.alinhar || 'left'};font-family:${fonte};font-size:${el.tamanho}pt;font-weight:${el.negrito ? 700 : 400};${el.italico ? 'font-style:italic;' : ''}color:#${el.cor};${el.espacamento ? `letter-spacing:${el.espacamento}pt;` : ''}${el.semQuebra ? 'white-space:nowrap;' : ''}"><div>${textoHtml(el, el)}</div></div>`;
     }
     if (el.tipo === 'tabela') {
       const [mt, mr, mb, ml] = el.margem || [2, 3, 2, 3];
@@ -17918,7 +18156,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.110.0';
+const VERSAO_FD = '1.111.0';
 
 /* ---- Entrada somente por controlador ---- */
 
