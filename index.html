@@ -16871,10 +16871,16 @@ const boletoDaLinhaM = (l) => l.bols.find((b) => !['Pago', 'Cancelado'].includes
 /** GRD curta (so o numero final, ex.: GRD_WS_F3_0750 -> 0750). */
 const grdCurtaM = (grds) => (grds || []).map((g) => { const m = String(g).match(/(\d+)\D*$/); return m ? m[1] : String(g); }).join(', ');
 
-/** Pedido encerrado: 100% consumido, todas as NFs no e-clic e todos os boletos pagos (nao ganha slide proprio). */
+/**
+ * Pedido encerrado (nao ganha slide proprio): 100% consumido, todas as NFs no e-clic e CADA NF com boleto,
+ * todos pagos. v1.112.1: NF sem boleto ou com qualquer boleto em aberto/aguardando/contestacao = pendente.
+ */
 function pedidoEncerradoM(p) {
-  const bols = p.nfs.flatMap((l) => l.bols).filter((b) => statusBoleto(b) !== 'Cancelado');
-  return p.perc >= 99.995 && p.nfs.length > 0 && p.nfs.every((l) => l.nf.eclic) && bols.length > 0 && bols.every((b) => statusBoleto(b) === 'Pago');
+  if (p.perc < 99.995 || !p.nfs.length) return false;
+  return p.nfs.every((l) => {
+    const bols = l.bols.filter((b) => statusBoleto(b) !== 'Cancelado');
+    return l.nf.eclic && bols.length > 0 && bols.every((b) => statusBoleto(b) === 'Pago');
+  });
 }
 
 /** Grupos insumo/terceiro em ordem alfabetica do insumo; pedidos em ordem de numero. */
@@ -17921,7 +17927,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.112.0';
+const VERSAO_FD = '1.112.1';
 
 /* ---- Entrada somente por controlador ---- */
 
