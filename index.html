@@ -10804,7 +10804,10 @@ function abaAditivosPedido(ped) {
           a.motivo || 'Sem motivo informado',
           `valor do pedido no registro: ${formatarMoeda(a.valorAntes)} → ${formatarMoeda(a.valorDepois)}`,
         ].join(' · '),
-        acoes: podeEditar() ? [{ texto: 'Excluir aditivo', onClick: () => excluirAditivoPedido(ped, a) }] : [],
+        acoes: [
+          { texto: 'PDF do aditivo', onClick: () => gerarPdfAditivo(ped, a) },
+          ...(podeEditar() ? [{ texto: 'Excluir aditivo', onClick: () => excluirAditivoPedido(ped, a) }] : []),
+        ],
       }),
       criarTabela({
         dados: (a.itens || []).map((i) => {
@@ -16836,6 +16839,75 @@ function gerarPdfDistrato(dist) {
 }
 
 /* =============================================================================
+   13a4. v1.114: ANEXO DO ADITIVO DE PEDIDO (PDF A4 retrato, mesmo visual do distrato)
+   ========================================================================== */
+
+function htmlPdfAditivo(ped, adt) {
+  const ter = terceiroDoPedido(ped);
+  const ins = insumoDoPedido(ped);
+  const logos = identidade.logosRelatorio || {};
+  const logoCons = logos.logoConsorcio === null ? '' : (logos.logoConsorcio || IMAGENS_MODELO.logoConsorcio);
+  const valorAdt = valorAditivo(adt);
+  const antes = vn(adt.valorAntes);
+  const depois = adt.valorDepois != null ? vn(adt.valorDepois) : antes + valorAdt;
+  const faturado = somar(notasDoPedido(ped.id), 'valor');
+  const u = [];
+  u.push(`<div data-cabecalho="nao"><div class="dist-topo">
+      <div>${logoCons ? `<img src="${logoCons}" alt="">` : ''}</div>
+      <div class="tit"><h1>Aditivo de Pedido de Compra — Faturamento Direto</h1>
+        <span class="num">${esc(adt.numero)}</span><div class="data">Data do aditivo: ${dataRel(adt.data)}</div></div>
+    </div>
+    <div class="dist-ident">
+      <div><div class="rot">Contratada (fornecedor)</div><div class="v">${esc((ter?.nome || '—').toUpperCase())}</div>
+        <div class="s">CNPJ ${esc(ter?.cnpj || '—')}${ter?.uf ? ` — ${esc(ter.uf)}` : ''}</div></div>
+      <div><div class="rot">Obra / Cliente</div><div class="v">${esc(obra.nome || '—')}</div>
+        <div class="s">${esc(obra.cliente || '—')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</div></div>
+    </div></div>`);
+  const secao = (n, t) => `<div class="dist-sec"><span class="b"></span><h2>${n}. ${esc(t)}</h2><span class="l"></span></div>`;
+  u.push(`<div>${secao(1, 'Motivo / descrição')}<div class="dist-texto">${esc(adt.motivo || 'Sem motivo informado.')}</div></div>`);
+  u.push(`<div>${secao(2, 'Dados do pedido')}<div class="dist-dados">
+      <div><div class="rot">Pedido de compra nº</div><div class="v">${esc(ped.numero || '—')}</div></div>
+      <div><div class="rot">Data do pedido</div><div class="v">${dataRel(ped.dataEmissao)}</div></div>
+      <div><div class="rot">Insumo (atividade)</div><div class="v">${esc(ins?.nome || '—')}</div></div>
+      <div><div class="rot">Valor antes do aditivo</div><div class="v">${moedaRel(antes)}</div></div>
+      <div><div class="rot">Valor do aditivo</div><div class="v">+ ${moedaRel(valorAdt)}</div></div>
+      <div><div class="rot">Valor depois do aditivo</div><div class="v">${moedaRel(depois)}</div></div>
+      <div><div class="rot">Faturado (NFs) hoje</div><div class="v">${moedaRel(faturado)}</div></div>
+      <div class="meia"><div class="rot">Saldo do pedido hoje</div><div class="v">${moedaRel(vn(ped.valor) - faturado)}</div></div>
+    </div>
+    <div class="dist-valor"><div><div class="rot">Valor do aditivo</div><div class="v">+ ${moedaRel(valorAdt)}</div>
+      <div class="ext">(${esc(valorPorExtenso(valorAdt))})${antes > 0 ? ` — ${percRel((valorAdt / antes) * 100, 2)} do valor anterior do pedido` : ''}</div></div>
+      <div class="lado">Valor do pedido<br><b>${moedaRel(antes)} → ${moedaRel(depois)}</b></div></div></div>`);
+  const itens = (adt.itens || []).map((i) => {
+    const pr = produtoPorId(i.produtoId);
+    const unit = pr ? unitComEfetivo(pr) : vn(i.unitCom);
+    return { i, pr, unit, valor: valorItemAditivo(i) };
+  });
+  const linhas = itens.map(({ i, pr, unit, valor }) => `<tbody><tr><td class="e"><b>${esc(pr?.descricao || i.descricao || '—')}</b><small>${i.novo ? 'Produto novo' : i.valorInformado != null ? 'Acréscimo por valor' : 'Acréscimo de quantidade'}</small></td>
+      <td class="c">${esc(pr?.unidade || i.unidade || '')}</td><td>${numExato(vn(i.qtdAnterior))}</td><td class="sal">${numExato(vn(i.qtdAdicional))}</td>
+      <td>${numExato(vn(i.qtdAnterior) + vn(i.qtdAdicional))}</td><td>${moedaRel(unit)}</td><td class="sal">${moedaRel(valor)}</td></tr></tbody>`);
+  linhas.push(`<tbody><tr class="tot"><td class="e" colspan="6">Total do aditivo</td><td>${moedaRel(valorAdt)}</td></tr></tbody>`);
+  u.push(`<div>${secao(3, 'Produtos do aditivo')}</div>`);
+  u.push(`<table class="dist-tab" data-dividir><thead><tr><th class="e" style="width:32%">Produto<span class="cont"></span></th><th class="c">Un</th><th>Qtd antes</th><th>Qtd do aditivo</th><th>Qtd depois</th><th>Unit. COM REIDI</th><th>Valor</th></tr></thead>${linhas.join('')}</table>`);
+  u.push('<div class="dist-nota">Valores com REIDI (unitário COM REIDI do pedido). Quantidades como registradas no aditivo; faturado e saldo na data de emissão deste documento.</div>');
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(adt.numero)} — Pedido ${esc(ped.numero || '')}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
+<style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_DISTRATO}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
+${barraImpressao('Aditivo de pedido — use "Salvar como PDF" na janela de impressão (A4 retrato).')}
+<div class="doc"><div id="paginas"></div><div id="fonte">${u.join('')}</div></div></body></html>`;
+}
+
+function gerarPdfAditivo(ped, adt) {
+  abrirDocumentoImpressao(htmlPdfAditivo(ped, adt), {
+    aoCarregar: (doc) => paginarRelatorio(doc, {
+      alturaUtilMm: 274, classeFolha: 'retrato',
+      titulo: `<span><b>${esc(adt.numero)}</b>Pedido ${esc(ped.numero || '')}</span><span>${esc(obra.consorcio || '')}</span>`,
+      rodape: `${esc(obra.consorcio || 'Consórcio')} · ${esc(obra.nome || '')} · ${esc(adt.numero)}`,
+    }),
+  });
+}
+
+/* =============================================================================
    13b. APRESENTACAO FD POR TERCEIRO (PowerPoint e PDF)
    Layout 16:9 (13,333" x 7,5") do modelo enviado: fundo com hexagonos, faixa
    colorida no topo, logos no rodape, titulo Open Sans 24 pt (00144D) e
@@ -17987,7 +18059,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.113.0';
+const VERSAO_FD = '1.114.0';
 
 /* ---- Entrada somente por controlador ---- */
 
