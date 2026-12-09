@@ -10903,7 +10903,7 @@ function abrirAditivoPedido(ped) {
           atualizarPrevia();
         },
       });
-      celulasExistentes.set(pr.id, { depois, valor: inpValor, pr });
+      celulasExistentes.set(pr.id, { depois, valor: inpValor, qtd: inpQtd, pr, a, unit });
       return h('tr', {},
         h('td', {}, pr.descricao), h('td', {}, pr.unidade || ''),
         h('td', { class: 'ctc-col--num' }, numExato(vn(pr.quantidade))),
@@ -10913,8 +10913,62 @@ function abrirAditivoPedido(ped) {
         depois, h('td', { class: 'ctc-col--num' }, inpValor));
     }) : [h('tr', {}, h('td', { colspan: 8, class: 'ctc-text-subtle' }, 'Pedido sem produtos: use "Novo produto no aditivo".'))]))));
 
+  /* ---- v1.113: cobrir o excedente das NFs (o que passou do contratado) ---- */
+  const excedenteValor = resumoPedido(ped).faturado - vn(ped.valor);
+  const excedentesQtd = [...celulasExistentes.values()]
+    .map((c) => ({ ...c, exc: Math.max(0, c.a.qtdFaturada - vn(c.pr.quantidade)) }))
+    .filter((c) => c.exc > 0.000001);
+  const limparLinha = (c) => { acrescimos.delete(c.pr.id); valoresDigitados.delete(c.pr.id); c.qtd.value = ''; c.valor.value = ''; };
+  /* quantidade do aditivo = qtd faturada - qtd contratada, em cada produto que passou */
+  const cobrirPorQuantidade = () => {
+    celulasExistentes.forEach(limparLinha);
+    excedentesQtd.forEach((c) => {
+      const q = Number(c.exc.toFixed(6));
+      acrescimos.set(c.pr.id, q.toFixed(6).replace('.', ','));
+      c.qtd.value = numExato(q);
+    });
+    atualizarPrevia();
+  };
+  /* valor do aditivo = exatamente o que as NFs passaram do pedido (saldo fecha em R$ 0,00), repartido
+     entre os produtos que passaram da quantidade (sem nenhum, vai no produto mais faturado) */
+  const cobrirPorValor = () => {
+    celulasExistentes.forEach(limparLinha);
+    let base = excedentesQtd.filter((c) => c.unit > 0).map((c) => ({ c, peso: c.exc * c.unit }));
+    if (!base.length) {
+      const maior = [...celulasExistentes.values()].filter((c) => c.unit > 0).sort((x, y) => y.a.qtdFaturada * y.unit - x.a.qtdFaturada * x.unit)[0];
+      base = maior ? [{ c: maior, peso: 1 }] : [];
+    }
+    if (!base.length) { notificar({ tipo: 'warning', titulo: 'Sem produto com unitário', mensagem: 'Nenhum produto do pedido tem Unit. COM REIDI para receber o valor.' }); return; }
+    const pesoTotal = base.reduce((t, b) => t + b.peso, 0);
+    let resto = Math.round(excedenteValor * 100) / 100;
+    base.forEach((b, i) => {
+      const v = i === base.length - 1 ? resto : Math.round(((excedenteValor * b.peso) / pesoTotal) * 100) / 100;
+      resto = Math.round((resto - v) * 100) / 100;
+      const texto = v.toFixed(2).replace('.', ',');
+      /* quantidade com 10 casas para o valor fechar no centavo */
+      const q = Number((v / b.c.unit).toFixed(10));
+      valoresDigitados.set(b.c.pr.id, texto);
+      acrescimos.set(b.c.pr.id, q.toFixed(10).replace('.', ','));
+      b.c.valor.value = formatarNumero(v, 2);
+      b.c.qtd.value = numExato(q);
+    });
+    atualizarPrevia();
+  };
+  const avisoExcedente = excedenteValor > 0.005 || excedentesQtd.length ? criarAlerta({
+    tipo: 'warning',
+    titulo: excedenteValor > 0.005 ? `As NFs passam o pedido em ${formatarMoeda(excedenteValor)}` : 'Há produtos com quantidade faturada acima da contratada',
+    mensagem: [
+      excedentesQtd.length ? `Acima do contratado: ${excedentesQtd.map((c) => `${c.pr.descricao} (+ ${numExato(c.exc)} ${c.pr.unidade || ''})`.trim()).join(' · ')}.` : '',
+      'Use um dos botões para preencher o aditivo com o excedente (dá para ajustar depois).',
+    ].filter(Boolean).join(' '),
+    acoes: [
+      ...(excedenteValor > 0.005 ? [{ texto: `Cobrir pelo valor (${formatarMoeda(excedenteValor)}: saldo fecha em R$ 0,00)`, onClick: cobrirPorValor }] : []),
+      ...(excedentesQtd.length ? [{ texto: 'Cobrir pela quantidade que passou', onClick: cobrirPorQuantidade }] : []),
+    ],
+  }) : null;
+
   /* ---- produtos novos ---- */
-  const titulosNovos = ['Produto (nome)', 'Un', 'Quantidade',
+  const titulosNovos =['Produto (nome)', 'Un', 'Quantidade',
     ...(modo === 'sem' ? ['Valor unit.'] : modo === 'percentual' ? ['Unit. SEM REIDI', `Unit. COM (${percExato(perc)})`] : ['Unit. SEM REIDI', 'Unit. COM REIDI']),
     'Valor', ''];
   const desenharNovos = () => {
@@ -11044,6 +11098,7 @@ function abrirAditivoPedido(ped) {
       }),
       cabecalho.elemento,
       h('h4', { class: 'ctc-text-strong' }, 'Acréscimo nos produtos do pedido'),
+      avisoExcedente,
       tabelaExistentes,
       h('h4', { class: 'ctc-text-strong' }, 'Produtos novos'),
       caixaNovos,
@@ -17932,7 +17987,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.112.2';
+const VERSAO_FD = '1.113.0';
 
 /* ---- Entrada somente por controlador ---- */
 
