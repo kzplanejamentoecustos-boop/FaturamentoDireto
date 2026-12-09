@@ -11058,18 +11058,23 @@ function abrirAditivoPedido(ped) {
 /** Exclui o aditivo e desfaz o efeito (bloqueia se alguma NF ja usa o que ele acrescentou). */
 async function excluirAditivoPedido(ped, adt) {
   const problemas = [];
+  const avisos = [];
   (adt.itens || []).forEach((i) => {
     const pr = produtoPorId(i.produtoId);
     if (!pr) return;
     const a = analisarProduto(pr);
+    /* produto novo ja usado em NF continua bloqueado: exclui-lo deixaria a NF sem o produto */
     if (i.novo && a.qtdFaturada > 0.0001) problemas.push(`${pr.descricao}: já está em NF.`);
-    if (!i.novo && vn(pr.quantidade) - vn(i.qtdAdicional) < a.qtdFaturada - 0.0001) problemas.push(`${pr.descricao}: o faturado passaria da quantidade contratada.`);
+    /* v1.112.2: faturado acima do contratado apenas avisa (antes bloqueava) */
+    if (!i.novo && vn(pr.quantidade) - vn(i.qtdAdicional) < a.qtdFaturada - 0.0001) {
+      avisos.push(`${pr.descricao}: o faturado (${formatarNumero(a.qtdFaturada, 2)}) vai passar da quantidade contratada (${formatarNumero(vn(pr.quantidade) - vn(i.qtdAdicional), 2)}).`);
+    }
   });
   if (problemas.length) { notificar({ tipo: 'warning', titulo: 'Exclusão bloqueada', mensagem: problemas.join(' ') }); return; }
   const ok = await confirmar({
     titulo: `Excluir o aditivo ${adt.numero}?`,
-    mensagem: `As quantidades acrescentadas saem dos produtos e os produtos novos do aditivo são excluídos (− ${formatarMoeda(valorAditivo(adt))} no pedido).`,
-    textoConfirmar: 'Excluir aditivo', perigo: true,
+    mensagem: `As quantidades acrescentadas saem dos produtos e os produtos novos do aditivo são excluídos (− ${formatarMoeda(valorAditivo(adt))} no pedido).${avisos.length ? ` ⚠ Atenção:${avisos.join(' ')} O produto ficará com faturado acima de 100%.` : ''}`,
+    textoConfirmar: avisos.length ? 'Excluir mesmo assim' : 'Excluir aditivo', perigo: true,
   });
   if (!ok) return;
   (adt.itens || []).forEach((i) => {
@@ -17927,7 +17932,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.112.1';
+const VERSAO_FD = '1.112.2';
 
 /* ---- Entrada somente por controlador ---- */
 
