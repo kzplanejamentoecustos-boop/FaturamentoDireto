@@ -11549,7 +11549,7 @@ function secaoPedidosProdutos() {
         filtrados.push(ped);
         qtdPed += 1; valTer += vn(ped.valor); fatTer += r.faturado;
         totVal += vn(ped.valor); totFat += r.faturado; qtdProd += prods.length;
-        const esgotado = situacao === 'Sem saldo';
+        const esgotado = situacao === 'Sem saldo' || situacao === 'Distratado'; /* v1.114.1: distrato aprovado tambem conta como fechado */
         const aberto = pedidosAbertosLista.has(ped.id) || Boolean(termo);
         const filhos = [];
         const seta = h('button', {
@@ -18059,7 +18059,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.114.0';
+const VERSAO_FD = '1.114.1';
 
 /* ---- Entrada somente por controlador ---- */
 
