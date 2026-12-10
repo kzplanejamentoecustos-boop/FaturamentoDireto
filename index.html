@@ -10778,7 +10778,7 @@ function alertaAditivosPedido(ped, verAditivos) {
   return criarAlerta({
     tipo: 'success',
     titulo: `Pedido aditivado: ${lista.length} aditivo(s) · + ${formatarMoeda(valorAditivosPedido(ped))}`,
-    mensagem: lista.map((a) => `${a.numero} (${formatarData(a.data)}): + ${formatarMoeda(valorAditivo(a))}${a.motivo ? ` — ${a.motivo}` : ''}`).join(' · '),
+    mensagem: lista.map((a) => `${a.numero} (${formatarData(a.data)}): + ${formatarMoeda(valorAditivo(a))}${a.motivo ? ` — ${a.motivo.length > 80 ? `${a.motivo.slice(0, 80).trim()}…` : a.motivo}` : ''}`).join(' · '),
     acoes: [{ texto: 'Ver aditivos', onClick: verAditivos }],
   });
 }
@@ -10801,7 +10801,7 @@ function abaAditivosPedido(ped) {
         tipo: 'success',
         titulo: `${a.numero} · ${formatarData(a.data)} · + ${formatarMoeda(valorAditivo(a))}`,
         mensagem: [
-          a.motivo || 'Sem motivo informado',
+          a.motivo ? (a.motivo.length > 160 ? `${a.motivo.slice(0, 160).trim()}… (justificativa completa no PDF)` : a.motivo) : 'Sem motivo informado',
           `valor do pedido no registro: ${formatarMoeda(a.valorAntes)} → ${formatarMoeda(a.valorDepois)}`,
         ].join(' · '),
         acoes: [
@@ -10853,7 +10853,7 @@ function abrirAditivoPedido(ped) {
     campos: [
       { nome: 'numero', rotulo: 'Nº do aditivo', obrigatorio: true },
       { nome: 'data', rotulo: 'Data do aditivo', tipo: 'data', obrigatorio: true },
-      { nome: 'motivo', rotulo: 'Motivo / descrição', larguraTotal: true },
+      { nome: 'motivo', rotulo: 'Motivo / descrição (justificativa)', tipo: 'textarea', larguraTotal: true, dica: 'Preenchido automaticamente ao usar "Cobrir pelo valor" ou "Cobrir pela quantidade"; dá para editar.' },
     ],
   });
 
@@ -10922,6 +10922,54 @@ function abrirAditivoPedido(ped) {
     .map((c) => ({ ...c, exc: Math.max(0, c.a.qtdFaturada - vn(c.pr.quantidade)) }))
     .filter((c) => c.exc > 0.000001);
   const limparLinha = (c) => { acrescimos.delete(c.pr.id); valoresDigitados.delete(c.pr.id); c.qtd.value = ''; c.valor.value = ''; };
+  /* v1.117: justificativa automatica (no estilo da RFI) ao usar "Cobrir pelo valor" / "Cobrir pela quantidade".
+     Preenche o Motivo / descricao se ele estiver vazio ou ainda com o texto automatico anterior. */
+  let motivoAuto = '';
+  const preencherJustificativa = (cobertos, modo) => {
+    const campo = cabecalho.elemento.querySelector('[name="motivo"]');
+    if (!campo || (campo.value.trim() && campo.value !== motivoAuto)) return;
+    const ter = terceiroDoPedido(ped);
+    const ins = insumoDoPedido(ped);
+    const nfsP = ordenar(notasDoPedido(ped.id), [{ campo: 'data', direcao: 'asc', tipo: 'data' }, { campo: 'numero', direcao: 'asc' }]);
+    const r = resumoPedido(ped);
+    const q3 = (v) => vn(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    const qx = (v) => vn(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 6 });
+    const nomeNfs = nfsP.length === 1 ? `da Nota Fiscal nº ${nfsP[0].numero}` : `das Notas Fiscais nº ${nfsP.map((n) => n.numero).join(', ').replace(/, ([^,]*)$/, ' e $1')}`;
+    const siglaNfs = nfsP.length === 1 ? `NF ${nfsP[0].numero}` : `NFs ${nfsP.map((n) => n.numero).join(', ').replace(/, ([^,]*)$/, ' e $1')}`;
+    const lista = [...celulasExistentes.values()];
+    const cob = new Map(cobertos.map((x) => [x.c.pr.id, x]));
+    const exc = lista.filter((c) => c.a.qtdFaturada - vn(c.pr.quantidade) > 0.000001);
+    const un = (c) => c.pr.unidade || '';
+    const linhasItens = lista.map((c, i) => {
+      const contr = vn(c.pr.quantidade); const fat = c.a.qtdFaturada; const s = contr - fat;
+      const nome = `Item ${i + 1} – ${c.pr.descricao}${c.pr.codigo ? ` (material ${c.pr.codigo})` : ''}`;
+      if (s < -0.000001) {
+        const x = cob.get(c.pr.id);
+        const extra = x ? (modo === 'valor' ? ` Pelo valor ultrapassado (${formatarMoeda(x.v)} ÷ ${formatarMoeda(c.unit)}), corresponde a ${qx(x.q)} ${un(c)}.` : ` Valor correspondente: ${formatarMoeda(x.v)}.`) : '';
+        return `${nome}: contratado ${q3(contr)} ${un(c)} e faturado ${q3(fat)} ${un(c)}, o que resulta em saldo negativo de ${q3(-s)} ${un(c)}.${extra}`;
+      }
+      if (s > 0.000001) return `${nome}: contratado ${q3(contr)} ${un(c)} e faturado ${q3(fat)} ${un(c)}. O item mantém saldo positivo de ${q3(s)} ${un(c)}, disponível para faturamento em notas futuras, e não deve sofrer alteração.`;
+      return `${nome}: contratado ${q3(contr)} ${un(c)} e faturado ${q3(fat)} ${un(c)}. Item atendido integralmente, sem saldo.`;
+    });
+    const totV = cobertos.reduce((t, x) => t + x.v, 0);
+    const totQ = cobertos.reduce((t, x) => t + x.q, 0);
+    const mesmaUn = new Set(cobertos.map((x) => un(x.c))).size === 1 ? un(cobertos[0].c) : '';
+    const depois = vn(ped.valor) + totV;
+    const fecha = Math.abs(r.faturado - depois) < 0.005;
+    const itensExc = exc.map((c) => lista.indexOf(c) + 1);
+    const txtItensExc = itensExc.length > 1 ? `os itens ${itensExc.slice(0, -1).join(', ')} e ${itensExc[itensExc.length - 1]} foram faturados` : `o item ${itensExc[0]} foi faturado`;
+    const texto = [
+      `Solicita-se a retificação do saldo do Pedido de Compra nº ${ped.numero}${ped.dataEmissao ? `, emitido em ${dataRel(ped.dataEmissao)}` : ''}, junto ao fornecedor ${(ter?.nome || '—').toUpperCase()}, referente à atividade ${(ins?.nome || '—').toUpperCase()}. O pedido está em ${formatarMoeda(vn(ped.valor))}. Com o faturamento ${nomeNfs}, que somam ${formatarMoeda(r.faturado)} (${formatarPercentual(r.perc, { casas: 1 })} do pedido), ${itensExc.length ? `${txtItensExc} com quantidade superior à contratada, o que gerou saldo negativo e impede o lançamento regular da nota` : 'o valor faturado passou o valor do pedido'}.`,
+      '',
+      `A situação do saldo de cada item, após o faturamento ${siglaNfs.startsWith('NFs') ? 'das' : 'da'} ${siglaNfs}, é a seguinte:`,
+      '',
+      ...linhasItens,
+      '',
+      `Solicita-se o acréscimo de ${formatarMoeda(totV)}${mesmaUn ? ` (${qx(totQ)} ${mesmaUn})` : ''} ao valor do pedido, que passa de ${formatarMoeda(vn(ped.valor))} para ${formatarMoeda(depois)}${fecha ? `, igual ao total faturado ${siglaNfs.startsWith('NFs') ? 'nas' : 'na'} ${siglaNfs}, encerrando o pedido com saldo de R$ 0,00` : `; saldo do pedido após o aditivo: ${formatarMoeda(depois - r.faturado)}`}.`,
+    ].join('\n');
+    campo.value = texto;
+    motivoAuto = texto;
+  };
   /* quantidade do aditivo = qtd faturada - qtd contratada, em cada produto que passou */
   const cobrirPorQuantidade = () => {
     celulasExistentes.forEach(limparLinha);
@@ -10930,6 +10978,7 @@ function abrirAditivoPedido(ped) {
       acrescimos.set(c.pr.id, q.toFixed(6).replace('.', ','));
       c.qtd.value = numExato(q);
     });
+    preencherJustificativa(excedentesQtd.map((c) => { const q = Number(c.exc.toFixed(6)); return { c, q, v: q * c.unit }; }), 'quantidade');
     atualizarPrevia();
   };
   /* valor do aditivo = exatamente o que as NFs passaram do pedido (saldo fecha em R$ 0,00), repartido
@@ -10954,7 +11003,9 @@ function abrirAditivoPedido(ped) {
       acrescimos.set(b.c.pr.id, q.toFixed(10).replace('.', ','));
       b.c.valor.value = formatarNumero(v, 2);
       b.c.qtd.value = numExato(q);
+      b.v = v; b.q = q;
     });
+    preencherJustificativa(base, 'valor');
     atualizarPrevia();
   };
   const avisoExcedente = excedenteValor > 0.005 || excedentesQtd.length ? criarAlerta({
@@ -16956,7 +17007,7 @@ function htmlPdfAditivo(ped, adt) {
         <div class="s">${esc((obra.cliente || '—').toUpperCase())}${obra.consorcio ? ` · ${esc(obra.consorcio.toUpperCase())}` : ''}</div></div>
     </div>
     <div class="dist-valor"><div><div class="rot">Saldo ultrapassado a retificar</div><div class="v">− ${moedaRel(valorAdt)}</div>
-      <div class="ext">${exced.length ? `${(porValor ? qx : q3)(qtdExc)}${un ? ` ${esc(un)}` : ''} faturadas na ${esc(nomeNfs)} acima do saldo de ${exced.length} ${exced.length === 1 ? 'item' : 'itens'} do Pedido ${esc(ped.numero || '')}` : `Aditivo no Pedido ${esc(ped.numero || '')}`}${un ? ` · aditivo de ${qx(qtdAdtTot)} ${esc(un)}` : ''}${adt.motivo ? ` · ${esc(adt.motivo)}` : ''}</div></div>
+      <div class="ext">${exced.length ? `${(porValor ? qx : q3)(qtdExc)}${un ? ` ${esc(un)}` : ''} faturadas na ${esc(nomeNfs)} acima do saldo de ${exced.length} ${exced.length === 1 ? 'item' : 'itens'} do Pedido ${esc(ped.numero || '')}` : `Aditivo no Pedido ${esc(ped.numero || '')}`}${un ? ` · aditivo de ${qx(qtdAdtTot)} ${esc(un)}` : ''}</div></div>
       <div class="lado">Status<br><b>REGISTRADO</b><br>aditivo de ${dataRel(adt.data)}</div></div></div>`);
   const secao = (n, t) => `<div class="dist-sec"><span class="b"></span><h2>${n}. ${esc(t)}</h2><span class="l"></span></div>`;
   u.push(`<div>${secao(1, 'Dados do pedido')}<div class="dist-dados">
@@ -17027,6 +17078,7 @@ function htmlPdfAditivo(ped, adt) {
     ? ` O valor do aditivo (${moedaRel(valorAdt)}) difere do saldo ultrapassado calculado por item (${moedaRel(somaR(exced))}) em ${moedaRel(Math.abs(difR))}${Math.abs(faturado - valNfTot) >= 0.005 ? `: as NFs somam ${moedaRel(faturado)}, enquanto os mesmos itens ao preço do pedido somam ${moedaRel(valNfTot)} (preço unitário da NF com mais casas decimais que o do pedido)` : ""}. Por isso, ${Math.abs(restoExc) >= tolQ ? `após o aditivo ainda sobra ${qx(Math.abs(restoExc))}${un ? ` ${esc(un)}` : ''} acima do pedido; para fechar item a item pela quantidade, o aditivo seria de ${qx(somaQ(exced))}${un ? ` ${esc(un)}` : ''} (${moedaRel(somaR(exced))})` : 'as quantidades fecham item a item, mas o saldo em R$ do pedido fica com a diferença de arredondamento'}.`
     : '';
   u.push(`<div class="rt-nota">Saldo em R$ = saldo em ${un === 't' ? 'toneladas' : 'quantidade'} × valor unitário do pedido (COM REIDI). O saldo líquido de ${moedaRel(liquido)} corresponde ao saldo a faturar (${moedaRel(somaR(positivos))}) descontado do saldo ultrapassado (${moedaRel(somaR(exced))}). Pedido antes do aditivo ${esc(adt.numero)}: ${moedaRel(antes)}; depois: ${moedaRel(depois)}.${porValor ? ` Como o pedido não tem mais saldo a faturar, o saldo ultrapassado é o valor que as NFs passaram do pedido (${moedaRel(faturado)} − ${moedaRel(antes)} = ${moedaRel(excValorPedido)}), e a quantidade ultrapassada é exatamente esse valor ÷ valor unitário (${exced.map((l) => `item ${l.n}: ${moedaRel(Math.abs(l.saldoR))} ÷ ${moedaRel(l.unit)} = ${qx(Math.abs(l.saldo))}${un ? ` ${esc(un)}` : ""}`).join("; ")}).` : ""}${notaDif}</div>`);
+  if (adt.motivo) u.push(`<div>${secao(5, 'Justificativa')}<div class="dist-texto">${esc(adt.motivo)}</div></div>`);
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(adt.numero)} — Pedido ${esc(ped.numero || '')}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
 <style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_DISTRATO}${CSS_RETIF}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
@@ -18196,7 +18248,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.116.2';
+const VERSAO_FD = '1.117.0';
 
 /* ---- Entrada somente por controlador ---- */
 
