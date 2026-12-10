@@ -16979,23 +16979,37 @@ function htmlPdfAditivo(ped, adt) {
   u.push(`<table class="rt-tab" data-dividir><thead><tr><th colspan="${nCols + 1}"></th><th class="grp-p c" colspan="2">PEDIDO ${esc(ped.numero || '')}</th><th class="grp-n c" colspan="2">${esc(nfCurto.toUpperCase())}</th><th colspan="2"></th></tr>
     <tr><th class="c">Item<span class="cont"></span></th>${temCodigo ? '<th class="c">Material</th>' : ''}<th class="e">Produto</th><th>Valor unit.</th><th class="grp-p">${rotQtd}</th><th class="grp-p">Valor</th><th class="grp-n">${rotQtd}</th><th class="grp-n">Valor</th><th class="c">% faturado</th><th class="c">Situação</th></tr></thead>${linhasC.join('')}</table>`);
   /* 3. saldo por produto */
+  /* v1.116.1: saldo por produto mostra tambem o aditivo e o saldo depois dele (item a item) */
+  const tolQ = 0.0005;
+  linhas.forEach((l) => { const ia = itensAdt.get(l.pr.id); l.adtQ = ia ? vn(ia.qtdAdicional) : 0; l.saldoDep = l.saldo + l.adtQ; });
   const linhasS = linhas.map((l) => {
     const cl = l.saldo < -5e-7 ? 'neg' : l.saldo > 5e-7 ? 'pos' : '';
-    const txt = l.saldo < -5e-7 ? ['#C0392B', 'Saldo ultrapassado — retificar'] : l.saldo > 5e-7 ? ['#2D6A4F', 'Saldo a faturar'] : ['#6C757D', 'Sem saldo'];
+    const clD = l.saldoDep < -tolQ ? 'neg' : l.saldoDep > tolQ ? 'pos' : '';
+    const txt = l.saldo < -5e-7
+      ? (l.saldoDep >= -tolQ ? ['#2D6A4F', 'Retificado pelo aditivo'] : ['#C0392B', l.adtQ ? 'Aditivo não cobre o excedente' : 'Saldo ultrapassado — retificar'])
+      : l.saldo > 5e-7 ? ['#2D6A4F', 'Saldo a faturar'] : ['#6C757D', 'Sem saldo'];
     return `<tbody><tr><td class="c"><b>${l.n}</b></td><td class="e"><b>${esc(l.pr.descricao || '—')}</b><small>${esc([l.pr.codigo, l.pr.detalhe].filter(Boolean).join(' · '))}</small></td>
       <td>${q3(l.qtdPed)}</td><td>${q3(l.qtdNf)}</td><td class="${cl}">${sinal(l.saldo, q3(Math.abs(l.saldo)))}</td><td class="${cl}">${sinal(l.saldoR, moedaRel(Math.abs(l.saldoR)))}</td>
+      <td>${l.adtQ ? `+ ${qx(l.adtQ)}` : '—'}</td><td class="${clD}">${sinal(Math.abs(l.saldoDep) < 5e-7 ? 0 : l.saldoDep, qx(Math.abs(l.saldoDep)))}</td>
       <td class="sit"><span class="dot" style="background:${txt[0]}"></span>${txt[1]}</td></tr></tbody>`;
   });
   const somaQ = (ls) => ls.reduce((t, l) => t + Math.abs(l.saldo), 0);
   const somaR = (ls) => ls.reduce((t, l) => t + Math.abs(l.saldoR), 0);
   const liquido = linhas.reduce((t, l) => t + l.saldoR, 0);
-  linhasS.push(`<tbody><tr class="lin-pos"><td></td><td class="e">Saldo positivo — a faturar</td><td></td><td></td><td>${sinal(somaQ(positivos), q3(somaQ(positivos)))}</td><td>${sinal(somaR(positivos), moedaRel(somaR(positivos)))}</td><td class="sit">${listaItens(positivos)}</td></tr></tbody>`);
-  linhasS.push(`<tbody><tr class="lin-neg"><td></td><td class="e">Saldo negativo — ultrapassado a retificar</td><td></td><td></td><td>${sinal(-somaQ(exced), q3(somaQ(exced)))}</td><td>${sinal(-somaR(exced), moedaRel(somaR(exced)))}</td><td class="sit">${listaItens(exced)}</td></tr></tbody>`);
-  linhasS.push(`<tbody><tr class="tot"><td></td><td class="e" colspan="4">SALDO LÍQUIDO DO PEDIDO</td><td>${sinal(liquido, moedaRel(Math.abs(liquido)))}</td><td></td></tr></tbody>`);
-  u.push(`<div>${secao(4, 'Saldo por produto (pedido − NF)')}<div class="rt-sub">Saldo positivo (+): quantidade do pedido ainda disponível para faturamento em notas futuras. Saldo negativo (−): quantidade faturada acima do pedido, que precisa ser retificada.</div>
+  const qtdAdtExc = exced.reduce((t, l) => t + l.adtQ, 0);
+  const restoExc = exced.reduce((t, l) => t + Math.min(0, l.saldoDep), 0);
+  linhasS.push(`<tbody><tr class="lin-pos"><td></td><td class="e">Saldo positivo — a faturar</td><td></td><td></td><td>${sinal(somaQ(positivos), q3(somaQ(positivos)))}</td><td>${sinal(somaR(positivos), moedaRel(somaR(positivos)))}</td><td></td><td></td><td class="sit">${listaItens(positivos)}</td></tr></tbody>`);
+  linhasS.push(`<tbody><tr class="lin-neg"><td></td><td class="e">Saldo negativo — ultrapassado a retificar</td><td></td><td></td><td>${sinal(-somaQ(exced), q3(somaQ(exced)))}</td><td>${sinal(-somaR(exced), moedaRel(somaR(exced)))}</td><td>${qtdAdtExc ? `+ ${qx(qtdAdtExc)}` : '—'}</td><td>${sinal(Math.abs(restoExc) < 5e-7 ? 0 : restoExc, qx(Math.abs(restoExc)))}</td><td class="sit">${listaItens(exced)}</td></tr></tbody>`);
+  linhasS.push(`<tbody><tr class="tot"><td></td><td class="e" colspan="4">SALDO LÍQUIDO DO PEDIDO (antes do aditivo)</td><td>${sinal(liquido, moedaRel(Math.abs(liquido)))}</td><td colspan="3"></td></tr></tbody>`);
+  u.push(`<div>${secao(4, 'Saldo por produto (pedido − NF)')}<div class="rt-sub">Saldo positivo (+): quantidade do pedido ainda disponível para faturamento em notas futuras. Saldo negativo (−): quantidade faturada acima do pedido, que precisa ser retificada. "Após aditivo" = saldo + quantidade do aditivo ${esc(adt.numero)}.</div>
     <div class="rt-leg"><span><i style="background:#2D6A4F"></i>Positivo (+) — saldo a faturar</span><span><i style="background:#C0392B"></i>Negativo (−) — ultrapassado</span></div></div>`);
-  u.push(`<table class="rt-tab" data-dividir><thead><tr><th class="c">Item<span class="cont"></span></th><th class="e">Produto</th><th>Pedido${un ? ` (${esc(un)})` : ''}</th><th>${esc(nfCurto)}${un ? ` (${esc(un)})` : ''}</th><th>Saldo${un ? ` (${esc(un)})` : ''}</th><th>Saldo (R$)</th><th class="e">Situação</th></tr></thead>${linhasS.join('')}</table>`);
-  u.push(`<div class="rt-nota">Saldo em R$ = saldo em ${un === 't' ? 'toneladas' : 'quantidade'} × valor unitário do pedido (COM REIDI). O saldo líquido de ${moedaRel(liquido)} corresponde ao saldo a faturar (${moedaRel(somaR(positivos))}) descontado do saldo ultrapassado (${moedaRel(somaR(exced))}). Pedido antes do aditivo ${esc(adt.numero)}: ${moedaRel(antes)}; depois: ${moedaRel(depois)}.</div>`);
+  u.push(`<table class="rt-tab" data-dividir><thead><tr><th class="c">Item<span class="cont"></span></th><th class="e">Produto</th><th>Pedido${un ? ` (${esc(un)})` : ''}</th><th>${esc(nfCurto)}${un ? ` (${esc(un)})` : ''}</th><th>Saldo${un ? ` (${esc(un)})` : ''}</th><th>Saldo (R$)</th><th>Aditivo${un ? ` (${esc(un)})` : ''}</th><th>Após aditivo${un ? ` (${esc(un)})` : ''}</th><th class="e">Situação</th></tr></thead>${linhasS.join('')}</table>`);
+  /* diferenca entre o excedente por item (preco do pedido) e o valor do aditivo */
+  const difR = valorAdt - somaR(exced);
+  const notaDif = exced.length && Math.abs(difR) >= 0.005
+    ? ` O valor do aditivo (${moedaRel(valorAdt)}) difere do saldo ultrapassado calculado por item (${moedaRel(somaR(exced))}) em ${moedaRel(Math.abs(difR))}${Math.abs(faturado - valNfTot) >= 0.005 ? `: as NFs somam ${moedaRel(faturado)}, enquanto os mesmos itens ao preço do pedido somam ${moedaRel(valNfTot)} (preço unitário da NF com mais casas decimais que o do pedido)` : ""}. Por isso, ${Math.abs(restoExc) >= tolQ ? `após o aditivo ainda sobra ${qx(Math.abs(restoExc))}${un ? ` ${esc(un)}` : ''} acima do pedido; para fechar item a item pela quantidade, o aditivo seria de ${qx(somaQ(exced))}${un ? ` ${esc(un)}` : ''} (${moedaRel(somaR(exced))})` : 'as quantidades fecham item a item, mas o saldo em R$ do pedido fica com a diferença de arredondamento'}.`
+    : '';
+  u.push(`<div class="rt-nota">Saldo em R$ = saldo em ${un === 't' ? 'toneladas' : 'quantidade'} × valor unitário do pedido (COM REIDI). O saldo líquido de ${moedaRel(liquido)} corresponde ao saldo a faturar (${moedaRel(somaR(positivos))}) descontado do saldo ultrapassado (${moedaRel(somaR(exced))}). Pedido antes do aditivo ${esc(adt.numero)}: ${moedaRel(antes)}; depois: ${moedaRel(depois)}.${notaDif}</div>`);
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(adt.numero)} — Pedido ${esc(ped.numero || '')}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
 <style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_DISTRATO}${CSS_RETIF}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
@@ -18165,7 +18179,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.116.0';
+const VERSAO_FD = '1.116.1';
 
 /* ---- Entrada somente por controlador ---- */
 
