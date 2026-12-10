@@ -11276,9 +11276,13 @@ function melhorarTextoDistrato(texto, ped, ret = retratoDistrato(ped)) {
     [/\bja\b/gi, 'já'], [/\bnao\b/gi, 'não'], [/\bentao\b/gi, 'então'], [/\btambem\b/gi, 'também'], [/\bservico(s?)\b/gi, 'serviço$1'],
     [/\bnecessario(s?)\b/gi, 'necessário$1'], [/\bnecessaria(s?)\b/gi, 'necessária$1'], [/\bsolicitacao\b/gi, 'solicitação'], [/\balteracao\b/gi, 'alteração'],
     [/\bmaterial\b/gi, 'material'], [/\bquantidade necessaria\b/gi, 'quantidade necessária'], [/\bvalido\b/gi, 'válido'], [/\bunico\b/gi, 'único'],
-    [/\s+([,.;:!?])/g, '$1'], [/([,.;:!?])(?=[^\s\d])/g, '$1 '], [/\.{2,}/g, '.'],
+    [/\s+([,.;:!?])/g, '$1'], [/([,.;:!?])(?=[^\s\d,.;:!?)])/g, '$1 '], [/\.{2,}/g, '.'],
   ];
-  trocas.forEach(([re, sub]) => { t = t.replace(re, sub); });
+  /* v1.117.4: o \b do JavaScript nao entende acento (o "n" de "não" e de "nº" contava como palavra solta e virava
+     "nãoão", "nãoº"...). Agora a borda de palavra considera letras acentuadas; e conserta textos ja estragados. */
+  t = t.replace(/([nN])(?:ão)+º/g, '$1º').replace(/([nN])(?:ão){2,}/g, '$1ão');
+  const BORDA = '(?:(?<![\\p{L}\\p{N}])(?=[\\p{L}\\p{N}])|(?<=[\\p{L}\\p{N}])(?![\\p{L}\\p{N}]))';
+  trocas.forEach(([re, sub]) => { t = t.replace(new RegExp(re.source.split('\\b').join(BORDA), `${re.flags}u`), sub); });
   t = t.replace(/notas fiscal/g, 'notas fiscais');
   /* maiuscula no inicio de cada frase */
   t = t.replace(/(^|[.!?]\s+)([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase());
@@ -18273,7 +18277,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.117.3';
+const VERSAO_FD = '1.117.4';
 
 /* ---- Entrada somente por controlador ---- */
 
