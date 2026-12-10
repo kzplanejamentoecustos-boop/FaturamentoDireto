@@ -16842,6 +16842,48 @@ function gerarPdfDistrato(dist) {
    13a4. v1.114: ANEXO DO ADITIVO DE PEDIDO (PDF A4 retrato, mesmo visual do distrato)
    ========================================================================== */
 
+/* v1.115: PDF do aditivo no modelo "Anexo de Retificacao de Saldo" (WS-F3-CON-ENG-PLC-SUP-RFI-00003-0):
+   faixa com o saldo ultrapassado, dados do pedido, comparativo pedido x NF e saldo por produto. */
+const CSS_RETIF = `
+.dist-topo .num.st-registrado { background: #F5B700; color: #0B2559; }
+.rt-sub { font-size: 9.6px; color: #343A40; margin: -2px 0 8px; }
+.rt-card-alerta { background: #FDECEA !important; }
+.rt-card-alerta .v { color: #C0392B !important; }
+.dist-dados .s { font-size: 9.4px; color: #495057; margin-top: 2px; }
+.rt-leg { display: flex; gap: 16px; font-size: 8.8px; color: #343A40; margin: 0 0 6px; }
+.rt-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.rt-tab { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 6px; overflow: hidden; }
+.rt-tab th { background: #0B2559; color: #fff; font-size: 8.4px; font-weight: 700; padding: 6px 6px; text-align: right; }
+.rt-tab th.grp-p, .rt-tab td.cp { background: #2E4A8C; }
+.rt-tab th.grp-n { background: #2D6A4F; }
+.rt-tab td.cp { background: #E9EEF8; }
+.rt-tab td.cn { background: #E8F3EC; }
+.rt-tab th.e, .rt-tab td.e { text-align: left; }
+.rt-tab th.c, .rt-tab td.c { text-align: center; }
+.rt-tab td { font-size: 9px; padding: 7px 6px; border-bottom: 1px solid #E6E9EE; text-align: right; white-space: nowrap; }
+.rt-tab td.e { white-space: normal; }
+.rt-tab td b { color: #0B2559; }
+.rt-tab td small { display: block; color: #6C757D; font-size: 7.6px; }
+.rt-tab tr.tot td { background: #0B2559; color: #fff; font-weight: 800; }
+.rt-tab tr.tot td.cp { background: #2E4A8C; }
+.rt-tab tr.tot td.cn { background: #2D6A4F; }
+.rt-perc { font-weight: 800; font-size: 9px; }
+.rt-perc .bar { height: 3px; border-radius: 2px; background: #DDE2E8; margin-top: 3px; }
+.rt-perc .bar span { display: block; height: 3px; border-radius: 2px; }
+.rt-badge { display: inline-block; border-radius: 9px; padding: 2px 8px; font-size: 7.6px; font-weight: 800; }
+.rt-badge.exc { background: #FDECEA; color: #C0392B; }
+.rt-badge.nao { background: #E9ECEF; color: #495057; }
+.rt-badge.ok { background: #E8F3EC; color: #2D6A4F; }
+.rt-badge.par { background: #FFF4D6; color: #8A6400; }
+.rt-tab td.neg { background: #FDECEA; color: #C0392B; font-weight: 800; }
+.rt-tab td.pos { background: #E8F3EC; color: #2D6A4F; font-weight: 800; }
+.rt-tab td .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+.rt-tab td.sit { text-align: left; font-size: 8.8px; }
+.rt-tab tr.lin-pos td { background: #E8F3EC; color: #2D6A4F; font-weight: 800; }
+.rt-tab tr.lin-neg td { background: #FDECEA; color: #C0392B; font-weight: 800; }
+.rt-nota { font-size: 8.6px; color: #6C757D; margin-top: 8px; line-height: 1.5; }
+`;
+
 function htmlPdfAditivo(ped, adt) {
   const ter = terceiroDoPedido(ped);
   const ins = insumoDoPedido(ped);
@@ -16850,50 +16892,99 @@ function htmlPdfAditivo(ped, adt) {
   const valorAdt = valorAditivo(adt);
   const antes = vn(adt.valorAntes);
   const depois = adt.valorDepois != null ? vn(adt.valorDepois) : antes + valorAdt;
-  const faturado = somar(notasDoPedido(ped.id), 'valor');
+  const nfs = ordenar(notasDoPedido(ped.id), [{ campo: 'data', direcao: 'asc', tipo: 'data' }, { campo: 'numero', direcao: 'asc' }]);
+  const itensAdt = new Map((adt.itens || []).map((i) => [i.produtoId, i]));
+  /* retrato de cada produto antes do aditivo x o que as NFs faturaram */
+  const linhas = produtosDoPedido(ped.id).map((pr, k) => {
+    const ia = itensAdt.get(pr.id);
+    const unit = unitComEfetivo(pr);
+    const qtdPed = ia ? vn(ia.qtdAnterior) : vn(pr.quantidade);
+    let qtdNf = 0; let valNf = 0;
+    nfs.forEach((n) => (n.itens || []).filter((i) => i.produtoId === pr.id).forEach((i) => {
+      qtdNf += vn(i.quantidade); valNf += i.valor != null ? vn(i.valor) : vn(i.quantidade) * vn(i.valorUnit);
+    }));
+    const saldo = qtdPed - qtdNf;
+    return { n: k + 1, pr, unit, qtdPed, valPed: qtdPed * unit, qtdNf, valNf, saldo, saldoR: saldo * unit, perc: qtdPed > 0 ? (qtdNf / qtdPed) * 100 : (qtdNf > 0 ? Infinity : 0) };
+  });
+  const unidades = [...new Set(linhas.map((l) => l.pr.unidade || ''))];
+  const un = unidades.length === 1 && unidades[0] ? unidades[0] : '';
+  const rotQtd = un ? `Qtd (${esc(un)})` : 'Qtd';
+  const temCodigo = linhas.some((l) => l.pr.codigo);
+  const q3 = (v) => vn(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const sinal = (v, txt) => (Math.abs(v) < 5e-7 ? txt : `${v < 0 ? '−' : '+'} ${txt}`);
+  const exced = linhas.filter((l) => l.saldo < -5e-7);
+  const positivos = linhas.filter((l) => l.saldo > 5e-7);
+  const qtdExc = exced.reduce((t, l) => t - l.saldo, 0);
+  const listaItens = (ls) => { const ns = ls.map((l) => l.n); return ns.length > 1 ? `Itens ${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}` : ns.length ? `Item ${ns[0]}` : '—'; };
+  const nomeNfs = nfs.length === 1 ? `NF ${nfs[0].numero}` : nfs.length ? `NFs ${nfs.map((n) => n.numero).join(', ')}` : 'NF';
+  const nfCurto = nfs.length > 1 ? `NFs (${nfs.length})` : nomeNfs;
+  const qtdPedTot = linhas.reduce((t, l) => t + l.qtdPed, 0);
+  const qtdNfTot = linhas.reduce((t, l) => t + l.qtdNf, 0);
+  const valPedTot = linhas.reduce((t, l) => t + l.valPed, 0);
+  const valNfTot = linhas.reduce((t, l) => t + l.valNf, 0);
+  const faturado = somar(nfs, 'valor');
+  const itensNf = nfs.reduce((t, n) => t + (n.itens || []).length + (n.itensSemVinculo || []).length, 0);
   const u = [];
   u.push(`<div data-cabecalho="nao"><div class="dist-topo">
       <div>${logoCons ? `<img src="${logoCons}" alt="">` : ''}</div>
-      <div class="tit"><h1>Aditivo de Pedido de Compra — Faturamento Direto</h1>
-        <span class="num">${esc(adt.numero)}</span><div class="data">Data do aditivo: ${dataRel(adt.data)}</div></div>
+      <div class="tit"><h1>Anexo de Retificação<br>de Saldo</h1>
+        <span class="num">${esc(adt.numero)}</span> <span class="num st-registrado">REGISTRADO</span><div class="data">Data do aditivo: ${dataRel(adt.data)}</div></div>
     </div>
     <div class="dist-ident">
       <div><div class="rot">Contratada (fornecedor)</div><div class="v">${esc((ter?.nome || '—').toUpperCase())}</div>
         <div class="s">CNPJ ${esc(ter?.cnpj || '—')}${ter?.uf ? ` — ${esc(ter.uf)}` : ''}</div></div>
-      <div><div class="rot">Obra / Cliente</div><div class="v">${esc(obra.nome || '—')}</div>
-        <div class="s">${esc(obra.cliente || '—')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</div></div>
-    </div></div>`);
-  const secao = (n, t) => `<div class="dist-sec"><span class="b"></span><h2>${n}. ${esc(t)}</h2><span class="l"></span></div>`;
-  u.push(`<div>${secao(1, 'Motivo / descrição')}<div class="dist-texto">${esc(adt.motivo || 'Sem motivo informado.')}</div></div>`);
-  u.push(`<div>${secao(2, 'Dados do pedido')}<div class="dist-dados">
-      <div><div class="rot">Pedido de compra nº</div><div class="v">${esc(ped.numero || '—')}</div></div>
-      <div><div class="rot">Data do pedido</div><div class="v">${dataRel(ped.dataEmissao)}</div></div>
-      <div><div class="rot">Insumo (atividade)</div><div class="v">${esc(ins?.nome || '—')}</div></div>
-      <div><div class="rot">Valor antes do aditivo</div><div class="v">${moedaRel(antes)}</div></div>
-      <div><div class="rot">Valor do aditivo</div><div class="v">+ ${moedaRel(valorAdt)}</div></div>
-      <div><div class="rot">Valor depois do aditivo</div><div class="v">${moedaRel(depois)}</div></div>
-      <div><div class="rot">Faturado (NFs) hoje</div><div class="v">${moedaRel(faturado)}</div></div>
-      <div class="meia"><div class="rot">Saldo do pedido hoje</div><div class="v">${moedaRel(vn(ped.valor) - faturado)}</div></div>
+      <div><div class="rot">Obra / Cliente</div><div class="v">${esc((obra.nome || '—').toUpperCase())}</div>
+        <div class="s">${esc((obra.cliente || '—').toUpperCase())}${obra.consorcio ? ` · ${esc(obra.consorcio.toUpperCase())}` : ''}</div></div>
     </div>
-    <div class="dist-valor"><div><div class="rot">Valor do aditivo</div><div class="v">+ ${moedaRel(valorAdt)}</div>
-      <div class="ext">(${esc(valorPorExtenso(valorAdt))})${antes > 0 ? ` — ${percRel((valorAdt / antes) * 100, 2)} do valor anterior do pedido` : ''}</div></div>
-      <div class="lado">Valor do pedido<br><b>${moedaRel(antes)} → ${moedaRel(depois)}</b></div></div></div>`);
-  const itens = (adt.itens || []).map((i) => {
-    const pr = produtoPorId(i.produtoId);
-    const unit = pr ? unitComEfetivo(pr) : vn(i.unitCom);
-    return { i, pr, unit, valor: valorItemAditivo(i) };
+    <div class="dist-valor"><div><div class="rot">Saldo ultrapassado a retificar</div><div class="v">− ${moedaRel(valorAdt)}</div>
+      <div class="ext">${exced.length ? `${q3(qtdExc)}${un ? ` ${esc(un)}` : ''} faturadas na ${esc(nomeNfs)} acima do saldo de ${exced.length} ${exced.length === 1 ? 'item' : 'itens'} do Pedido ${esc(ped.numero || '')}` : `Aditivo no Pedido ${esc(ped.numero || '')}`}${adt.motivo ? ` · ${esc(adt.motivo)}` : ''}</div></div>
+      <div class="lado">Status<br><b>REGISTRADO</b><br>aditivo de ${dataRel(adt.data)}</div></div></div>`);
+  const secao = (n, t) => `<div class="dist-sec"><span class="b"></span><h2>${n}. ${esc(t)}</h2><span class="l"></span></div>`;
+  u.push(`<div>${secao(1, 'Dados do pedido')}<div class="dist-dados">
+      <div><div class="rot">Pedido de compra nº</div><div class="v">${esc(ped.numero || '—')}</div><div class="s">Emitido em ${dataRel(ped.dataEmissao)} · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}</div></div>
+      <div><div class="rot">${nfs.length > 1 ? 'Notas fiscais' : 'Nota fiscal'}</div><div class="v">${esc(nfs.map((n) => n.numero).join(', ') || '—')}</div><div class="s">${nfs.length === 1 ? `Emitida em ${dataRel(nfs[0].data)}` : `${nfs.length} notas`} · ${itensNf} ${itensNf === 1 ? 'item' : 'itens'}</div></div>
+      <div><div class="rot">Insumo (atividade)</div><div class="v">${esc((ins?.nome || '—').toUpperCase())}</div><div class="s">${esc(obra.nome || '')}</div></div>
+      <div><div class="rot">Valor total do pedido</div><div class="v">${moedaRel(antes)}</div><div class="s">${q3(qtdPedTot)}${un ? ` ${esc(un)}` : ''}</div></div>
+      <div><div class="rot">Valor faturado (${esc(nfCurto)})</div><div class="v">${moedaRel(faturado)}</div><div class="s">${q3(qtdNfTot)}${un ? ` ${esc(un)}` : ''} · ${percRel(antes > 0 ? (faturado / antes) * 100 : 0, 1)} do pedido</div></div>
+      <div class="rt-card-alerta"><div class="rot">Novo valor do pedido</div><div class="v">${moedaRel(depois)}</div><div class="s">após retificação (${antes > 0 ? `+${percRel((valorAdt / antes) * 100, 1)}` : '—'})</div></div>
+    </div></div>`);
+  /* 2. comparativo pedido x NF */
+  const corPerc = (p) => (p > 100.005 ? '#C0392B' : p >= 99.995 ? '#2D6A4F' : p > 0 ? '#B87500' : '#495057');
+  const situ = (l) => (l.perc > 100.005 ? '<span class="rt-badge exc">Excedido</span>' : l.qtdNf <= 5e-7 ? '<span class="rt-badge nao">Não faturado</span>' : l.perc >= 99.995 ? '<span class="rt-badge ok">Atendido</span>' : '<span class="rt-badge par">Parcial</span>');
+  const linhasC = linhas.map((l) => `<tbody><tr><td class="c"><b>${l.n}</b></td>${temCodigo ? `<td class="c">${esc(l.pr.codigo || '')}</td>` : ''}
+      <td class="e"><b>${esc(l.pr.descricao || '—')}</b>${l.pr.detalhe ? `<small>${esc(l.pr.detalhe)}</small>` : ''}</td>
+      <td>${moedaRel(l.unit)}</td><td class="cp">${q3(l.qtdPed)}</td><td class="cp">${moedaRel(l.valPed)}</td>
+      <td class="cn">${q3(l.qtdNf)}</td><td class="cn">${l.valNf > 0 ? moedaRel(l.valNf) : '—'}</td>
+      <td class="c"><div class="rt-perc" style="color:${corPerc(l.perc)}">${Number.isFinite(l.perc) ? percRel(l.perc, 1) : '—'}<div class="bar"><span style="width:${Math.min(100, Number.isFinite(l.perc) ? l.perc : 100)}%;background:${corPerc(l.perc)}"></span></div></div></td>
+      <td class="c">${situ(l)}</td></tr></tbody>`);
+  const nCols = temCodigo ? 4 : 3;
+  linhasC.push(`<tbody><tr class="tot"><td class="e" colspan="${nCols}">TOTAL DO PEDIDO</td><td class="cp">${q3(qtdPedTot)}</td><td class="cp">${moedaRel(valPedTot)}</td><td class="cn">${q3(qtdNfTot)}</td><td class="cn">${moedaRel(valNfTot)}</td><td class="c">${percRel(valPedTot > 0 ? (valNfTot / valPedTot) * 100 : 0, 1)}</td><td></td></tr></tbody>`);
+  u.push(`<div>${secao(2, 'Comparativo pedido × nota fiscal')}<div class="rt-sub">Todos os itens do pedido, com o que foi faturado na ${esc(nomeNfs)} e o percentual atendido de cada um.</div>
+    <div class="rt-leg"><span><i style="background:#2E4A8C"></i>Pedido ${esc(ped.numero || '')}</span><span><i style="background:#2D6A4F"></i>${esc(nfCurto)}</span><span><i style="background:#C0392B"></i>Acima do pedido</span></div></div>`);
+  u.push(`<table class="rt-tab" data-dividir><thead><tr><th colspan="${nCols + 1}"></th><th class="grp-p c" colspan="2">PEDIDO ${esc(ped.numero || '')}</th><th class="grp-n c" colspan="2">${esc(nfCurto.toUpperCase())}</th><th colspan="2"></th></tr>
+    <tr><th class="c">Item<span class="cont"></span></th>${temCodigo ? '<th class="c">Material</th>' : ''}<th class="e">Produto</th><th>Valor unit.</th><th class="grp-p">${rotQtd}</th><th class="grp-p">Valor</th><th class="grp-n">${rotQtd}</th><th class="grp-n">Valor</th><th class="c">% faturado</th><th class="c">Situação</th></tr></thead>${linhasC.join('')}</table>`);
+  /* 3. saldo por produto */
+  const linhasS = linhas.map((l) => {
+    const cl = l.saldo < -5e-7 ? 'neg' : l.saldo > 5e-7 ? 'pos' : '';
+    const txt = l.saldo < -5e-7 ? ['#C0392B', 'Saldo ultrapassado — retificar'] : l.saldo > 5e-7 ? ['#2D6A4F', 'Saldo a faturar'] : ['#6C757D', 'Sem saldo'];
+    return `<tbody><tr><td class="c"><b>${l.n}</b></td><td class="e"><b>${esc(l.pr.descricao || '—')}</b><small>${esc([l.pr.codigo, l.pr.detalhe].filter(Boolean).join(' · '))}</small></td>
+      <td>${q3(l.qtdPed)}</td><td>${q3(l.qtdNf)}</td><td class="${cl}">${sinal(l.saldo, q3(Math.abs(l.saldo)))}</td><td class="${cl}">${sinal(l.saldoR, moedaRel(Math.abs(l.saldoR)))}</td>
+      <td class="sit"><span class="dot" style="background:${txt[0]}"></span>${txt[1]}</td></tr></tbody>`;
   });
-  const linhas = itens.map(({ i, pr, unit, valor }) => `<tbody><tr><td class="e"><b>${esc(pr?.descricao || i.descricao || '—')}</b><small>${i.novo ? 'Produto novo' : i.valorInformado != null ? 'Acréscimo por valor' : 'Acréscimo de quantidade'}</small></td>
-      <td class="c">${esc(pr?.unidade || i.unidade || '')}</td><td>${numExato(vn(i.qtdAnterior))}</td><td class="sal">${numExato(vn(i.qtdAdicional))}</td>
-      <td>${numExato(vn(i.qtdAnterior) + vn(i.qtdAdicional))}</td><td>${moedaRel(unit)}</td><td class="sal">${moedaRel(valor)}</td></tr></tbody>`);
-  linhas.push(`<tbody><tr class="tot"><td class="e" colspan="6">Total do aditivo</td><td>${moedaRel(valorAdt)}</td></tr></tbody>`);
-  u.push(`<div>${secao(3, 'Produtos do aditivo')}</div>`);
-  u.push(`<table class="dist-tab" data-dividir><thead><tr><th class="e" style="width:32%">Produto<span class="cont"></span></th><th class="c">Un</th><th>Qtd antes</th><th>Qtd do aditivo</th><th>Qtd depois</th><th>Unit. COM REIDI</th><th>Valor</th></tr></thead>${linhas.join('')}</table>`);
-  u.push('<div class="dist-nota">Valores com REIDI (unitário COM REIDI do pedido). Quantidades como registradas no aditivo; faturado e saldo na data de emissão deste documento.</div>');
+  const somaQ = (ls) => ls.reduce((t, l) => t + Math.abs(l.saldo), 0);
+  const somaR = (ls) => ls.reduce((t, l) => t + Math.abs(l.saldoR), 0);
+  const liquido = linhas.reduce((t, l) => t + l.saldoR, 0);
+  linhasS.push(`<tbody><tr class="lin-pos"><td></td><td class="e">Saldo positivo — a faturar</td><td></td><td></td><td>${sinal(somaQ(positivos), q3(somaQ(positivos)))}</td><td>${sinal(somaR(positivos), moedaRel(somaR(positivos)))}</td><td class="sit">${listaItens(positivos)}</td></tr></tbody>`);
+  linhasS.push(`<tbody><tr class="lin-neg"><td></td><td class="e">Saldo negativo — ultrapassado a retificar</td><td></td><td></td><td>${sinal(-somaQ(exced), q3(somaQ(exced)))}</td><td>${sinal(-somaR(exced), moedaRel(somaR(exced)))}</td><td class="sit">${listaItens(exced)}</td></tr></tbody>`);
+  linhasS.push(`<tbody><tr class="tot"><td></td><td class="e" colspan="4">SALDO LÍQUIDO DO PEDIDO</td><td>${sinal(liquido, moedaRel(Math.abs(liquido)))}</td><td></td></tr></tbody>`);
+  u.push(`<div>${secao(3, 'Saldo por produto (pedido − NF)')}<div class="rt-sub">Saldo positivo (+): quantidade do pedido ainda disponível para faturamento em notas futuras. Saldo negativo (−): quantidade faturada acima do pedido, que precisa ser retificada.</div>
+    <div class="rt-leg"><span><i style="background:#2D6A4F"></i>Positivo (+) — saldo a faturar</span><span><i style="background:#C0392B"></i>Negativo (−) — ultrapassado</span></div></div>`);
+  u.push(`<table class="rt-tab" data-dividir><thead><tr><th class="c">Item<span class="cont"></span></th><th class="e">Produto</th><th>Pedido${un ? ` (${esc(un)})` : ''}</th><th>${esc(nfCurto)}${un ? ` (${esc(un)})` : ''}</th><th>Saldo${un ? ` (${esc(un)})` : ''}</th><th>Saldo (R$)</th><th class="e">Situação</th></tr></thead>${linhasS.join('')}</table>`);
+  u.push(`<div class="rt-nota">Saldo em R$ = saldo em ${un === 't' ? 'toneladas' : 'quantidade'} × valor unitário do pedido (COM REIDI). O saldo líquido de ${moedaRel(liquido)} corresponde ao saldo a faturar (${moedaRel(somaR(positivos))}) descontado do saldo ultrapassado (${moedaRel(somaR(exced))}). Pedido antes do aditivo ${esc(adt.numero)}: ${moedaRel(antes)}; depois: ${moedaRel(depois)}.</div>`);
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(adt.numero)} — Pedido ${esc(ped.numero || '')}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
-<style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_DISTRATO}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
-${barraImpressao('Aditivo de pedido — use "Salvar como PDF" na janela de impressão (A4 retrato).')}
+<style>${CSS_REL_CLIENTE}${CSS_PDF_NF}${CSS_DISTRATO}${CSS_RETIF}${BARRA_IMPRESSAO_CSS}</style></head><body class="nf-doc">
+${barraImpressao('Anexo de retificação de saldo — use "Salvar como PDF" na janela de impressão (A4 retrato).')}
 <div class="doc"><div id="paginas"></div><div id="fonte">${u.join('')}</div></div></body></html>`;
 }
 
@@ -18059,7 +18150,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.114.1';
+const VERSAO_FD = '1.115.0';
 
 /* ---- Entrada somente por controlador ---- */
 
