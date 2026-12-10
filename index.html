@@ -746,6 +746,13 @@ img { max-width: 100%; display: block; }
 .ctc-kpi--danger  .ctc-kpi__value { color: var(--ctc-danger-strong); }
 .ctc-kpi--warning { --_accent: var(--ctc-warning-solid); }
 .ctc-kpi--accent  .ctc-kpi__value { color: var(--_accent); }
+/* v1.119.1: faixa de pendencias do Dashboard numa linha so; cartao sem pendencia fica cinza e discreto */
+.fd-pend { gap: var(--ctc-sp-2); }
+.fd-pend .ctc-kpi { padding: var(--ctc-sp-2) var(--ctc-sp-3); min-height: 0; }
+.fd-pend .ctc-kpi__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-pend .ctc-kpi__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-pend .ctc-kpi:not(.ctc-kpi--danger):not(.ctc-kpi--warning) { --_accent: var(--ctc-neutral-300); }
+.fd-pend .ctc-kpi:not(.ctc-kpi--danger):not(.ctc-kpi--warning) .ctc-kpi__value { color: var(--ctc-neutral-400); }
 
 /* KPI grande: texto escala com a largura do card */
 .ctc-kpi--lg { min-height: 120px; padding: var(--ctc-sp-4) var(--ctc-sp-5); border-left-width: 6px; }
@@ -13458,6 +13465,7 @@ function faixaPendenciasFD() {
     .sort((x, y) => y.perc - x.perc);
 
   const cartao = (cfg, abrir) => {
+    if (!cfg.variante && /^(R\$)?\s*0(,00)?$/.test(String(cfg.valor))) cfg = { ...cfg, valor: '—' };
     const k = criarKpi(cfg).elemento;
     k.setAttribute('role', 'button');
     k.setAttribute('tabindex', '0');
@@ -13467,26 +13475,26 @@ function faixaPendenciasFD() {
     k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
     return k;
   };
-  return h('div', { class: 'ctc-grid ctc-grid--3', 'data-fd': 'pendencias' },
+  return h('div', { class: 'ctc-grid ctc-grid--6 fd-pend', 'data-fd': 'pendencias' },
     cartao({ rotulo: 'Pedidos estourados', valor: String(estourados.length),
-      sub: estourados.length ? `faturado acima do pedido · ${estourados.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : 'nenhum pedido acima do valor',
-      variante: estourados.length ? 'danger' : 'success' },
+      sub: estourados.length ? `${estourados.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : 'nenhum',
+      variante: estourados.length ? 'danger' : undefined },
     () => abrirListaPendenciaFD({
       titulo: 'Pedidos estourados (faturado acima do valor do pedido)',
       mensagem: 'Estes pedidos já receberam NFs acima do valor. Abra o pedido e registre um aditivo (botões "Cobrir pelo valor" ou "Cobrir pela quantidade").',
       dados: dadosPedidos(estourados), colunas: colPedidos, onLinha: (l) => abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
     })),
-    cartao({ rotulo: 'Pedidos quase sem saldo', valor: String(baixos.length),
-      sub: baixos.length ? `avanço ≥ ${LIMITE_CRITICO_FD}% · ${baixos.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : `todos com folga (saldo ≥ ${100 - LIMITE_CRITICO_FD}%)`,
-      variante: baixos.length ? 'warning' : 'success' },
+    cartao({ rotulo: `Pedidos críticos (≥ ${LIMITE_CRITICO_FD}%)`, valor: String(baixos.length),
+      sub: baixos.length ? `${baixos.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : 'nenhum',
+      variante: baixos.length ? 'warning' : undefined },
     () => abrirListaPendenciaFD({
       titulo: `Pedidos quase sem saldo (avanço a partir de ${LIMITE_CRITICO_FD}%)`,
       mensagem: 'Mesmo critério do selo "Crítico" da Visão geral.',
       dados: dadosPedidos(baixos), colunas: colPedidos, onLinha: (l) => abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
     })),
-    cartao({ rotulo: 'Distratos aguardando aprovação', valor: formatarMoeda(somar(distPend, 'valorSaldo')),
-      sub: distPend.length ? plural(distPend.length, 'distrato solicitado', 'distratos solicitados') : 'nenhum distrato pendente',
-      variante: distPend.length ? 'warning' : 'success' },
+    cartao({ rotulo: 'Distratos a aprovar', valor: formatarMoeda(somar(distPend, 'valorSaldo')),
+      sub: distPend.length ? plural(distPend.length, 'distrato solicitado', 'distratos solicitados') : 'nenhum',
+      variante: distPend.length ? 'warning' : undefined },
     () => abrirListaPendenciaFD({
       titulo: 'Distratos aguardando aprovação',
       mensagem: 'Enquanto estiver SOLICITADO, o saldo continua no pedido. Abra o pedido para aprovar ou reprovar.',
@@ -13500,17 +13508,17 @@ function faixaPendenciasFD() {
       ],
       onLinha: (l) => l._p && abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
     })),
-    cartao({ rotulo: 'NFs a lançar no e-clic', valor: formatarMoeda(somar(aLancar, 'valor')), sub: aLancar.length ? plural(aLancar.length, 'nota fiscal', 'notas fiscais') : 'tudo lançado', variante: aLancar.length ? 'warning' : 'success' },
+    cartao({ rotulo: 'NFs a lançar no e-clic', valor: formatarMoeda(somar(aLancar, 'valor')), sub: aLancar.length ? plural(aLancar.length, 'nota fiscal', 'notas fiscais') : 'tudo lançado', variante: aLancar.length ? 'warning' : undefined },
     () => abrirListaPendenciaFD({
       titulo: 'NFs a lançar no e-clic', mensagem: 'Notas fiscais ainda sem o lançamento no e-clic.',
       dados: dadosNotas(aLancar), colunas: colNotas, onLinha: (l) => abrirModalNota(l._nf), pagina: 'base', textoPagina: 'Ir para a Base',
     })),
-    cartao({ rotulo: 'Boletos vencidos sem comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: aguard.length ? `${plural(aguard.length, 'boleto', 'boletos')} · anexe o comprovante de pagamento` : 'nenhum boleto pendente', variante: aguard.length ? 'danger' : 'success' },
+    cartao({ rotulo: 'Vencidos sem comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: aguard.length ? plural(aguard.length, 'boleto', 'boletos') : 'nenhum', variante: aguard.length ? 'danger' : undefined },
     () => abrirListaPendenciaFD({
       titulo: 'Boletos vencidos sem comprovante', mensagem: 'O vencimento já passou e o boleto ainda não tem comprovante de pagamento anexado.',
       dados: dadosBoletos(aguard), colunas: colBoletos, onLinha: (l) => abrirModalBoleto(l._b), pagina: 'base', textoPagina: 'Ir para a Base',
     })),
-    cartao({ rotulo: 'Vencem em até 2 dias', valor: formatarMoeda(somar(vence, 'valor')), sub: vence.length ? plural(vence.length, 'boleto', 'boletos') : 'nenhum boleto', variante: vence.length ? 'warning' : 'success' },
+    cartao({ rotulo: 'Vencem em até 2 dias', valor: formatarMoeda(somar(vence, 'valor')), sub: vence.length ? plural(vence.length, 'boleto', 'boletos') : 'nenhum', variante: vence.length ? 'warning' : undefined },
     () => abrirListaPendenciaFD({
       titulo: 'Boletos que vencem em até 2 dias', dados: dadosBoletos(vence), colunas: colBoletos, onLinha: (l) => abrirModalBoleto(l._b), pagina: 'base', textoPagina: 'Ir para a Base',
     })));
@@ -18503,7 +18511,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.119.0';
+const VERSAO_FD = '1.119.1';
 
 /* ---- Entrada somente por controlador ---- */
 
