@@ -16911,12 +16911,14 @@ function htmlPdfAditivo(ped, adt) {
   const rotQtd = un ? `Qtd (${esc(un)})` : 'Qtd';
   const temCodigo = linhas.some((l) => l.pr.codigo);
   const q3 = (v) => vn(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const qx = (v) => vn(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 6 });
   const sinal = (v, txt) => (Math.abs(v) < 5e-7 ? txt : `${v < 0 ? '−' : '+'} ${txt}`);
   const exced = linhas.filter((l) => l.saldo < -5e-7);
   const positivos = linhas.filter((l) => l.saldo > 5e-7);
   const qtdExc = exced.reduce((t, l) => t - l.saldo, 0);
   const listaItens = (ls) => { const ns = ls.map((l) => l.n); return ns.length > 1 ? `Itens ${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}` : ns.length ? `Item ${ns[0]}` : '—'; };
   const nomeNfs = nfs.length === 1 ? `NF ${nfs[0].numero}` : nfs.length ? `NFs ${nfs.map((n) => n.numero).join(', ')}` : 'NF';
+  const qtdAdtTot = (adt.itens || []).reduce((t, i) => t + vn(i.qtdAdicional), 0);
   const nfCurto = nfs.length > 1 ? `NFs (${nfs.length})` : nomeNfs;
   const qtdPedTot = linhas.reduce((t, l) => t + l.qtdPed, 0);
   const qtdNfTot = linhas.reduce((t, l) => t + l.qtdNf, 0);
@@ -16937,7 +16939,7 @@ function htmlPdfAditivo(ped, adt) {
         <div class="s">${esc((obra.cliente || '—').toUpperCase())}${obra.consorcio ? ` · ${esc(obra.consorcio.toUpperCase())}` : ''}</div></div>
     </div>
     <div class="dist-valor"><div><div class="rot">Saldo ultrapassado a retificar</div><div class="v">− ${moedaRel(valorAdt)}</div>
-      <div class="ext">${exced.length ? `${q3(qtdExc)}${un ? ` ${esc(un)}` : ''} faturadas na ${esc(nomeNfs)} acima do saldo de ${exced.length} ${exced.length === 1 ? 'item' : 'itens'} do Pedido ${esc(ped.numero || '')}` : `Aditivo no Pedido ${esc(ped.numero || '')}`}${adt.motivo ? ` · ${esc(adt.motivo)}` : ''}</div></div>
+      <div class="ext">${exced.length ? `${q3(qtdExc)}${un ? ` ${esc(un)}` : ''} faturadas na ${esc(nomeNfs)} acima do saldo de ${exced.length} ${exced.length === 1 ? 'item' : 'itens'} do Pedido ${esc(ped.numero || '')}` : `Aditivo no Pedido ${esc(ped.numero || '')}`}${un ? ` · aditivo de ${qx(qtdAdtTot)} ${esc(un)}` : ''}${adt.motivo ? ` · ${esc(adt.motivo)}` : ''}</div></div>
       <div class="lado">Status<br><b>REGISTRADO</b><br>aditivo de ${dataRel(adt.data)}</div></div></div>`);
   const secao = (n, t) => `<div class="dist-sec"><span class="b"></span><h2>${n}. ${esc(t)}</h2><span class="l"></span></div>`;
   u.push(`<div>${secao(1, 'Dados do pedido')}<div class="dist-dados">
@@ -16946,8 +16948,21 @@ function htmlPdfAditivo(ped, adt) {
       <div><div class="rot">Insumo (atividade)</div><div class="v">${esc((ins?.nome || '—').toUpperCase())}</div><div class="s">${esc(obra.nome || '')}</div></div>
       <div><div class="rot">Valor total do pedido</div><div class="v">${moedaRel(antes)}</div><div class="s">${q3(qtdPedTot)}${un ? ` ${esc(un)}` : ''}</div></div>
       <div><div class="rot">Valor faturado (${esc(nfCurto)})</div><div class="v">${moedaRel(faturado)}</div><div class="s">${q3(qtdNfTot)}${un ? ` ${esc(un)}` : ''} · ${percRel(antes > 0 ? (faturado / antes) * 100 : 0, 1)} do pedido</div></div>
-      <div class="rt-card-alerta"><div class="rot">Novo valor do pedido</div><div class="v">${moedaRel(depois)}</div><div class="s">após retificação (${antes > 0 ? `+${percRel((valorAdt / antes) * 100, 1)}` : '—'})</div></div>
+      <div class="rt-card-alerta"><div class="rot">Novo valor do pedido</div><div class="v">${moedaRel(depois)}</div><div class="s">após retificação (${antes > 0 ? `+${percRel((valorAdt / antes) * 100, 1)}` : '—'})${un ? ` · ${qx(qtdPedTot + qtdAdtTot)} ${esc(un)}` : ''}</div></div>
     </div></div>`);
+  /* v1.116: 2. quantitativo aditivado (exato, mesmo quando o aditivo foi lancado pelo valor) */
+  const linhasA = (adt.itens || []).map((i) => {
+    const l = linhas.find((x) => x.pr.id === i.produtoId);
+    const pr = l?.pr || produtoPorId(i.produtoId);
+    const unit = pr ? unitComEfetivo(pr) : vn(i.unitCom);
+    const forma = i.novo ? 'Produto novo' : i.valorInformado != null ? 'Pelo valor (R$)' : 'Pela quantidade';
+    return `<tbody><tr><td class="c"><b>${l ? l.n : '—'}</b></td><td class="e"><b>${esc(pr?.descricao || i.descricao || '—')}</b><small>${esc(forma)}</small></td>
+      <td>${qx(vn(i.qtdAnterior))}</td><td class="pos">+ ${qx(vn(i.qtdAdicional))}</td><td>${qx(vn(i.qtdAnterior) + vn(i.qtdAdicional))}</td>
+      <td>${moedaRel(unit)}</td><td class="pos">+ ${moedaRel(valorItemAditivo(i))}</td></tr></tbody>`;
+  });
+  linhasA.push(`<tbody><tr class="tot"><td></td><td class="e">TOTAL ADITIVADO</td><td></td><td>${un ? `+ ${qx(qtdAdtTot)}` : ''}</td><td></td><td></td><td>+ ${moedaRel(valorAdt)}</td></tr></tbody>`);
+  u.push(`<div>${secao(2, 'Quantitativo aditivado')}<div class="rt-sub">Quantidade acrescentada em cada item pelo aditivo ${esc(adt.numero)} (quantidade exata registrada; quando o aditivo é pelo valor, quantidade = valor ÷ valor unitário COM REIDI).</div></div>`);
+  u.push(`<table class="rt-tab" data-dividir><thead><tr><th class="c">Item<span class="cont"></span></th><th class="e">Produto</th><th>Pedido antes${un ? ` (${esc(un)})` : ''}</th><th>Aditivo${un ? ` (${esc(un)})` : ''}</th><th>Pedido depois${un ? ` (${esc(un)})` : ''}</th><th>Valor unit.</th><th>Valor do aditivo</th></tr></thead>${linhasA.join('')}</table>`);
   /* 2. comparativo pedido x NF */
   const corPerc = (p) => (p > 100.005 ? '#C0392B' : p >= 99.995 ? '#2D6A4F' : p > 0 ? '#B87500' : '#495057');
   const situ = (l) => (l.perc > 100.005 ? '<span class="rt-badge exc">Excedido</span>' : l.qtdNf <= 5e-7 ? '<span class="rt-badge nao">Não faturado</span>' : l.perc >= 99.995 ? '<span class="rt-badge ok">Atendido</span>' : '<span class="rt-badge par">Parcial</span>');
@@ -16959,7 +16974,7 @@ function htmlPdfAditivo(ped, adt) {
       <td class="c">${situ(l)}</td></tr></tbody>`);
   const nCols = temCodigo ? 4 : 3;
   linhasC.push(`<tbody><tr class="tot"><td class="e" colspan="${nCols}">TOTAL DO PEDIDO</td><td class="cp">${q3(qtdPedTot)}</td><td class="cp">${moedaRel(valPedTot)}</td><td class="cn">${q3(qtdNfTot)}</td><td class="cn">${moedaRel(valNfTot)}</td><td class="c">${percRel(valPedTot > 0 ? (valNfTot / valPedTot) * 100 : 0, 1)}</td><td></td></tr></tbody>`);
-  u.push(`<div>${secao(2, 'Comparativo pedido × nota fiscal')}<div class="rt-sub">Todos os itens do pedido, com o que foi faturado na ${esc(nomeNfs)} e o percentual atendido de cada um.</div>
+  u.push(`<div>${secao(3, 'Comparativo pedido × nota fiscal')}<div class="rt-sub">Todos os itens do pedido, com o que foi faturado na ${esc(nomeNfs)} e o percentual atendido de cada um.</div>
     <div class="rt-leg"><span><i style="background:#2E4A8C"></i>Pedido ${esc(ped.numero || '')}</span><span><i style="background:#2D6A4F"></i>${esc(nfCurto)}</span><span><i style="background:#C0392B"></i>Acima do pedido</span></div></div>`);
   u.push(`<table class="rt-tab" data-dividir><thead><tr><th colspan="${nCols + 1}"></th><th class="grp-p c" colspan="2">PEDIDO ${esc(ped.numero || '')}</th><th class="grp-n c" colspan="2">${esc(nfCurto.toUpperCase())}</th><th colspan="2"></th></tr>
     <tr><th class="c">Item<span class="cont"></span></th>${temCodigo ? '<th class="c">Material</th>' : ''}<th class="e">Produto</th><th>Valor unit.</th><th class="grp-p">${rotQtd}</th><th class="grp-p">Valor</th><th class="grp-n">${rotQtd}</th><th class="grp-n">Valor</th><th class="c">% faturado</th><th class="c">Situação</th></tr></thead>${linhasC.join('')}</table>`);
@@ -16977,7 +16992,7 @@ function htmlPdfAditivo(ped, adt) {
   linhasS.push(`<tbody><tr class="lin-pos"><td></td><td class="e">Saldo positivo — a faturar</td><td></td><td></td><td>${sinal(somaQ(positivos), q3(somaQ(positivos)))}</td><td>${sinal(somaR(positivos), moedaRel(somaR(positivos)))}</td><td class="sit">${listaItens(positivos)}</td></tr></tbody>`);
   linhasS.push(`<tbody><tr class="lin-neg"><td></td><td class="e">Saldo negativo — ultrapassado a retificar</td><td></td><td></td><td>${sinal(-somaQ(exced), q3(somaQ(exced)))}</td><td>${sinal(-somaR(exced), moedaRel(somaR(exced)))}</td><td class="sit">${listaItens(exced)}</td></tr></tbody>`);
   linhasS.push(`<tbody><tr class="tot"><td></td><td class="e" colspan="4">SALDO LÍQUIDO DO PEDIDO</td><td>${sinal(liquido, moedaRel(Math.abs(liquido)))}</td><td></td></tr></tbody>`);
-  u.push(`<div>${secao(3, 'Saldo por produto (pedido − NF)')}<div class="rt-sub">Saldo positivo (+): quantidade do pedido ainda disponível para faturamento em notas futuras. Saldo negativo (−): quantidade faturada acima do pedido, que precisa ser retificada.</div>
+  u.push(`<div>${secao(4, 'Saldo por produto (pedido − NF)')}<div class="rt-sub">Saldo positivo (+): quantidade do pedido ainda disponível para faturamento em notas futuras. Saldo negativo (−): quantidade faturada acima do pedido, que precisa ser retificada.</div>
     <div class="rt-leg"><span><i style="background:#2D6A4F"></i>Positivo (+) — saldo a faturar</span><span><i style="background:#C0392B"></i>Negativo (−) — ultrapassado</span></div></div>`);
   u.push(`<table class="rt-tab" data-dividir><thead><tr><th class="c">Item<span class="cont"></span></th><th class="e">Produto</th><th>Pedido${un ? ` (${esc(un)})` : ''}</th><th>${esc(nfCurto)}${un ? ` (${esc(un)})` : ''}</th><th>Saldo${un ? ` (${esc(un)})` : ''}</th><th>Saldo (R$)</th><th class="e">Situação</th></tr></thead>${linhasS.join('')}</table>`);
   u.push(`<div class="rt-nota">Saldo em R$ = saldo em ${un === 't' ? 'toneladas' : 'quantidade'} × valor unitário do pedido (COM REIDI). O saldo líquido de ${moedaRel(liquido)} corresponde ao saldo a faturar (${moedaRel(somaR(positivos))}) descontado do saldo ultrapassado (${moedaRel(somaR(exced))}). Pedido antes do aditivo ${esc(adt.numero)}: ${moedaRel(antes)}; depois: ${moedaRel(depois)}.</div>`);
@@ -18150,7 +18165,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.115.0';
+const VERSAO_FD = '1.116.0';
 
 /* ---- Entrada somente por controlador ---- */
 
