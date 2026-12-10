@@ -12968,7 +12968,7 @@ const SECOES_BASE = [
 
 function situacaoPedido(r) {
   if (r.perc >= 99.995) return 'Esgotado';
-  if (r.perc >= 80) return 'Crítico';
+  if (r.perc >= LIMITE_CRITICO_FD) return 'Crítico';
   return 'Normal';
 }
 const VARIANTE_SITUACAO = { Normal: 'success', Crítico: 'warning', Esgotado: 'danger' };
@@ -13389,24 +13389,131 @@ function paginaVisaoGeral() {
 
 
 /* v1.105: faixa de pendencias no Dashboard (clique leva a tela certa) */
+/* v1.119: limite unico de "pedido critico" (saldo abaixo de 10% = avanco a partir de 90%), usado na faixa e na arvore */
+const LIMITE_CRITICO_FD = 90;
+
+/** v1.119: lista da pendencia numa janela (o clique no cartao mostra so os itens daquele alerta). */
+function abrirListaPendenciaFD({ titulo, mensagem, dados, colunas, onLinha, pagina, textoPagina }) {
+  const tabela = criarTabela({
+    dados, colunas, compacta: true, listrada: true, altura: 'auto',
+    vazio: { titulo: 'Nada pendente aqui', mensagem: 'Quando houver itens neste alerta, eles aparecem nesta lista.' },
+    onLinhaClick: onLinha ? (l) => { modal.fechar(); onLinha(l); } : undefined,
+  });
+  const modal = criarModal({
+    titulo, tamanho: 'xl', destruirAoFechar: true,
+    conteudo: [
+      mensagem ? h('div', { class: 'ctc-text-sm ctc-text-muted' }, mensagem) : null,
+      tabela.elemento,
+      onLinha ? h('div', { class: 'ctc-text-xs ctc-text-subtle' }, 'Clique numa linha para abrir.') : null,
+    ],
+    acoes: [
+      pagina ? { texto: textoPagina || 'Ir para a tela', variante: 'outline', onClick: () => { appAtual && appAtual.navegar(pagina); } } : null,
+      { texto: 'Fechar', variante: 'primary' },
+    ].filter(Boolean),
+  });
+  modal.abrir();
+}
+
+/* v1.105: faixa de pendencias no Dashboard; v1.119: + pedidos estourados e distratos aguardando aprovacao,
+   mesmo criterio de critico da arvore e o clique abre a lista so dos itens do alerta */
 function faixaPendenciasFD() {
+  const pedDaNota = (n) => pedidos.find((p) => p.id === n.pedidoId) || null;
+  const notaDoBol = (b) => notas.find((n) => n.id === b.notaId) || null;
+  const fornNota = (n) => terceiroDoPedido(pedDaNota(n) || {})?.nome || '—';
   const aLancar = notas.filter((n) => !n.eclic);
   const aguard = boletos.filter((b) => statusBoleto(b) === 'Aguardando comprovante');
   const vence = boletos.filter((b) => prazoBoleto(b) === 'Vence em até 2 dias');
-  const baixos = pedidos.filter((p) => { const r = resumoPedido(p); return r.saldo > 0.005 && vn(p.valor) > 0 && r.saldo / vn(p.valor) < 0.1; });
-  const cartao = (cfg, pagina) => {
+  const resumos = pedidos.map((p) => ({ p, r: resumoPedido(p) }));
+  const estourados = resumos.filter(({ r }) => r.saldo < -0.005);
+  const baixos = resumos.filter(({ p, r }) => r.saldo > 0.005 && vn(p.valor) > 0 && r.perc >= LIMITE_CRITICO_FD);
+  const distPend = distratos.filter((x) => statusDistrato(x) === 'Solicitado');
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+
+  const colNotas = [
+    { campo: 'numero', titulo: 'Nº NF', render: (v) => h('b', {}, v) },
+    { campo: 'data', titulo: 'Data', tipo: 'data' },
+    { campo: 'forn', titulo: 'Fornecedor' },
+    { campo: 'pedido', titulo: 'Pedido' },
+    { campo: 'valor', titulo: 'Valor', tipo: 'moeda', total: 'soma' },
+  ];
+  const dadosNotas = (lista) => lista.map((n) => ({ _nf: n, numero: n.numero, data: n.data, forn: fornNota(n), pedido: pedDaNota(n)?.numero || '—', valor: vn(n.valor) }));
+  const colBoletos = [
+    { campo: 'numero', titulo: 'Nº doc. boleto', render: (v) => h('b', {}, v || '—') },
+    { campo: 'vencimento', titulo: 'Vencimento', tipo: 'data' },
+    { campo: 'nf', titulo: 'NF' },
+    { campo: 'forn', titulo: 'Fornecedor' },
+    { campo: 'valor', titulo: 'Valor', tipo: 'moeda', total: 'soma' },
+  ];
+  const dadosBoletos = (lista) => lista.map((b) => { const n = notaDoBol(b); return { _b: b, numero: b.numero, vencimento: b.vencimento, nf: n?.numero || '—', forn: n ? fornNota(n) : '—', valor: vn(b.valor) }; })
+    .sort((x, y) => String(x.vencimento).localeCompare(String(y.vencimento)));
+  const colPedidos = [
+    { campo: 'numero', titulo: 'Pedido', render: (v) => h('b', {}, v) },
+    { campo: 'forn', titulo: 'Fornecedor' },
+    { campo: 'valor', titulo: 'Valor do pedido', tipo: 'moeda', total: 'soma' },
+    { campo: 'faturado', titulo: 'Faturado (NFs)', tipo: 'moeda', total: 'soma' },
+    { campo: 'saldo', titulo: 'Saldo', tipo: 'moeda', total: 'soma', render: (v) => h('span', { class: v < -0.004 ? 'ctc-text-danger ctc-num' : 'ctc-num' }, formatarMoeda(v)) },
+    { campo: 'perc', titulo: 'Avanço', tipo: 'percentual', casas: 1 },
+  ];
+  const dadosPedidos = (lista) => lista.map(({ p, r }) => ({ _p: p, numero: p.numero, forn: terceiroDoPedido(p)?.nome || '—', valor: vn(p.valor), faturado: r.faturado, saldo: r.saldo, perc: r.perc }))
+    .sort((x, y) => y.perc - x.perc);
+
+  const cartao = (cfg, abrir) => {
     const k = criarKpi(cfg).elemento;
     k.setAttribute('role', 'button');
     k.setAttribute('tabindex', '0');
-    k.title = 'Clique para abrir';
-    k.addEventListener('click', () => appAtual && appAtual.navegar(pagina));
+    k.title = 'Clique para ver a lista';
+    k.style.cursor = 'pointer';
+    k.addEventListener('click', abrir);
+    k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
     return k;
   };
-  return h('div', { class: 'ctc-grid ctc-grid--4', 'data-fd': 'pendencias' },
-    cartao({ rotulo: 'NFs a lançar no e-clic', valor: formatarMoeda(somar(aLancar, 'valor')), sub: aLancar.length ? `${aLancar.length} nota(s) fiscal(is)` : 'tudo lançado', variante: aLancar.length ? 'warning' : 'success' }, 'base'),
-    cartao({ rotulo: 'Aguardando comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: aguard.length ? `${aguard.length} boleto(s) vencido(s) em aberto` : 'nenhum boleto pendente', variante: aguard.length ? 'danger' : 'success' }, 'base'),
-    cartao({ rotulo: 'Vencem em até 2 dias', valor: formatarMoeda(somar(vence, 'valor')), sub: vence.length ? `${vence.length} boleto(s)` : 'nenhum boleto', variante: vence.length ? 'warning' : 'success' }, 'base'),
-    cartao({ rotulo: 'Pedidos quase sem saldo', valor: String(baixos.length), sub: baixos.length ? baixos.slice(0, 3).map((p) => p.numero).join(' · ') : 'todos com folga (≥ 10%)', variante: baixos.length ? 'warning' : 'success' }, 'pedidos'));
+  return h('div', { class: 'ctc-grid ctc-grid--3', 'data-fd': 'pendencias' },
+    cartao({ rotulo: 'Pedidos estourados', valor: String(estourados.length),
+      sub: estourados.length ? `faturado acima do pedido · ${estourados.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : 'nenhum pedido acima do valor',
+      variante: estourados.length ? 'danger' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: 'Pedidos estourados (faturado acima do valor do pedido)',
+      mensagem: 'Estes pedidos já receberam NFs acima do valor. Abra o pedido e registre um aditivo (botões "Cobrir pelo valor" ou "Cobrir pela quantidade").',
+      dados: dadosPedidos(estourados), colunas: colPedidos, onLinha: (l) => abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
+    })),
+    cartao({ rotulo: 'Pedidos quase sem saldo', valor: String(baixos.length),
+      sub: baixos.length ? `avanço ≥ ${LIMITE_CRITICO_FD}% · ${baixos.slice(0, 3).map(({ p }) => p.numero).join(' · ')}` : `todos com folga (saldo ≥ ${100 - LIMITE_CRITICO_FD}%)`,
+      variante: baixos.length ? 'warning' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: `Pedidos quase sem saldo (avanço a partir de ${LIMITE_CRITICO_FD}%)`,
+      mensagem: 'Mesmo critério do selo "Crítico" da Visão geral.',
+      dados: dadosPedidos(baixos), colunas: colPedidos, onLinha: (l) => abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
+    })),
+    cartao({ rotulo: 'Distratos aguardando aprovação', valor: formatarMoeda(somar(distPend, 'valorSaldo')),
+      sub: distPend.length ? plural(distPend.length, 'distrato solicitado', 'distratos solicitados') : 'nenhum distrato pendente',
+      variante: distPend.length ? 'warning' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: 'Distratos aguardando aprovação',
+      mensagem: 'Enquanto estiver SOLICITADO, o saldo continua no pedido. Abra o pedido para aprovar ou reprovar.',
+      dados: distPend.map((x) => { const p = pedidos.find((y) => y.id === x.pedidoId); return { _p: p, numero: x.numero, data: x.data, pedido: p?.numero || '—', forn: terceiroDoPedido(p || {})?.nome || '—', valor: vn(x.valorSaldo) }; }),
+      colunas: [
+        { campo: 'numero', titulo: 'Distrato', render: (v) => h('b', {}, v || '—') },
+        { campo: 'data', titulo: 'Data', tipo: 'data' },
+        { campo: 'pedido', titulo: 'Pedido' },
+        { campo: 'forn', titulo: 'Fornecedor' },
+        { campo: 'valor', titulo: 'Saldo a distratar', tipo: 'moeda', total: 'soma' },
+      ],
+      onLinha: (l) => l._p && abrirPedido(l._p), pagina: 'pedidos', textoPagina: 'Ir para Pedidos',
+    })),
+    cartao({ rotulo: 'NFs a lançar no e-clic', valor: formatarMoeda(somar(aLancar, 'valor')), sub: aLancar.length ? plural(aLancar.length, 'nota fiscal', 'notas fiscais') : 'tudo lançado', variante: aLancar.length ? 'warning' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: 'NFs a lançar no e-clic', mensagem: 'Notas fiscais ainda sem o lançamento no e-clic.',
+      dados: dadosNotas(aLancar), colunas: colNotas, onLinha: (l) => abrirModalNota(l._nf), pagina: 'base', textoPagina: 'Ir para a Base',
+    })),
+    cartao({ rotulo: 'Boletos vencidos sem comprovante', valor: formatarMoeda(somar(aguard, 'valor')), sub: aguard.length ? `${plural(aguard.length, 'boleto', 'boletos')} · anexe o comprovante de pagamento` : 'nenhum boleto pendente', variante: aguard.length ? 'danger' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: 'Boletos vencidos sem comprovante', mensagem: 'O vencimento já passou e o boleto ainda não tem comprovante de pagamento anexado.',
+      dados: dadosBoletos(aguard), colunas: colBoletos, onLinha: (l) => abrirModalBoleto(l._b), pagina: 'base', textoPagina: 'Ir para a Base',
+    })),
+    cartao({ rotulo: 'Vencem em até 2 dias', valor: formatarMoeda(somar(vence, 'valor')), sub: vence.length ? plural(vence.length, 'boleto', 'boletos') : 'nenhum boleto', variante: vence.length ? 'warning' : 'success' },
+    () => abrirListaPendenciaFD({
+      titulo: 'Boletos que vencem em até 2 dias', dados: dadosBoletos(vence), colunas: colBoletos, onLinha: (l) => abrirModalBoleto(l._b), pagina: 'base', textoPagina: 'Ir para a Base',
+    })));
 }
 
 /* v1.105: indicadores da propria pagina (Pedidos / Base) no lugar das duas pizzas do Dashboard */
@@ -18396,7 +18503,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.118.0';
+const VERSAO_FD = '1.119.0';
 
 /* ---- Entrada somente por controlador ---- */
 
