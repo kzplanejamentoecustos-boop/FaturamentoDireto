@@ -14333,7 +14333,8 @@ async function lerBoletoDeArquivo(arquivo) {
   const texto = await extrairTextoPdf(arquivo, 2);
   const achar = (re) => (texto.match(re) || [])[1] || '';
   const linha = achar(/(\d{5}\.?\d{5}\s*\d{5}\.?\d{6}\s*\d{5}\.?\d{6}\s*\d\s*\d{14})/);
-  const venc = paraData(achar(/VENCIMENTO[\s\S]{0,40}?(\d{2}\/\d{2}\/\d{4})/i));
+  /* v1.117.2: vencimento com barra, ponto ou hifen (05/01/2027, 05.01.2027, 05-01-2027) */
+  const venc = paraData(achar(/VENCIMENTO[\s\S]{0,40}?(\d{2}[\/.\-]\d{2}[\/.\-]\d{4})/i).replace(/[.\-]/g, "/"));
   let valor = paraNumero(achar(/VALOR\s+DO\s+DOCUMENTO[\s\S]{0,40}?(\d{1,3}(?:\.\d{3})*,\d{2})/i));
   const digitos = soDigitos(linha);
   if (valor == null && digitos.length === 47) valor = Number(digitos.slice(-10)) / 100;
@@ -18266,7 +18267,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.117.1';
+const VERSAO_FD = '1.117.2';
 
 /* ---- Entrada somente por controlador ---- */
 
