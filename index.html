@@ -8259,6 +8259,8 @@ async function completarUfPorCnpj(lista) {
 }
 const mesHoje = () => formatarData(new Date(), 'iso-mes');
 const textoGrds = (grds) => (grds || []).join('; ');
+/* v1.119.2: GRD do boleto nos relatorios e exportacoes: sem GRD propria, usa a GRD da nota fiscal */
+const grdsBoleto = (b, nf) => ((b && (b.grds || []).length) ? b.grds : (nf?.grds || []));
 const lerGrds = (texto) => String(texto || '').split(/[;,\n]/).map((g) => g.trim()).filter(Boolean);
 
 const insumoPorId = (id) => insumos.find((i) => i.id === id);
@@ -12937,7 +12939,7 @@ const BASES_NOTAS = {
         valor: (r) => (r.bol ? prazoBoleto(r.bol) : 'Sem boleto'),
         render: (r) => (r.bol ? criarBadge({ texto: prazoBoleto(r.bol), variante: VARIANTE_PRAZO[prazoBoleto(r.bol)] }) : criarBadge({ texto: 'Sem boleto', variante: 'warning' })),
       },
-      { id: 'grdbol', titulo: 'Boleto GRD', valor: (r) => (r.bol ? textoGrds(r.bol.grds) : '') },
+      { id: 'grdbol', titulo: 'Boleto GRD', valor: (r) => (r.bol ? textoGrds(grdsBoleto(r.bol, r.nf)) : '') },
       { id: 'obs', titulo: 'Observações', valor: (r) => (r.primeira ? r.nf.observacoes || '' : '') },
     ],
     acoes: (r) => (r.primeira ? [
@@ -15320,7 +15322,7 @@ function linhasNfExport(n) {
     }),
     ...(n.itensSemVinculo || []).map((i) => [i.descricao, '', '', vn(i.quantidade), vn(i.quantidade) ? (vn(i.valorTotal) / vn(i.quantidade)) : '', vn(i.valorTotal), 0, 'Sim']),
   ];
-  const bols = ordenar(boletosDaNota(n.id), 'vencimento', 'asc', 'data').map((b) => [b.numero, b.valor == null ? '' : vn(b.valor), dataTexto(b.vencimento), dataTexto(b.pagamento), statusBoleto(b), textoGrds(b.grds)]);
+  const bols = ordenar(boletosDaNota(n.id), 'vencimento', 'asc', 'data').map((b) => [b.numero, b.valor == null ? '' : vn(b.valor), dataTexto(b.vencimento), dataTexto(b.pagamento), statusBoleto(b), textoGrds(grdsBoleto(b, n))]);
   const linhas = [];
   for (let j = 0; j < Math.max(1, itens.length, bols.length); j += 1) {
     linhas.push([...inicio, ...(itens[j] || ['', '', '', '', '', '', '', '']), ...dadosNf, ...(bols[j] || ['', '', '', '', '', '']), n.observacoes || '']);
@@ -15433,7 +15435,7 @@ function linhasExportBoletos(lista) {
     const nf = notaPorId(b.notaId);
     const ped = pedidoPorId(nf?.pedidoId);
     return [nf?.numero || '', ped?.numero || '', terceiroDoPedido(ped)?.nome || '', b.numero, b.valor == null ? '' : vn(b.valor), dataTexto(b.vencimento),
-      dataTexto(b.pagamento), statusBoleto(b), textoGrds(b.grds), b.observacoes || ''];
+      dataTexto(b.pagamento), statusBoleto(b), textoGrds(grdsBoleto(b, nf)), b.observacoes || ''];
   });
 }
 
@@ -15682,7 +15684,7 @@ function exportarTudo({ comAditivos = false } = {}) {
     const nf = notaPorId(b.notaId);
     const ped = pedidoPorId(nf?.pedidoId);
     return [nf?.numero || '', ped?.numero || '', terceiroDoPedido(ped)?.nome || '', b.numero, b.valor == null ? '' : vn(b.valor), dataTexto(b.vencimento),
-      dataTexto(b.pagamento), statusBoleto(b), textoGrds(b.grds), b.observacoes || ''];
+      dataTexto(b.pagamento), statusBoleto(b), textoGrds(grdsBoleto(b, nf)), b.observacoes || ''];
   });
   const linhasTerceiros = ters.map((t) => {
     const ps = pedidos.filter((p) => p.terceiroId === t.id);
@@ -16421,7 +16423,7 @@ function blocoPedidoHtml(p, op) {
       if (!b) return '<td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>';
       const st = statusBoletoRel(b);
       return `<td>${esc(b.numero || '—')}</td><td>${dataRel(l.nf.data)}</td><td>${dataRel(b.vencimento)}</td><td>${b.pagamento ? dataRel(b.pagamento) : '—'}</td>
-        <td>${badgeHtml(st.texto, st.cor, st.fundo)}</td><td>${esc(textoGrds(b.grds) || '—')}</td>`;
+        <td>${badgeHtml(st.texto, st.cor, st.fundo)}</td><td>${esc(textoGrds(grdsBoleto(b, l.nf)) || '—')}</td>`;
     };
     const linhas = [`<tr><td class="num" rowspan="${nb + 1}"><span class="nnf">${esc(l.nf.numero)}</span></td>
       <td rowspan="${nb}">${dataRel(l.nf.data)}</td><td rowspan="${nb}">${dataRel(l.vencimento)}</td><td rowspan="${nb}">${esc(l.grd)}</td>
@@ -16842,7 +16844,7 @@ function htmlPdfNota(nf) {
   const linhasBol = bols.map((b) => {
     const st = statusBoletoRel(b);
     return `<tbody><tr><td class="e"><b>${esc(b.numero)}</b>${b.observacoes ? `<small>${esc(b.observacoes)}</small>` : ''}</td><td>${moedaRel(b.valor)}</td><td>${dataRel(b.vencimento)}</td><td>${b.pagamento ? dataRel(b.pagamento) : '—'}</td>
-      <td>${selo(st.texto, st.cor, st.fundo)}</td><td>${esc(textoGrds(b.grds) || '—')}</td></tr></tbody>`;
+      <td>${selo(st.texto, st.cor, st.fundo)}</td><td>${esc(textoGrds(grdsBoleto(b, nf)) || '—')}</td></tr></tbody>`;
   });
   if (!linhasBol.length) linhasBol.push('<tbody><tr><td class="e" colspan="6">Nenhum boleto lançado para esta NF</td></tr></tbody>');
   else linhasBol.push(`<tbody><tr class="tot"><td class="e">Total dos boletos</td><td>${moedaRel(somar(bols, 'valor'))}</td><td colspan="4" class="e">${bols.filter((b) => statusBoleto(b) === 'Pago').length} pago(s) de ${bols.length}</td></tr></tbody>`);
@@ -17723,7 +17725,7 @@ function slidesPedido(p, d, op) {
       const b = boletoDaLinhaM(l);
       const st = statusBoletoM(b);
       const venc = b?.vencimento || l.nf.vencimento || '';
-      const grd = b ? grdCurtaM(b.grds) : '';
+      const grd = grdCurtaM(grdsBoleto(b, l.nf));
       const ym = compacto ? y + 0.07 : y + 0.21;
       el.push(
         retM(4.31, y, 8.47, H, 'FFFFFF', { borda: CM.cartaoBorda, arredondado: true }),
@@ -18511,7 +18513,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.119.1';
+const VERSAO_FD = '1.119.2';
 
 /* ---- Entrada somente por controlador ---- */
 
