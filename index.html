@@ -1632,6 +1632,7 @@ img { max-width: 100%; display: block; }
 .fd-vel .fd-pz__centro-sub { font-size: 14px; }
 .fd-vel__lim { font-size: 11px; fill: #94a3b8; font-weight: 600; }
 .fd-pz__leg-movel.fd-vel__leg { display: flex; width: 100%; max-width: 380px; margin: 4px auto 0; }
+.fd-pz__leg-movel > div.fd-vel__total { border-top: 1px solid #cbd5e1; padding-top: 7px; margin-top: 1px; color: #0f172a; font-weight: 700; }
 .fd-pz__leg-movel > div { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; color: #475569; }
 .fd-pz__ponto-movel { width: 12px; height: 12px; border-radius: 4px; }
 .fd-pz__valor-movel { color: #0f172a; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -13682,11 +13683,15 @@ function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) 
         h('span', { class: 'fd-resumo__tit' }, titulo, h('small', { class: 'fd-resumo__explica' }, explica)),
         h('span', { class: 'fd-resumo__total' }, formatarMoeda(destaque), ' ', h('small', {}, sub))),
       grafico,
-      /* legenda so no celular (os rotulos ao redor da pizza ficariam pequenos demais) */
-      h('div', { class: 'fd-pz__leg-movel fd-vel__leg' }, fatias.map((f) => h('div', {},
+      /* legenda com valores; v1.139: linha de TOTAL (base do velocimetro) no fim */
+      h('div', { class: 'fd-pz__leg-movel fd-vel__leg' }, ...fatias.map((f) => h('div', {},
         h('span', { class: 'fd-pz__ponto-movel', style: `background:${f.cor}` }),
         h('span', {}, `${f.rotulo} · `, h('b', { style: `color:${f.cor}` }, f.pct)),
-        h('b', { class: 'fd-pz__valor-movel' }, f.texto)))));
+        h('b', { class: 'fd-pz__valor-movel' }, f.texto))),
+        h('div', { class: 'fd-vel__total' },
+          h('span', {}),
+          h('span', {}, `${rotBase.charAt(0).toUpperCase()}${rotBase.slice(1)} · `, h('b', {}, '100%')),
+          h('b', { class: 'fd-pz__valor-movel' }, formatarMoeda(base)))));
   };
   const insumos = `${qtdInsumos} insumo${qtdInsumos === 1 ? '' : 's'}`;
   const ligacao = valor > 0.004
@@ -19125,7 +19130,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.138.0';
+const VERSAO_FD = '1.139.0';
 
 /* ---- Entrada somente por controlador ---- */
 
