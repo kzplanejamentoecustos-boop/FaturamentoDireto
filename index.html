@@ -13588,7 +13588,7 @@ function svgPizzaFD({ fatias, centro, rotuloCentro }) {
 
 /* v1.123: Consumido (NFs) e Comprometido (pedidos), os dois sobre o total dos insumos */
 function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) {
-  const COR = { consumido: '#1d4ed8', comprometido: '#60a5fa', resto: '#94a3b8', acima: '#dc2626' };
+  const COR = { consumido: '#059669', comprometido: '#60a5fa', resto: '#94a3b8', acima: '#dc2626' };
   const pizza = ({ titulo, explica, parte, cor, rotParte, rotResto, rotCentro, sub }) => {
     const resto = totalFD - parte;
     const acima = resto < -0.004;
@@ -18761,7 +18761,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.123.0';
+const VERSAO_FD = '1.123.1';
 
 /* ---- Entrada somente por controlador ---- */
 
