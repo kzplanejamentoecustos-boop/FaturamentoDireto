@@ -1281,6 +1281,9 @@ img { max-width: 100%; display: block; }
 .fd-pz__val { font-size: 20px; fill: #0f172a; font-weight: 800; font-variant-numeric: tabular-nums; }
 .fd-pz__centro { font-size: 38px; font-weight: 800; fill: #0f172a; font-variant-numeric: tabular-nums; }
 .fd-pz__centro-sub { font-size: 15px; fill: #64748b; }
+.fd-resumo__explica { display: block; font-size: 12px; font-weight: 500; color: #64748b; text-transform: none; letter-spacing: 0; margin-top: 2px; }
+.fd-resumo__liga { grid-column: 1 / -1; text-align: center; font-size: 13px; color: #475569; background: #fff; border-radius: 12px; padding: 10px 14px; box-shadow: var(--ctc-shadow-1); }
+.fd-resumo__liga b { color: #0f172a; }
 .fd-pz__extra { text-align: center; font-size: 12px; color: #475569; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
 /* v1.80: graficos de pizza do topo */
 .fd-pizza { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
@@ -13583,36 +13586,47 @@ function svgPizzaFD({ fatias, centro, rotuloCentro }) {
   return el;
 }
 
+/* v1.123: Consumido (NFs) e Comprometido (pedidos), os dois sobre o total dos insumos */
 function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) {
-  const COR = { consumido: '#2563eb', saldo: '#16a34a', acima: '#dc2626' };
-  const pizza = ({ titulo, total, sub, consumido, extra }) => {
-    const saldo = total - consumido;
-    const acima = saldo < 0;
+  const COR = { consumido: '#1d4ed8', comprometido: '#60a5fa', resto: '#94a3b8', acima: '#dc2626' };
+  const pizza = ({ titulo, explica, parte, cor, rotParte, rotResto, rotCentro, sub }) => {
+    const resto = totalFD - parte;
+    const acima = resto < -0.004;
     const fatias = (acima
-      ? [{ rotulo: 'Consumido até o total', valor: total, cor: COR.consumido }, { rotulo: 'Acima do total', valor: -saldo, cor: COR.acima }]
-      : [{ rotulo: `Consumido (${nfs.length} NF${nfs.length === 1 ? '' : 's'})`, valor: consumido, cor: COR.consumido }, { rotulo: 'Saldo', valor: saldo, cor: COR.saldo }])
-      .map((f) => ({ ...f, pct: formatarPercentual(pctFD(f.valor, total), { casas: 1 }), texto: formatarMoeda(f.valor) }));
-    const grafico = svgPizzaFD({ fatias, centro: formatarPercentual(pctFD(consumido, total), { casas: 1 }), rotuloCentro: 'consumido' });
+      ? [{ rotulo: `${rotParte} até o total`, valor: totalFD, cor }, { rotulo: 'Acima do total', valor: -resto, cor: COR.acima }]
+      : [{ rotulo: rotParte, valor: parte, cor }, { rotulo: rotResto, valor: Math.max(0, resto), cor: COR.resto }])
+      .map((f) => ({ ...f, pct: formatarPercentual(pctFD(f.valor, totalFD), { casas: 1 }), texto: formatarMoeda(f.valor) }));
+    const grafico = svgPizzaFD({ fatias, centro: formatarPercentual(pctFD(parte, totalFD), { casas: 1 }), rotuloCentro: rotCentro });
     grafico.setAttribute('role', 'img');
-    grafico.setAttribute('aria-label', `${titulo}: total ${formatarMoeda(total)}; ${fatias.map((f) => `${f.rotulo} ${f.pct} (${f.texto})`).join('; ')}`);
+    grafico.setAttribute('aria-label', `${titulo}: ${explica}; total dos insumos ${formatarMoeda(totalFD)}; ${fatias.map((f) => `${f.rotulo} ${f.pct} (${f.texto})`).join('; ')}`);
     return h('div', { class: 'fd-resumo__bloco' },
       h('div', { class: 'fd-resumo__cab' },
-        h('span', { class: 'fd-resumo__tit' }, titulo),
-        h('span', { class: 'fd-resumo__total' }, formatarMoeda(total), ' ', h('small', {}, sub))),
+        h('span', { class: 'fd-resumo__tit' }, titulo, h('small', { class: 'fd-resumo__explica' }, explica)),
+        h('span', { class: 'fd-resumo__total' }, formatarMoeda(parte), ' ', h('small', {}, sub))),
       grafico,
       /* legenda so no celular (os rotulos ao redor da pizza ficariam pequenos demais) */
       h('div', { class: 'fd-pz__leg-movel' }, fatias.map((f) => h('div', {},
         h('span', { class: 'fd-pz__ponto-movel', style: `background:${f.cor}` }),
         h('span', {}, `${f.rotulo} · `, h('b', { style: `color:${f.cor}` }, f.pct)),
-        h('b', { class: 'fd-pz__valor-movel' }, f.texto)))),
-      extra ? h('div', { class: 'fd-pz__extra' }, extra) : null);
+        h('b', { class: 'fd-pz__valor-movel' }, f.texto)))));
   };
+  const aguardando = Math.max(0, valor - faturado);
+  const ligacao = valor > 0.004
+    ? h('div', { class: 'fd-resumo__liga' },
+      `Base: total dos insumos ${formatarMoeda(totalFD)} (${qtdInsumos} insumo${qtdInsumos === 1 ? '' : 's'}) · Do comprometido, `,
+      h('b', {}, `${formatarPercentual(pctFD(faturado, valor), { casas: 1 })} já foi consumido`), ' · ',
+      h('b', {}, formatarMoeda(aguardando)), ' em pedido aguardando NF')
+    : h('div', { class: 'fd-resumo__liga' }, `Base: total dos insumos ${formatarMoeda(totalFD)} (${qtdInsumos} insumo${qtdInsumos === 1 ? '' : 's'}) · Nenhum pedido de compra lançado ainda`);
   return h('div', { class: 'fd-resumo' },
     pizza({
-      titulo: 'Faturamento direto — total dos insumos', total: totalFD, consumido: faturado, sub: `em ${qtdInsumos} insumo(s)`,
-      extra: `Em pedidos: ${formatarMoeda(valor)} (${formatarPercentual(pctFD(valor, totalFD), { casas: 2 })} do total)`,
+      titulo: 'Consumido', explica: 'já faturado em NF', parte: faturado, cor: COR.consumido,
+      rotParte: 'Faturado', rotResto: 'A faturar', rotCentro: 'consumido', sub: `em ${nfs.length} NF${nfs.length === 1 ? '' : 's'}`,
     }),
-    pizza({ titulo: 'Pedidos de compra', total: valor, consumido: faturado, sub: `em ${peds.length} pedido(s)` }));
+    pizza({
+      titulo: 'Comprometido', explica: 'já em pedido de compra', parte: valor, cor: COR.comprometido,
+      rotParte: 'Em pedido', rotResto: 'Sem pedido', rotCentro: 'comprometido', sub: `em ${peds.length} pedido${peds.length === 1 ? '' : 's'}`,
+    }),
+    ligacao);
 }
 
 /* Base de faturamento (v1.76): so Notas e boletos */
@@ -18747,7 +18761,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.122.0';
+const VERSAO_FD = '1.123.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -19767,8 +19781,8 @@ Object.assign(TOURS_FD, {
   ] },
   dashboard: { t: 'Dashboard', passos: [
     { pagina: 'visao', sel: SEL('.ctc-main [data-fd=pendencias]'), tit: 'Pendências', txt: 'NFs a lançar no e-clic, boletos aguardando comprovante, boletos que vencem em até 2 dias e pedidos quase sem saldo. <b>Verde</b> = em dia; amarelo/vermelho = atenção. Clique no cartão para abrir a tela.' },
-    { pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tit: 'Faturamento direto — total dos insumos', txt: 'Pizza do <b>total dos insumos</b> (aba Insumos, com aditivos): quanto já foi <b>consumido</b> pelas NFs e o <b>saldo</b>. No centro, o % consumido. Embaixo, quanto já está em pedidos.' },
-    { pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tit: 'Pedidos de compra', txt: 'Pizza do <b>total dos pedidos</b>: consumido pelas NFs e saldo a faturar.' },
+    { pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tit: 'Consumido', txt: 'Quanto do <b>total dos insumos</b> (aba Insumos, com aditivos) já foi <b>faturado em NF</b> e quanto falta faturar. No centro, o % consumido.' },
+    { pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tit: 'Comprometido', txt: 'Quanto do <b>total dos insumos</b> já está <b>em pedido de compra</b> e quanto ainda não tem pedido. Embaixo, quanto do comprometido já foi consumido e quanto está em pedido aguardando NF.' },
     { pagina: 'visao', sel: SEL('.fd-arv'), tit: 'Árvore por insumo', txt: 'Começa fechada no insumo. Cada linha mostra <b>Total</b>, <b>Consumido (NFs)</b>, <b>Saldo</b> e a barra de <b>Avanço</b>.' },
     { pagina: 'visao', sel: SEL('.fd-arv__lin--n1'), tit: 'Linha do insumo', txt: 'Clique na linha para abrir os <b>fornecedores</b> do insumo. Clique no <b>nome</b> para abrir o cadastro do insumo.' },
     { pagina: 'visao', antes: AC.arvore(1), sel: SEL('.fd-arv__lin--n2'), tit: 'Fornecedor (terceiro)', txt: 'Faixa verde. Total = soma dos pedidos do fornecedor. Clique para ver os pedidos dele.' },
@@ -19953,8 +19967,8 @@ const AJUDA_FD = {
   /* Dashboard */
   pendencias: { grupo: 'Dashboard', t: 'Pendências (cartões do topo)', p: 'pendencias pendente atencao alerta eclic lancar boleto vencido comprovante vencer pedido sem saldo', f: 'Quatro cartões no topo do Dashboard: <b>NFs a lançar no e-clic</b>, <b>boletos aguardando comprovante</b> (em aberto e vencidos), <b>boletos que vencem em até 2 dias</b> e <b>pedidos quase sem saldo</b> (menos de 10%). Verde = em dia; amarelo/vermelho = atenção. Clique no cartão para abrir a tela.', onde: 'Dashboard, logo no topo.', pagina: 'visao', sel: SEL('.ctc-main [data-fd=pendencias]') },
   prazo_consumido: { grupo: 'Obra e aditivos', t: 'Prazo × consumido', p: 'prazo decorrido consumido ritmo atraso andamento contrato', f: 'Compara o <b>prazo decorrido</b> da obra (até o fim vigente) com o <b>consumido</b> em NFs sobre o previsto. A barra do consumido fica vermelha quando está mais de 10 pontos abaixo do prazo.', onde: 'Obra e aditivos, logo abaixo dos números da vigência.', pagina: 'obra', sel: TITULO_PAINEL('Prazo × consumido') },
-  pizza_insumos: { grupo: 'Dashboard', t: 'Gráfico Faturamento direto — total dos insumos', p: 'grafico pizza total insumos faturamento direto consumido saldo', f: 'Mostra o total dos insumos (valor da aba Insumos, com aditivos), quanto já foi <b>consumido</b> pelas NFs e o <b>saldo</b>, com % e valor. No centro, o % consumido; embaixo, quanto já está em pedidos.', onde: 'Dashboard, em cima à esquerda.', pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tour: 'dashboard' },
-  pizza_pedidos: { grupo: 'Dashboard', t: 'Gráfico Pedidos de compra', p: 'grafico pizza pedidos compra consumido saldo', f: 'Mostra o total dos pedidos, quanto as NFs já consumiram e o saldo a faturar, com % e valor.', onde: 'Dashboard, em cima à direita.', pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tour: 'dashboard' },
+  pizza_insumos: { grupo: 'Dashboard', t: 'Gráfico Consumido', p: 'grafico pizza consumido faturado total insumos faturamento direto saldo a faturar', f: 'Mostra quanto do total dos insumos (aba Insumos, com aditivos) já foi <b>consumido</b>, ou seja, faturado em NF, e quanto falta faturar, com % e valor.', onde: 'Dashboard, em cima à esquerda.', pagina: 'visao', sel: SEL('.fd-resumo__bloco'), tour: 'dashboard' },
+  pizza_pedidos: { grupo: 'Dashboard', t: 'Gráfico Comprometido', p: 'grafico pizza comprometido pedidos compra sem pedido aguardando nf', f: 'Mostra quanto do total dos insumos já está <b>comprometido</b> em pedidos de compra e quanto ainda não tem pedido, com % e valor. Embaixo dos dois gráficos: quanto do comprometido já foi consumido e quanto está em pedido aguardando NF.', onde: 'Dashboard, em cima à direita.', pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tour: 'dashboard' },
   arvore: { grupo: 'Dashboard', t: 'Árvore insumo › fornecedor › pedido', p: 'arvore visao geral insumo fornecedor pedido abrir fechar', f: 'Começa fechada no insumo. Clicando na linha abre os fornecedores (faixa verde) e depois os pedidos. Cada nível mostra total, consumido (NFs), saldo e a barra de avanço.', onde: 'Dashboard, embaixo dos gráficos.', pagina: 'visao', sel: SEL('.fd-arv'), tour: 'dashboard' },
   composicao: { grupo: 'Dashboard', t: 'Composição', p: 'composicao pedido itens notas fiscais nfs detalhe', f: 'Abre a janela do pedido com duas abas: <b>Itens do pedido</b> (quantidade e valor total, consumido e saldo de cada item) e <b>Notas fiscais</b> (as NFs com data, BM, valor, REIDI, saldo após a NF, boleto e vencimento).', onde: 'Na linha de cada pedido, no Dashboard.', pagina: 'visao', antes: AC.arvore(2), sel: SEL('.fd-arv__comp'), tour: 'composicao' },
   exportar_tudo: { grupo: 'Importar / Exportar', t: 'Exportar tudo', p: 'exportar tudo planilha completa excel', f: 'Gera a planilha completa: obra, aditivos, insumos, terceiros, pedidos, NFs e boletos (no mesmo formato aceito pela importação).', onde: 'Importar / Exportar.', pagina: 'importar', sel: BT('Exportar tudo') },
