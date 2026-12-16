@@ -9712,26 +9712,22 @@ function contextoProjecao() {
  * cada cartao tem rotulo, valor e sub (texto pequeno), todos a partir do contexto.
  */
 const CARTOES_PROJECAO = [
+  /* v1.127: so o mes atual (previsto e realizado) e o saldo dos proximos meses */
   {
-    rotulo: () => 'Consumido nos meses anteriores',
-    valor: (c) => c.soma(c.real, 0, c.idx),
-    sub: (c) => (c.idx > 0 ? `${c.rotulo(0).split(' · ')[0]} a ${c.rotulo(c.idx - 1)} · previsto era ${formatarMoeda(c.soma(c.prev, 0, c.idx))}` : 'nenhum BM anterior'),
+    rotulo: (c) => `${c.ehAtual ? 'Mês atual' : 'Mês de referência'} · ${c.rotulo(c.idx)} · previsto`,
+    valor: (c) => c.prev[c.idx],
+    sub: () => 'previsto na projeção',
   },
   {
-    rotulo: (c) => `${c.ehAtual ? 'Mês atual' : 'Mês de referência'} · ${c.rotulo(c.idx)}`,
+    rotulo: (c) => `${c.ehAtual ? 'Mês atual' : 'Mês de referência'} · ${c.rotulo(c.idx)} · realizado`,
     valor: (c) => c.real[c.idx],
-    sub: (c) => `consumido de ${formatarMoeda(c.prev[c.idx])} previsto (${formatarPercentual(c.prev[c.idx] > 0 ? (c.real[c.idx] / c.prev[c.idx]) * 100 : 0)})`,
+    sub: (c) => `${formatarPercentual(c.prev[c.idx] > 0 ? (c.real[c.idx] / c.prev[c.idx]) * 100 : 0)} do previsto (NFs do BM)`,
     progresso: (c) => (c.prev[c.idx] > 0 ? Math.min(100, (c.real[c.idx] / c.prev[c.idx]) * 100) : 0),
   },
   {
-    rotulo: (c) => `Previsão próximo BM · ${c.rotulo(c.idx + 1)}`,
-    valor: (c) => (c.idx + 1 < c.n ? c.prev[c.idx + 1] : 0),
-    sub: (c) => (c.idx + 1 < c.n ? 'previsto na projeção' : 'último BM da obra'),
-  },
-  {
     rotulo: () => 'Saldo dos próximos meses',
-    valor: (c) => c.soma(c.prev, c.idx + 2, c.n),
-    sub: (c) => (c.idx + 2 < c.n ? `${c.rotulo(c.idx + 2)} a ${c.rotulo(c.n - 1)}` : 'sem meses depois do próximo BM'),
+    valor: (c) => c.soma(c.prev, c.idx + 1, c.n),
+    sub: (c) => (c.idx + 1 < c.n ? `${c.rotulo(c.idx + 1)} a ${c.rotulo(c.n - 1)}` : 'último BM da obra'),
   },
 ];
 
@@ -10107,7 +10103,7 @@ function painelProjecaoBM() {
   function desenhar(foco = null) {
     const c = contextoProjecao();
     /* painel do mes (pequeno) */
-    const cartoes = h('div', { class: 'ctc-grid ctc-grid--4' }, CARTOES_PROJECAO.map((k) => criarKpi({
+    const cartoes = h('div', { class: 'ctc-grid ctc-grid--3' }, CARTOES_PROJECAO.map((k) => criarKpi({
       rotulo: k.rotulo(c), valor: formatarMoeda(k.valor(c)), sub: k.sub(c),
       progresso: k.progresso ? { percentual: k.progresso(c) } : undefined,
     }).elemento));
@@ -18725,7 +18721,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.126.0';
+const VERSAO_FD = '1.127.0';
 
 /* ---- Entrada somente por controlador ---- */
 
