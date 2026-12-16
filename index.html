@@ -1345,8 +1345,14 @@ img { max-width: 100%; display: block; }
 .fd-resumo__item.is-zero { opacity: .45; }
 
 /* v1.80: Visao geral em arvore (insumo > fornecedor > pedido > NF) */
-.fd-arv { --fd-arv-cols: minmax(260px, 1fr) 160px 160px 160px 200px; font-size: 13px; overflow-x: auto; }
-.fd-arv__cab, .fd-arv__lin, .fd-arv__total { display: grid; grid-template-columns: var(--fd-arv-cols); align-items: center; gap: 12px; min-width: 860px; }
+.fd-arv { --fd-arv-cols: minmax(240px, 1fr) 44px 104px 104px 136px 124px 96px 130px 130px 136px 150px; font-size: 13px; overflow-x: auto; }
+.fd-arv__cab, .fd-arv__lin, .fd-arv__total { display: grid; grid-template-columns: var(--fd-arv-cols); align-items: center; gap: 10px; min-width: 1560px; }
+/* v1.125: colunas vindas da aba Insumos */
+.fd-arv__un { color: #475569; font-size: 12px; }
+.fd-arv__num.is-zero { color: #94a3b8; font-weight: 400; }
+.fd-arv__num--leve { font-weight: 500; color: #334155; }
+.fd-arv__selo { display: inline-flex; justify-content: flex-end; }
+.fd-arv__lin--n1.is-aberto .fd-arv__un, .fd-arv__lin--n1.is-aberto .fd-arv__num--leve { color: #e2e8f0; }
 .fd-arv__cab { padding: 8px 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #64748b; }
 .fd-arv__cab span:not(:first-child) { text-align: right; }
 .fd-arv__cab--n1 { background: #1e293b; color: #e2e8f0; }
@@ -1570,6 +1576,7 @@ img { max-width: 100%; display: block; }
   .fd-arv__lin, .fd-arv__total { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; padding: 10px 12px; }
   .fd-arv__lin .fd-arv__nome, .fd-arv__total .fd-arv__nome { grid-column: 1 / -1; }
   .fd-arv__col { text-align: left; }
+  .fd-arv__col:empty, .fd-arv__col:has(> span:empty:only-child) { display: none; }
   .fd-arv__col::before { content: attr(data-rot); display: block; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .3px; }
   .fd-arv__lin--n1.is-aberto .fd-arv__col::before, .fd-arv__total .fd-arv__col::before { color: #cbd5e1; }
   .fd-arv__avanco { justify-content: flex-start; }
@@ -9639,22 +9646,6 @@ function paginaInsumos() {
       { campo: 'nome', titulo: 'Insumo' },
       { campo: 'unidade', titulo: 'Un.' },
       { campo: 'quantidade', titulo: 'Qtd. prevista', tipo: 'numero', casas: 2 },
-      {
-        campo: 'qtdFaturada', titulo: 'Qtd. faturada', tipo: 'numero', casas: 2,
-        render: (v, l) => {
-          const avisos = [];
-          if (l.qf.foraUnidade.length) avisos.push(`Fora da soma (unidade diferente de "${l.qf.unidade || '—'}"): ${l.qf.foraUnidade.map((f) => `${formatarNumero(f.qtd, 2)} ${f.unidade}`).join('; ')}`);
-          if (l.qf.nfsSemItens) avisos.push(`${l.qf.nfsSemItens} NF(s) sem produtos/quantidade lançados`);
-          const aviso = avisos.length ? h('span', { style: { color: 'var(--ctc-warning-solid, #d97706)', marginLeft: '4px' } }, '⚠') : null;
-          /* nada faturado: traco discreto, para os numeros reais se destacarem */
-          if (!(v > 0)) {
-            return h('div', { title: avisos.join('\n') || 'Nenhuma quantidade faturada em NF', style: { textAlign: 'right' } },
-              h('span', { class: 'ctc-text-muted' }, '—'), aviso);
-          }
-          return h('div', { title: avisos.join('\n') || null, style: { textAlign: 'right', fontWeight: '600', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } },
-            formatarNumero(v, 2), aviso);
-        },
-      },
       { campo: 'valorTotal', titulo: 'Valor total', tipo: 'moeda', total: 'soma' },
       ...(temAditivoValor() ? [
         { campo: 'aditivos', titulo: 'Aditivos', tipo: 'moeda', total: 'soma' },
@@ -9662,14 +9653,6 @@ function paginaInsumos() {
       ] : []),
       { campo: 'mensal', titulo: 'Estimado/mês', tipo: 'moeda', total: 'soma' },
       { campo: 'falta', titulo: 'Projeção por BM', ordenavel: false, render: (v) => seloDistribuicao(v) },
-      { campo: 'terceiros', titulo: 'Terceiros', tipo: 'numero' },
-      { campo: 'comprometido', titulo: 'Em pedidos', tipo: 'moeda', total: 'soma' },
-      { campo: 'faturado', titulo: 'Faturado', tipo: 'moeda', total: 'soma' },
-      { campo: 'saldo', titulo: 'Saldo a faturar', tipo: 'moeda', total: 'soma' },
-      {
-        campo: 'avanco', titulo: 'Avanço (faturado)', ordenavel: false,
-        render: (_, l) => { const p = l.vigente > 0 ? (l.faturado / l.vigente) * 100 : 0; return h('div', { class: 'ctc-stack' }, criarProgresso({ percentual: p, variante: p > 100 ? 'danger' : null }), h('span', { class: 'ctc-text-xs ctc-text-muted' }, formatarPercentual(p))); },
-      },
       {
         campo: 'acoes', titulo: '', ordenavel: false, classe: 'ctc-col--actions',
         render: (_, l) => botoesLinha([
@@ -9692,10 +9675,8 @@ function paginaInsumos() {
     onMudar: (id) => { abaInsumos = id; },
     abas: [
       { id: 'lista', texto: 'Insumos', conteudo: () => h('div', { class: 'ctc-stack' }, alertaDistribuicao(), criarPainel({ titulo: 'Insumos', icone: 'tabela', semEspaco: true, conteudo: tabela.elemento }).elemento,
-        /* v1.105: comparativo visual por insumo */
-        linhas.length ? h('div', { class: 'ctc-grid ctc-grid--2' },
-          criarPainel({ titulo: 'Faturado por insumo', icone: 'grafico', tag: 'R$ em NFs', conteudo: criarBarras({ itens: linhas.map((l) => ({ rotulo: l.nome, valor: l.faturado })), formato: 'moeda' }) }).elemento,
-          criarPainel({ titulo: 'Saldo a faturar por insumo', icone: 'moeda', tag: 'vigente − faturado', conteudo: criarBarras({ itens: linhas.map((l) => ({ rotulo: l.nome, valor: l.saldo, variante: l.saldo < 0 ? 'danger' : 'success' })), formato: 'moeda' }) }).elemento) : null) },
+        /* v1.125: consumo, pedidos, saldo e avanco por insumo ficam so na Visao geral (Dashboard); graficos por insumo retirados */
+        h('div', { class: 'ctc-text-xs ctc-text-subtle' }, 'Aqui fica o cadastro dos insumos. Qtd. faturada, em pedidos, consumido, saldo e avanço de cada insumo estão no Dashboard, na Visão geral.')) },
       { id: 'projecao', texto: 'Projeção por BM', conteudo: () => painelProjecaoBM() },
     ],
   });
@@ -13391,7 +13372,8 @@ function secaoGeralArvore() {
       if (f.terceiro && !ters.length) return;
       if (!insOk && !ters.length) return;
       const r = resumoInsumo(ins);
-      lista.push({ ins, ters, total: r.vigente, consumido: r.faturado, emPedidos: r.comprometido, qtdTers: r.ters.length, qtdPeds: r.peds.length, qtdNfs: r.nfs.length });
+      lista.push({ ins, ters, total: r.vigente, consumido: r.faturado, emPedidos: r.comprometido, qtdTers: r.ters.length, qtdPeds: r.peds.length, qtdNfs: r.nfs.length,
+        qf: qtdFaturadaInsumo(ins, r), mensal: estimadoMensal(ins), falta: distribuicaoInsumo(ins).falta });
     });
     return lista;
   }
@@ -13403,7 +13385,30 @@ function secaoGeralArvore() {
   const cabecalho = (nivel, colunas) => h('div', { class: `fd-arv__cab fd-arv__cab--n${nivel}` }, colunas.map((c) => h('span', {}, c)));
   const abrirItem = (fn) => (e) => { e.stopPropagation(); fn(); };
 
-  const ROTULOS = { 1: [rotuloValorInsumo(), 'Consumido (NFs)', 'Saldo', 'Avanço'], 2: ['Total dos pedidos', 'Consumido (NFs)', 'Saldo', 'Avanço'], 3: ['Valor do pedido', 'Consumido (NFs)', 'Saldo', 'Avanço'] };
+  /* v1.125: colunas da aba Insumos trazidas para a arvore (Un., quantidades, estimado/mes, projecao por BM, em pedidos) */
+  const COLS = (valor, pedidos) => ['Un.', 'Qtd. prevista', 'Qtd. faturada', valor, 'Estimado/mês', 'Projeção por BM', pedidos, 'Consumido (NFs)', 'Saldo', 'Avanço'];
+  const SO_FILHO = (pedidos) => ['', '', '', '', '', '', pedidos, 'Consumido (NFs)', 'Saldo', 'Avanço'];
+  const ROTULOS = { 1: COLS(rotuloValorInsumo(), 'Em pedidos'), 2: SO_FILHO('Total dos pedidos'), 3: SO_FILHO('Valor do pedido') };
+  /* selo curto da Projecao por BM (o valor fica no titulo, ao passar o mouse) */
+  const seloCurto = (falta) => {
+    const ok = Math.abs(falta) < 0.05;
+    const el = criarBadge({ texto: ok ? 'Fecha' : (falta > 0 ? 'A distribuir' : 'Excede'), variante: ok ? 'success' : (falta > 0 ? 'warning' : 'danger') });
+    if (!ok) el.title = `${falta > 0 ? 'A distribuir' : 'Excede'} ${formatarMoeda(Math.abs(falta))} na Projeção por BM`;
+    return el;
+  };
+  const vazio = () => h('span', {});
+  const qtdFat = (qf) => {
+    const avisos = [];
+    if (qf.foraUnidade.length) avisos.push(`Fora da soma (unidade diferente de "${qf.unidade || '—'}"): ${qf.foraUnidade.map((f) => `${formatarNumero(f.qtd, 2)} ${f.unidade}`).join('; ')}`);
+    if (qf.nfsSemItens) avisos.push(`${qf.nfsSemItens} NF(s) sem produtos/quantidade lançados`);
+    const aviso = avisos.length ? h('span', { style: { color: 'var(--ctc-warning-solid, #d97706)', marginLeft: '4px' } }, '⚠') : null;
+    if (!(qf.qtd > 0)) return h('span', { class: 'fd-arv__num is-zero', title: avisos.join('\n') || 'Nenhuma quantidade faturada em NF' }, '—', aviso);
+    return h('span', { class: 'fd-arv__num', title: avisos.join('\n') || null }, formatarNumero(qf.qtd, 2), aviso);
+  };
+  const qtdPrev = (ins) => (ins.quantidade == null || ins.quantidade === '' ? h('span', { class: 'fd-arv__num is-zero' }, '—') : h('span', { class: 'fd-arv__num fd-arv__num--leve' }, formatarNumero(vn(ins.quantidade), 2)));
+  /* fornecedor e pedido: so pedidos, consumido, saldo e avanco (o resto e do insumo) */
+  const valoresFilho = (total, consumido) => [vazio(), vazio(), vazio(), vazio(), vazio(), vazio(),
+    moeda(total), moeda(consumido), moeda(total - consumido, true), avanco(pctFD(consumido, total))];
   function linha({ nivel, chave, filhos, codigo, nome, onAbrir, sub, valores, junto }) {
     const aberto = chave && (abertosGeral.has(chave) || Boolean(norm(consulta.busca).trim()));
     const lin = h('div', {
@@ -13427,29 +13432,32 @@ function secaoGeralArvore() {
   function render() {
     const dados = montarDados();
     const filhosIns = [];
-    let tTotal = 0; let tCons = 0; let tPed = 0;
+    let tTotal = 0; let tCons = 0; let tPed = 0; let tMensal = 0;
     dados.forEach((d) => {
-      tTotal += d.total; tCons += d.consumido; tPed += d.emPedidos;
+      tTotal += d.total; tCons += d.consumido; tPed += d.emPedidos; tMensal += d.mensal;
       const { lin, aberto } = linha({
         nivel: 1, chave: `i:${d.ins.id}`, filhos: true, codigo: cod(d.ins.id), nome: d.ins.nome, onAbrir: () => abrirModalInsumo(d.ins),
-        sub: `${d.qtdTers} fornecedor(es) · ${d.qtdPeds} pedido(s) · ${d.qtdNfs} NF(s) · em pedidos ${formatarMoeda(d.emPedidos)}`,
-        valores: [moeda(d.total), moeda(d.consumido), moeda(d.total - d.consumido, true), avanco(pctFD(d.consumido, d.total))],
+        sub: `${d.qtdTers} fornecedor(es) · ${d.qtdPeds} pedido(s) · ${d.qtdNfs} NF(s)`,
+        valores: [
+          h('span', { class: 'fd-arv__un' }, d.ins.unidade || '—'), qtdPrev(d.ins), qtdFat(d.qf),
+          moeda(d.total), moeda(d.mensal), h('span', { class: 'fd-arv__selo' }, seloCurto(d.falta)), moeda(d.emPedidos),
+          moeda(d.consumido), moeda(d.total - d.consumido, true), avanco(pctFD(d.consumido, d.total))],
       });
       const bloco = h('div', { class: classes('fd-arv__bloco fd-arv__bloco--n1', aberto && 'is-aberto') }, lin);
       if (aberto) {
         const filhos = h('div', { class: 'fd-arv__filhos' },
-          cabecalho(2, ['Fornecedores do insumo', 'Total dos pedidos', 'Consumido (NFs)', 'Saldo', 'Avanço']));
+          cabecalho(2, ['Fornecedores do insumo', ...ROTULOS[2]]));
         if (!d.ters.length) filhos.append(h('div', { class: 'fd-arv__vazio' }, 'Nenhum fornecedor cadastrado neste insumo.'));
         d.ters.forEach((t) => {
           const r2 = linha({
             nivel: 2, chave: `t:${t.ter.id}`, filhos: true, codigo: cod(t.ter.id), nome: t.ter.nome, onAbrir: () => abrirModalTerceiro(t.ter),
             sub: [t.ter.uf, t.ter.cnpj, `${t.qtdPeds} pedido(s)`].filter(Boolean).join(' · '),
-            valores: [moeda(t.total), moeda(t.consumido), moeda(t.total - t.consumido, true), avanco(pctFD(t.consumido, t.total))],
+            valores: valoresFilho(t.total, t.consumido),
           });
           const b2 = h('div', { class: classes('fd-arv__bloco fd-arv__bloco--n2', r2.aberto && 'is-aberto') }, r2.lin);
           if (r2.aberto) {
             const f2 = h('div', { class: 'fd-arv__filhos' },
-              cabecalho(3, ['Pedidos do fornecedor', 'Valor do pedido', 'Consumido (NFs)', 'Saldo', 'Avanço']));
+              cabecalho(3, ['Pedidos do fornecedor', ...ROTULOS[3]]));
             if (!t.peds.length) f2.append(h('div', { class: 'fd-arv__vazio' }, 'Nenhum pedido cadastrado para este fornecedor.'));
             t.peds.forEach((pd) => {
               const pct = pctFD(pd.consumido, pd.total);
@@ -13464,7 +13472,7 @@ function secaoGeralArvore() {
                 sub: h('span', { class: 'fd-arv__subflex' },
                   `emissão ${formatarData(pd.ped.dataEmissao)}`,
                   criarBadge({ texto: sit, variante: VARIANTE_SITUACAO[sit] })),
-                valores: [moeda(pd.total), moeda(pd.consumido), moeda(pd.total - pd.consumido, true), avanco(pct)],
+                valores: valoresFilho(pd.total, pd.consumido),
               }).lin));
             });
             b2.append(f2);
@@ -13477,11 +13485,15 @@ function secaoGeralArvore() {
     });
     definirMetaBase(`${dados.length} de ${insumos.length} insumos`);
     raiz.replaceChildren(
-      cabecalho(1, ['Insumo', rotuloValorInsumo(), 'Consumido (NFs)', 'Saldo', 'Avanço']),
+      cabecalho(1, ['Insumo', ...ROTULOS[1]]),
       ...(filhosIns.length ? filhosIns : [h('div', { class: 'fd-arv__vazio' }, insumos.length ? 'Nenhum item encontrado para o filtro.' : 'Nenhum insumo cadastrado. Cadastre na aba Insumos.')]),
       dados.length ? h('div', { class: 'fd-arv__total' },
-        h('div', { class: 'fd-arv__nome' }, h('span', { class: 'fd-arv__seta' }), h('div', {}, h('b', {}, 'Total'), h('div', { class: 'fd-arv__sub' }, `em pedidos ${formatarMoeda(tPed)}`))),
+        h('div', { class: 'fd-arv__nome' }, h('span', { class: 'fd-arv__seta' }), h('div', {}, h('b', {}, 'Total'))),
+        h('div', { class: 'fd-arv__col' }), h('div', { class: 'fd-arv__col' }), h('div', { class: 'fd-arv__col' }),
         h('div', { class: 'fd-arv__col', 'data-rot': 'Total' }, moeda(tTotal)),
+        h('div', { class: 'fd-arv__col', 'data-rot': 'Estimado/mês' }, moeda(tMensal)),
+        h('div', { class: 'fd-arv__col' }),
+        h('div', { class: 'fd-arv__col', 'data-rot': 'Em pedidos' }, moeda(tPed)),
         h('div', { class: 'fd-arv__col', 'data-rot': 'Consumido' }, moeda(tCons)),
         h('div', { class: 'fd-arv__col', 'data-rot': 'Saldo' }, moeda(tTotal - tCons, true)),
         h('div', { class: 'fd-arv__col', 'data-rot': 'Avanço' }, avanco(pctFD(tCons, tTotal)))) : null);
@@ -13497,7 +13509,7 @@ function secaoGeralArvore() {
     selects: [],
     /* v1.91: sem Fechar tudo / Ate fornecedores / Abrir tudo / Exportar tudo (abre clicando na linha) */
     acoes: [],
-    rodape: 'Clique na linha do insumo ou do fornecedor para abrir ou fechar; clique no nome para ver os detalhes. "Composição" mostra as NFs do pedido. Insumo: total = valor da aba Insumos. Fornecedor e pedido: total = valor dos pedidos. Consumido = soma das NFs; saldo = total − consumido; avanço = consumido ÷ total.',
+    rodape: 'Clique na linha do insumo ou do fornecedor para abrir ou fechar; clique no nome para ver os detalhes. "Composição" mostra as NFs do pedido. Insumo: valor total = valor da aba Insumos; Un., quantidades, Estimado/mês e Projeção por BM vêm do cadastro do insumo; Em pedidos = soma dos pedidos. Fornecedor e pedido: total = valor dos pedidos. Consumido = soma das NFs; saldo = total − consumido; avanço = consumido ÷ total. Role para o lado para ver todas as colunas.',
   };
 }
 
@@ -18763,7 +18775,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.124.0';
+const VERSAO_FD = '1.125.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -19806,7 +19818,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', janela: true, antes: J_INSUMO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o insumo. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.' },
   ] },
   insumos: { t: 'Tela Insumos', passos: [
-    { pagina: 'insumos', antes: AC.aba('Insumos'), sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Lista de insumos', txt: 'Cada insumo com valor total/vigente, pedidos, faturado e saldos. Clique na linha para editar.' },
+    { pagina: 'insumos', antes: AC.aba('Insumos'), sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Lista de insumos', txt: 'Cadastro de cada insumo: unidade, quantidade prevista, valor total/vigente, estimado/mês e situação da Projeção por BM. Pedidos, faturado e saldos ficam no Dashboard, na Visão geral. Clique na linha para editar.' },
     { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total).' },
     { pagina: 'insumos', sel: BT('Importar', ACOES_PAG), edicao: true, tit: '⬆ Importar', txt: 'Importa os insumos de uma planilha Excel/CSV.' },
     { pagina: 'insumos', sel: BT('Exportar', ACOES_PAG), tit: '⬇ Exportar', txt: 'Baixa a lista de insumos em Excel.' },
