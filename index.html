@@ -1210,6 +1210,8 @@ img { max-width: 100%; display: block; }
 .ctc-main :is(.ctc-toolbar, .ctc-page-header__actions, .ctc-panel__actions) :is(.ctc-btn--success, .fd-btn--verde):not(.ctc-btn--icon) {
   --_bg: #15803d; --_fg: #fff; --_bd: transparent; --_bg-hover: #166534;
 }
+/* v1.134: botao de PDF em vermelho (Excel continua verde) */
+.ctc-main .ctc-btn.fd-btn--pdf:not(.ctc-btn--icon) { --_bg: #b91c1c; --_fg: #fff; --_bd: transparent; --_bg-hover: #991b1b; }
 
 /* Janelas: botoes em vidro claro (pilula); a cor do botao vai para o texto; o principal fica azul */
 .ctc-modal .ctc-btn:not(.ctc-btn--icon) {
@@ -10270,7 +10272,8 @@ function painelProjecaoBM() {
 
     const acoes = [
       editavel && pendentes.length ? botaoFD({ texto: 'Redistribuir diferenças', icone: 'grafico', variante: 'outline', tamanho: 'sm', onClick: () => abrirRedistribuicao(pendentes) }) : null,
-      botaoFD({ texto: 'Exportar', icone: 'download', variante: 'ghost', tamanho: 'sm', titulo: 'Exportar a grade (Excel)', onClick: exportarProjecao }),
+      botaoFD({ texto: 'Exportar PDF', icone: 'documento', variante: 'ghost', tamanho: 'sm', classe: 'fd-btn--pdf', titulo: 'Projeção por BM em PDF, no padrão dos relatórios', onClick: gerarRelatorioProjecaoBm }),
+      botaoFD({ texto: 'Exportar Excel', icone: 'download', variante: 'ghost', tamanho: 'sm', titulo: 'Exportar a grade (Excel)', onClick: exportarProjecao }),
       editavel ? botaoFD({ texto: 'Importar', icone: 'upload', variante: 'ghost', tamanho: 'sm', titulo: 'Importar a grade (Excel/CSV)', onClick: importarProjecao }) : null,
     ].filter(Boolean);
 
@@ -17047,6 +17050,80 @@ ${barraImpressao('Notas fiscais do BM — confira e use "Salvar como PDF" na jan
   });
 }
 
+/* v1.134: Projecao por BM em PDF (padrao dos relatorios): grade em blocos de 8 BMs + resumo por insumo */
+function gerarRelatorioProjecaoBm() {
+  if (!mesesObra().length) { toast.aviso('Defina início e fim da obra'); return; }
+  if (!insumos.length) { toast.aviso('Nenhum insumo cadastrado'); return; }
+  const c = contextoProjecao();
+  const agora = agoraRel();
+  const POR_BLOCO = 8;
+  const lista = ordenar([...insumos], [{ campo: 'nome', direcao: 'asc' }]);
+  const vig = (ins) => c.distPorInsumo.get(ins.id).vigente;
+  const totalInsumos = lista.reduce((t, i) => t + valorVigente(i), 0);
+  const realizado = c.soma(c.vigente, 0, c.fech);
+  const aPrever = c.soma(c.vigente, c.fech, c.n);
+  const falta = lista.reduce((t, i) => t + c.distPorInsumo.get(i.id).falta, 0);
+  const tipoCol = (k) => (k < c.fech ? { cor: '#6C757D', fundo: '#F3F4F6', txt: 'realizado' } : k === c.fech ? { cor: '#2E86AB', fundo: '#EAF4FA', txt: 'BM atual' } : { cor: '#1A2F4E', fundo: '', txt: 'previsto' });
+  const valCel = (v) => (Math.abs(v) >= 0.005 ? moedaRel(v) : '<span class="cinza">—</span>');
+  const kpis = `<div class="pc-kpis">
+    <div><div class="rot">Valor dos insumos</div><div class="v">${moedaRel(totalInsumos)}</div></div>
+    <div><div class="rot">Realizado (BMs fechados)</div><div class="v verde">${moedaRel(realizado)}</div></div>
+    <div><div class="rot">Previsto a partir do BM atual</div><div class="v">${moedaRel(aPrever)}</div></div>
+    <div><div class="rot">A redistribuir</div><div class="v ${Math.abs(falta) >= 0.01 ? '' : 'cinza'}"${Math.abs(falta) >= 0.01 ? ' style="color:#E63946"' : ''}>${moedaRel(falta)}</div></div>
+  </div>`;
+  const legenda = `${pontoHtml('6C757D')} realizado (NFs dos BMs fechados) · ${pontoHtml('2E86AB')} BM atual · ${pontoHtml('1A2F4E')} previsto`;
+  const blocos = [];
+  for (let a = 0; a < c.n; a += POR_BLOCO) blocos.push([a, Math.min(c.n, a + POR_BLOCO)]);
+  const tabelaBloco = ([a, b], ib) => {
+    const ks = Array.from({ length: b - a }, (_, j) => a + j);
+    const ncol = ks.length + 2;
+    const larg = Math.floor((76 / ks.length) * 10) / 10;
+    return `<table class="pedido" data-dividir>
+    <colgroup><col style="width:16%">${ks.map(() => `<col style="width:${larg}%">`).join('')}<col style="width:8%"></colgroup>
+    <thead>
+      <tr class="pc-cab"><td colspan="${ncol}"><table><tr>
+        <td style="padding:0;border:0;background:none;text-align:left;white-space:normal"><div class="ter">PROJEÇÃO POR BM — BM${bmDoMes(c.meses[a])} a BM${bmDoMes(c.meses[b - 1])}<span class="cont"></span></div>
+          <div class="lin">${lista.length} insumo${lista.length === 1 ? '' : 's'} · ${legenda}</div></td>
+        ${ib === 0 ? `<td style="padding:0;border:0;background:none;width:1%">${kpis}</td>` : ''}</tr></table></td></tr>
+      <tr class="faixas"><th style="background:#1A2F4E"></th>${ks.map((k) => `<th style="background:${tipoCol(k).cor}">${tipoCol(k).txt.toUpperCase()}</th>`).join('')}<th style="background:#1A2F4E"></th></tr>
+      <tr class="cols"><th style="text-align:left">Insumo</th>${ks.map((k) => `<th>BM${bmDoMes(c.meses[k])}<small>${esc(formatarData(c.meses[k], 'mes-ano'))}</small></th>`).join('')}<th>Soma do bloco</th></tr>
+    </thead>${lista.map((ins) => {
+      const v = vig(ins);
+      return `<tbody class="nf"><tr><td style="text-align:left"><b>${esc(ins.nome)}</b></td>${ks.map((k) => `<td${tipoCol(k).fundo ? ` style="background:${tipoCol(k).fundo}"` : ''}>${valCel(v[k])}</td>`).join('')}<td><b>${moedaRel(c.soma(v, a, b))}</b></td></tr></tbody>`;
+    }).join('')}
+    <tbody><tr class="pc-total"><td style="text-align:left">TOTAL</td>${ks.map((k) => `<td>${valCel(c.vigente[k])}</td>`).join('')}<td>${moedaRel(c.soma(c.vigente, a, b))}</td></tr></tbody>
+  </table>`;
+  };
+  const resumo = `<table class="pedido" data-dividir>
+    <colgroup><col style="width:30%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+    <thead>
+      <tr class="pc-cab"><td colspan="6"><div class="ter">RESUMO POR INSUMO<span class="cont"></span></div>
+        <div class="lin">Valor do insumo = realizado + previsto + a redistribuir</div></td></tr>
+      <tr class="cols"><th style="text-align:left">Insumo</th><th>Valor do insumo</th><th>Realizado<small>BMs fechados</small></th><th>Previsto<small>do BM atual em diante</small></th><th>Total distribuído</th><th>A redistribuir</th></tr>
+    </thead>${lista.map((ins) => {
+      const d = c.distPorInsumo.get(ins.id);
+      const v = d.vigente;
+      const fl = Math.abs(d.falta) >= 0.01;
+      return `<tbody class="nf"><tr><td style="text-align:left"><b>${esc(ins.nome)}</b></td><td>${moedaRel(valorVigente(ins))}</td><td style="color:#2D9E6B">${moedaRel(c.soma(v, 0, c.fech))}</td><td>${moedaRel(c.soma(v, c.fech, c.n))}</td><td><b>${moedaRel(d.distribuido)}</b></td><td${fl ? ' style="color:#E63946;font-weight:700"' : ''}>${fl ? moedaRel(d.falta) : '<span class="cinza">—</span>'}</td></tr></tbody>`;
+    }).join('')}
+    <tbody><tr class="pc-total"><td style="text-align:left">TOTAL <span class="cinza">(${lista.length} insumo${lista.length === 1 ? '' : 's'})</span></td><td>${moedaRel(totalInsumos)}</td><td>${moedaRel(realizado)}</td><td>${moedaRel(aPrever)}</td><td>${moedaRel(realizado + aPrever)}</td><td>${moedaRel(falta)}</td></tr></tbody>
+  </table>`;
+  const periodo = `BM${bmDoMes(c.meses[0])} (${formatarData(c.meses[0], 'mes-ano')}) a BM${bmDoMes(c.meses[c.n - 1])} (${formatarData(c.meses[c.n - 1], 'mes-ano')})`;
+  const topo = topoRelClienteHtml({ agora }).replace('<h1>Relatório — Faturamento Direto</h1>', `<h1>Relatório — Projeção por BM · ${esc(periodo)}</h1>`);
+  const tituloDoc = `Projeção por BM — ${obra.nome || 'Obra'} — ${agora.data}`;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(tituloDoc)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
+<style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}</style></head><body>
+${barraImpressao('Projeção por BM — confira e use "Salvar como PDF" na janela de impressão (A4 paisagem, margens: nenhuma).')}
+<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div>${blocos.map(tabelaBloco).join('')}${resumo}</div></div></body></html>`;
+  abrirDocumentoImpressao(html, {
+    aoCarregar: (doc) => paginarRelatorio(doc, {
+      titulo: `<span><b>Relatório — Projeção por BM</b>${esc(obra.nome || '')}</span><span>${esc(obra.cliente || '')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</span>`,
+      rodape: `${esc(obra.nome || 'Obra')} · Projeção por BM · emitido em ${agora.data}, ${agora.hora}`,
+    }),
+  });
+}
+
 
 /* =============================================================================
    13a2. PDF DA NOTA FISCAL (ficha completa, A4 retrato)
@@ -18907,7 +18984,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.133.0';
+const VERSAO_FD = '1.134.0';
 
 /* ---- Entrada somente por controlador ---- */
 
