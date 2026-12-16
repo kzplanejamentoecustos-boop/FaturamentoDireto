@@ -978,56 +978,105 @@ img { max-width: 100%; display: block; }
   background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: var(--ctc-fs-xs); }
 .fd-entrada__portal[hidden] { display: none; }
 .fd-entrada__portal svg { flex: none; }
-/* --- v1.120: tela de entrada no formato do Controle de Custos (Rev149) ---
+/* --- v1.120/v1.121: tela de entrada IGUAL a do Controle de Custos (Rev131/Rev149: mesmas medidas e cores) ---
    Base de dados | Novo projeto | Entrar; o perfil e a privacidade abrem em janelas */
-.fd-entrada--v120 .ctc-landing__card { max-width: 400px; padding: 28px 28px 30px; }
-.fd-entrada--v120 .ctc-landing__card > * + * { margin-top: 10px; }
-.fd-entrada--v120 .fd-entrada__logo { min-height: 48px; }
-.fd-entrada--v120 .fd-entrada__logo img { max-height: 72px; max-width: 200px; }
-.fd-entrada--v120 .fd-entrada__titulo { margin-top: 12px; text-align: center; font-size: 20px; }
-.fd-entrada--v120 .fd-entrada__opcao { gap: 16px; padding: 14px 16px; border-width: 1px; border-color: #cbd5e1; border-radius: 10px; box-shadow: none; }
+.fd-entrada--v120 { background: linear-gradient(135deg, #0f172a, #1e293b); }
+.fd-entrada--v120 .ctc-landing__card { max-width: 400px; padding: 28px 28px 32px; border-radius: 14px; text-align: center; color: #1e293b; font-size: 13px;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
+.fd-entrada--v120 .ctc-landing__card > * + * { margin-top: 0; }
+.fd-entrada__selo { width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 12px; background: #1e3a5f; color: #fac775; display: flex; align-items: center; justify-content: center; }
+.fd-entrada__selo[hidden] { display: none; }
+.fd-entrada__selo svg { width: 24px; height: 24px; }
+.fd-entrada--v120 .fd-entrada__logo { height: 72px; min-height: 0; align-items: center; margin: 0 0 8px; }
+.fd-entrada--v120 .fd-entrada__logo[hidden] { display: none; }
+.fd-entrada--v120 .fd-entrada__logo img { max-height: 56px; max-width: 200px; }
+.fd-entrada--v120 .fd-entrada__titulo { margin: 0 0 2px; text-align: center; font-size: 20px; font-weight: 700; color: #0f172a; }
+.fd-entrada--v120 .fd-entrada__opcao { gap: 14px; padding: 14px 16px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; box-shadow: none; color: #000; transition: none; }
+.fd-entrada--v120 .fd-entrada__opcao + .fd-entrada__opcao { margin-top: 8px; }
 .fd-entrada--v120 .fd-entrada__opcao:hover { border-color: #1e3a5f; background: #f8fafc; transform: none; box-shadow: none; }
-.fd-entrada--v120 .fd-entrada__opcao-fim { font-size: 16px; }
-.fd-entrada--v120 .fd-entrada__opcao.is-ok { border: 2px solid #3f6212; background: #f1f8ec; }
-.fd-entrada--v120 .fd-entrada__opcao.is-ok .fd-entrada__tile { background: #3f6212; }
-.fd-entrada--v120 .fd-entrada__tile--navy svg { color: #f2c94c; }
-.fd-entrada__base-ok { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--ctc-fs-xs); font-weight: var(--ctc-fw-bold); color: #475569; }
+.fd-entrada--v120 .fd-entrada__tile { width: 46px; height: 46px; border-radius: 10px; }
+.fd-entrada--v120 .fd-entrada__tile--navy { background: #1e3a5f; color: #fac775; }
+.fd-entrada--v120 .fd-entrada__opcao-titulo { font-size: 14.5px; font-weight: 700; color: #0f172a; line-height: 1.45; }
+.fd-entrada--v120 .fd-entrada__opcao-sub { font-size: 12px; color: #64748b; line-height: 1.45; }
+.fd-entrada--v120 .fd-entrada__opcao-textos { flex: 0 1 auto; }
+.fd-entrada--v120 .fd-entrada__opcao-fim { margin-left: auto; font-size: 13px; color: #94a3b8; }
+.fd-entrada--v120 .fd-entrada__opcao.is-ok { border: 2px solid #3b6d11; background: #f3f9ec; }
+.fd-entrada--v120 .fd-entrada__opcao.is-ok .fd-entrada__tile { background: #3b6d11; color: #fff; }
+.fd-entrada--v120 .ctc-landing__card > .fd-entrada__base-ok, .fd-entrada__base-ok { margin-top: 10px; text-align: center; font-size: 11.5px; line-height: 16px; color: #64748b; }
 .fd-entrada__base-ok[hidden] { display: none; }
-.fd-entrada__base-ok svg { flex: none; width: 14px; height: 14px; padding: 1px; border-radius: 3px; background: #4ade80; color: #fff; }
-.fd-entrada--v120 .fd-entrada__remover { display: block; margin: 2px auto 0; }
-.fd-entrada__entrar { display: block; width: 100%; margin-top: 14px !important; padding: 12px; border: 0; border-radius: 8px; background: #1e3a5f; color: #fff;
-  font: inherit; font-size: var(--ctc-fs-sm); font-weight: var(--ctc-fw-bold); cursor: pointer; }
-.fd-entrada__entrar:hover { background: #24476f; }
-.fd-entrada__entrar:focus-visible { outline: 3px solid var(--ctc-color-focus); outline-offset: 2px; }
+.fd-entrada__base-ok b { font-weight: 700; }
+.fd-entrada--v120 .fd-entrada__remover { display: none; }
+.fd-entrada__entrar { display: block; width: 100%; height: 42px; margin-top: 14px !important; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: #1e3a5f; color: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.fd-entrada__entrar:hover { background: #17304f; }
+.fd-entrada__entrar:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+/* --- v1.121: janelas da entrada IGUAIS as do Controle de Custos (.modal / .mh / .mc / .bp / Rev131 / Rev80) --- */
+.fd-jan-cc .ctc-modal__dialog { width: 100%; border-radius: 16px; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: #1e293b; font-size: 13px; }
+.fd-jan-cc--base .ctc-modal__dialog { max-width: 440px; }
+.fd-jan-cc--perfil .ctc-modal__dialog { max-width: 420px; }
+.fd-jan-cc--pv .ctc-modal__dialog { max-width: 720px; width: 96vw; }
+.fd-jan-cc .ctc-modal__header { padding: 14px 18px; border-radius: 16px 16px 0 0; background: #1e293b; }
+.fd-jan-cc .ctc-modal__title { font-size: 14px; font-weight: 700; color: #fff; }
+.fd-jan-cc .ctc-modal__close { width: 28px; height: 28px; padding: 0; border: 1px solid rgba(255,255,255,.38); border-radius: 50%; color: #fff; font-size: 13px; line-height: 1;
+  background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.08)); -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.55), 0 3px 10px rgba(0,0,0,.18); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.fd-jan-cc .ctc-modal__close:hover { transform: scale(1.04); background: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,.14)); }
+.fd-jan-cc--pv .ctc-modal__close { display: none; }
+.fd-jan-cc .ctc-modal__body { padding: 14px; }
+.fd-jan-cc .ctc-modal__body > * + * { margin-top: 0; }
+.fd-jan-cc .ctc-modal__body > .fd-perfil-linha { margin-top: 8px; }
 /* janela "Base de dados" */
-.fd-base-jan__pergunta { margin: 0 0 12px; font-size: var(--ctc-fs-sm); color: #475569; }
-.fd-base-jan .fd-entrada__fontes { margin-top: 0; }
-.fd-base-jan .fd-entrada__perfil { border-width: 1px; border-color: #cbd5e1; border-radius: 10px; box-shadow: none; }
-.fd-base-jan .fd-entrada__perfil:hover { border-color: #1e3a5f; background: #f8fafc; transform: none; }
+.fd-base-jan__pergunta { margin: 0 0 10px; font-size: 12.5px; color: #475569; }
+.fd-base-jan__opc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fd-base-jan__opc button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff;
+  font: inherit; color: #000; text-align: center; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.1), 0 1px 3px rgba(15,23,42,.12); }
+.fd-base-jan__opc button:hover { border-color: #1e3a5f; background: #f8fafc; }
+.fd-base-jan__opc button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.fd-base-jan__opc .ic { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.fd-base-jan__opc .ic svg { width: 26px; height: 26px; }
+.fd-base-jan__opc .ic--nuvem { background: #e0f2fe; color: #0369a1; }
+.fd-base-jan__opc .ic--json { background: #fef3c7; color: #b45309; }
+.fd-base-jan__opc b { font-size: 13.5px; color: #0f172a; }
+.fd-base-jan__opc small { font-size: 11px; color: #64748b; }
 /* janela "Como voce vai acessar?" */
-.fd-perfil-jan__quem { margin: 0 0 4px; font-size: var(--ctc-fs-sm); color: #475569; }
+.fd-perfil-jan__quem { margin: 0 0 4px; font-size: 12.5px; color: #475569; }
 .fd-perfil-linha { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 12px 14px; text-align: left;
-  border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+  border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font: inherit; color: #000; cursor: pointer; }
 .fd-perfil-linha:hover:not(:disabled) { border-color: #1e3a5f; background: #f8fafc; }
-.fd-perfil-linha:focus-visible { outline: 3px solid var(--ctc-color-focus); outline-offset: 2px; }
+.fd-perfil-linha:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
 .fd-perfil-linha:disabled { opacity: .45; cursor: not-allowed; }
-.fd-perfil-linha b { display: block; font-size: var(--ctc-fs-sm); color: #0f172a; }
-.fd-perfil-linha small { display: block; font-size: var(--ctc-fs-xs); color: #64748b; }
-.fd-perfil-linha .fd-entrada__tile { width: 38px; height: 38px; border-radius: 9px; }
-.fd-perfil-linha .fd-entrada__tile svg { width: 20px; height: 20px; }
-.fd-entrada__tile--leitor { background: #e6f1fb; color: #185fa5; }
-.fd-entrada__tile--editor { background: #faeeda; color: #854f0b; }
-.fd-entrada__tile--admin { background: #eeedfe; color: #534ab7; }
-/* janela "Privacidade e Termos de Uso" */
-.fd-pv { font-size: var(--ctc-fs-sm); line-height: 1.55; color: #334155; }
-.fd-pv h4 { margin: 14px 0 4px; font-size: var(--ctc-fs-sm); color: #0f172a; }
-.fd-pv p { margin: 0; }
-.fd-pv ul { margin: 4px 0 0; padding-left: 20px; }
-.fd-pv__aviso { margin: 12px 0 4px !important; padding: 8px 12px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; color: #b45309; font-size: var(--ctc-fs-xs); }
-.fd-pv__pre { padding: 1px 6px; border-radius: 4px; background: #fde68a; color: #92400e; font-weight: var(--ctc-fw-bold); }
-.fd-pv__texto { max-height: 52vh; overflow-y: auto; padding-right: 6px; }
-.fd-pv__aceite { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; cursor: pointer; }
-.fd-pv__aceite input { width: 18px; height: 18px; flex: none; cursor: pointer; }
+.fd-perfil-linha b { display: block; font-size: 14px; color: #0f172a; line-height: 1.45; }
+.fd-perfil-linha small { display: block; font-size: 12px; color: #64748b; line-height: 1.45; }
+.fd-perfil-linha .ic { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex: none; }
+.fd-perfil-linha .ic svg { width: 20px; height: 20px; }
+.fd-perfil-linha .ic--leitor { background: #e6f1fb; color: #185fa5; }
+.fd-perfil-linha .ic--editor { background: #faeeda; color: #854f0b; }
+.fd-perfil-linha .ic--admin { background: #eeedfe; color: #534ab7; }
+/* janela "Privacidade e Termos de Uso" (Rev80) */
+.fd-jan-cc--pv .ctc-modal__body { padding: 18px 18px 16px; max-height: 70vh; overflow: auto; font-size: 13px; color: #334155; line-height: 1.6; }
+.fd-pv-abas { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(118,118,128,.14); margin-bottom: 8px; }
+.fd-pv-aba { padding: 6px 16px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 20px; color: #334155; cursor: pointer; }
+.fd-pv-aba:focus { outline: none; }
+.fd-pv-aba.on { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15,23,42,.18); }
+.fd-pv h4 { margin: 14px 0 4px; font-size: 13.5px; color: #0f172a; }
+.fd-pv p { margin: 0 0 6px; }
+.fd-pv ul { margin: 0 0 6px 18px; padding: 0; }
+.fd-pv__aviso { padding: 8px 12px; border: 1px solid #fde68a; border-radius: 10px; background: #fffbeb; font-size: 12px; color: #92400e; }
+.fd-pv__pre { padding: 0 4px; border-radius: 4px; background: #fef3c7; color: #92400e; font-weight: 600; }
+.fd-pv__rodape { position: sticky; bottom: -16px; margin: 14px -18px -16px; padding: 14px 18px 16px; background: rgba(255,255,255,.92);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid #e2e8f0; }
+.fd-pv__aceite { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #f8fafc;
+  font-size: 13.5px; color: #0f172a; cursor: pointer; transition: border-color .2s, background .2s; }
+.fd-pv__aceite:has(input:checked) { border-color: #34c759; background: #f0fdf4; }
+.fd-pv__aceite input { width: 18px; height: 18px; margin-top: 1px; flex: 0 0 18px; accent-color: #34c759; cursor: pointer; }
+.fd-pv__botoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.fd-pv__btn { height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 4px; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.fd-pv__btn--outline { background: #fff; color: #1e3a5f; border-color: #1e3a5f; }
+.fd-pv__btn--outline:hover { background: #f8fafc; }
+.fd-pv__btn--ok { background: #1e3a5f; color: #fff; }
+.fd-pv__btn--ok:hover { background: #17304f; }
+.fd-pv__btn--ok:disabled { background: #cbd5e1; color: #94a3b8; cursor: not-allowed; }
 /* =============================================================================
    v1.75: PADRAO DO CONTROLE DE CUSTOS (menu, cabecalho, botoes, boas-vindas, carregamento)
    ========================================================================== */
@@ -4209,6 +4258,7 @@ const ICONES = {
   'seta-direita': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   nuvem: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/>',
   'nuvem-baixar': '<path d="M7 18a4.5 4.5 0 0 1-1-8.9A6 6 0 0 1 17.5 10a4 4 0 0 1 0 8"/><path d="M12 11v9M9 17l3 3 3-3"/>',
+  'obra-predio': '<path d="M3 21V8l9-4 9 4v13"/><path d="M13 13h4v8h-10v-6h6"/><path d="M13 21v-9a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/>',
   'banco-dados': '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   'arquivo-json': '<path d="M14 3H6v18h12V7l-4-4z"/><path d="M14 3v4h4M10 12c-1 0-1 .8-1 1.5S8.5 15 8 15c.5 0 1 .3 1 1s0 1.5 1 1.5M14 12c1 0 1 .8 1 1.5s.5 1.5 1 1.5c-.5 0-1 .3-1 1s0 1.5-1 1.5"/>',
 };
@@ -5912,6 +5962,7 @@ function criarTelaEntrada({
           toast.erro('Versão não aberta', resultado.erros.join(' '));
           return false;
         }
+        if (car && car.trocarLogo) car.trocarLogo(resultado.base.identidade && resultado.base.identidade.logo);
         if (car) car.fim(true);
         base = resultado.base;
         nomeArquivo = `Nuvem: ${registro.nome}`;
@@ -5937,6 +5988,7 @@ function criarTelaEntrada({
         toast.erro('Base não importada', resultado.erros.join(' '));
         return;
       }
+      if (car && car.trocarLogo) car.trocarLogo(resultado.base.identidade && resultado.base.identidade.logo);
       base = resultado.base;
       nomeArquivo = arquivo.name;
       importada = true;
@@ -6301,13 +6353,14 @@ function criarTelaEntrada({
         title: pode ? p.t : 'Seu acesso no Portal KZ não libera este perfil',
         onClick: () => { modal.fechar(); p.acao(); },
       },
-      h('span', { class: `fd-entrada__tile fd-entrada__tile--${p.cor}` }, criarIcone(p.icone, 20)),
+      h('span', { class: `ic ic--${p.cor}` }, criarIcone(p.icone, 20)),
       h('span', {}, h('b', {}, p.t), h('small', {}, pode ? p.sub : `${p.sub} · não liberado no seu acesso`)));
     });
     const quem = acessoPortal
       ? h('p', { class: 'fd-perfil-jan__quem' }, 'Conectado pelo Portal KZ: ', h('b', {}, `${acessoPortal.nome}${acessoPortal.sigla ? ` · obra ${acessoPortal.sigla}` : ''}`))
       : null;
     modal = criarModal({ titulo: 'Como você vai acessar?', tamanho: 'sm', destruirAoFechar: true, conteudo: [quem, ...linhas] });
+    modal.elemento.classList.add('fd-jan-cc', 'fd-jan-cc--perfil');
     modal.abrir();
   }
 
@@ -6317,18 +6370,20 @@ function criarTelaEntrada({
     abrirJanelaPerfil();
   }
 
-  /* ---- v1.120: janela "Base de dados" (base na nuvem | arquivo JSON) ---- */
+  /* ---- v1.120/v1.121: janela "Base de dados" (base na nuvem | arquivo JSON), igual a do Controle de Custos ---- */
   function abrirJanelaBase() {
     let modal = null;
-    const escolher = (fn) => () => { modal.fechar(); fn(); };
+    const opc = (cls, icone, t1, t2, fn) => h('button', { type: 'button', onClick: () => { modal.fechar(); fn(); } },
+      h('span', { class: `ic ic--${cls}` }, criarIcone(icone, 26)), h('b', {}, t1), h('small', {}, t2));
     modal = criarModal({
       titulo: 'Base de dados', tamanho: 'sm', destruirAoFechar: true,
       conteudo: h('div', { class: 'fd-base-jan' },
         h('p', { class: 'fd-base-jan__pergunta' }, 'De onde você quer abrir a base da obra?'),
-        h('div', { class: 'fd-entrada__fontes' },
-          armazenamento ? cartaoPerfil({ icone: 'nuvem-baixar', cor: 'celeste', titulo: 'Base na nuvem', sub: 'Última versão salva da obra', onClick: escolher(abrirVersaoSalva) }) : null,
-          cartaoPerfil({ icone: 'arquivo-json', cor: 'ambar', titulo: 'Arquivo JSON', sub: 'Arquivo salvo no computador', onClick: escolher(() => entrada.click()) }))),
+        h('div', { class: 'fd-base-jan__opc' },
+          armazenamento ? opc('nuvem', 'nuvem-baixar', 'Base na nuvem', 'Última versão salva da obra', abrirVersaoSalva) : null,
+          opc('json', 'arquivo-json', 'Arquivo JSON', 'Arquivo salvo no computador', () => entrada.click()))),
     });
+    modal.elemento.classList.add('fd-jan-cc', 'fd-jan-cc--base');
     modal.abrir();
   }
 
@@ -6361,8 +6416,11 @@ function criarTelaEntrada({
   /* v1.120: "Base de dados" (formato do Controle de Custos) e o texto da base aberta */
   const botaoBase = opcao({ icone: 'banco-dados', cor: 'navy', titulo: 'Base de dados', sub: 'Abrir da nuvem ou de um arquivo JSON', fim: '›', onClick: abrirJanelaBase });
   botaoBase.title = 'Abrir a base da obra (nuvem ou arquivo JSON)';
-  const elBaseNome = h('span', {});
-  const elBaseOk = h('div', { class: 'fd-entrada__base-ok', role: 'status', hidden: true }, criarIcone('check', 14), elBaseNome);
+  const elBaseNome = h('b', {});
+  const elBaseOk = h('div', { class: 'fd-entrada__base-ok', role: 'status', hidden: true }, '✅ ', elBaseNome);
+  /* sem base aberta: selo com o predio (como no Custos); com a base: a logo dela */
+  const elSelo = h('div', { class: 'fd-entrada__selo', 'aria-hidden': 'true' }, criarIcone('obra-predio', 24));
+  const elLogoBox = h('div', { class: 'fd-entrada__logo', hidden: true }, elLogoEntrada);
   function atualizarBotaoBase() {
     const sub = botaoBase.querySelector('.fd-entrada__opcao-sub');
     const nome = String(nomeArquivo || '');
@@ -6372,6 +6430,10 @@ function criarTelaEntrada({
     botaoBase.classList.toggle('is-ok', importada);
     if (sub) sub.textContent = importada ? `${origem} · clique para trocar` : 'Abrir da nuvem ou de um arquivo JSON';
     elBaseOk.hidden = !importada;
+    /* como no Custos: a logo so aparece se a base aberta tiver a dela; senao fica o selo do predio */
+    const logoDaBase = importada && base && base.identidade && base.identidade.logo;
+    elSelo.hidden = Boolean(logoDaBase);
+    elLogoBox.hidden = !logoDaBase;
     elBaseNome.textContent = nome.replace(/^(Nuvem|Rascunho): /, '').replace(/\.json$/i, '');
   }
   const botaoEntrar = h('button', { type: 'button', class: 'fd-entrada__entrar', title: 'Entrar com o login do Portal KZ', onClick: clicarEntrar }, 'Entrar');
@@ -6393,7 +6455,8 @@ function criarTelaEntrada({
      O perfil (Visualizador / Controlador / Administrador) e a privacidade abrem em janelas depois do Entrar. */
   const elementoNovo = h('div', { class: 'ctc-landing fd-entrada fd-entrada--v120' },
     h('div', { class: 'ctc-landing__card' },
-      h('div', { class: 'fd-entrada__logo' }, elLogoEntrada),
+      elLogoBox,
+      elSelo,
       elTituloEntrada,
       botaoBase,
       botaoProjetoNovo,
@@ -7563,7 +7626,11 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.120.0
+   Versao: 1.121.0
+   1.121.0: Tela de entrada, janelas (Base de dados, Como voce vai acessar?, Privacidade e Termos de Uso)
+            e tela de carregamento com as mesmas medidas e cores do Controle de Custos (Rev149): selo do
+            predio sem base, logo da base depois de abrir, "✅ nome da base"; o carregamento troca para a
+            logo da base e nao mostra o .json no nome.
    1.120.0: Tela de entrada no formato do Controle de Custos (Rev149): Base de dados (janela Base na
             nuvem | Arquivo JSON), Novo projeto e Entrar. Entrar pede o login do Portal KZ, abre a janela
             "Como voce vai acessar?" (perfis pelo papel no Portal) e o aceite da Privacidade e Termos de
@@ -18671,7 +18738,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.120.0';
+const VERSAO_FD = '1.121.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -19032,8 +19099,8 @@ function fecharBoasVindasFD(e) {
  *   await car.fim(true)  |  await car.fim(false, 'mensagem do erro')
  */
 const ETAPAS_CARREGAMENTO_FD = {
-  json: { titulo: 'Carregando base de dados', etapas: ['Lendo o arquivo da base', 'Conferindo a estrutura dos dados', 'Carregando terceiros, pedidos e notas', 'Calculando saldos e indicadores', 'Base pronta'] },
-  nuvem: { titulo: 'Carregando base de dados', etapas: ['Baixando da nuvem', 'Conferindo a estrutura dos dados', 'Carregando terceiros, pedidos e notas', 'Calculando saldos e indicadores', 'Base pronta'] },
+  json: { titulo: 'Carregando base de dados', etapas: ['Lendo o arquivo da base', 'Conferindo a estrutura dos dados', 'Carregando terceiros, pedidos e notas', 'Calculando saldos e indicadores', 'Montando as telas'] },
+  nuvem: { titulo: 'Carregando base de dados', etapas: ['Baixando da nuvem', 'Conferindo a estrutura dos dados', 'Carregando terceiros, pedidos e notas', 'Calculando saldos e indicadores', 'Montando as telas'] },
   salvar: { titulo: 'Salvando na nuvem', etapas: ['Preparando os dados', 'Enviando para a nuvem', 'Confirmando o salvamento'] },
 };
 function mostrarCarregamentoFD(tipo, sub = '') {
@@ -19054,7 +19121,7 @@ function mostrarCarregamentoFD(tipo, sub = '') {
     h('div', { class: 'fd-car__caixa' },
       h('div', { class: 'fd-car__lin' }, elTit, elPct),
       h('div', { class: 'fd-car__barra' }, elBarra),
-      h('div', { class: 'fd-car__sub' }, sub),
+      h('div', { class: 'fd-car__sub' }, String(sub || '').replace(/\.json$/i, '')),
       h('ul', { class: 'fd-car__etapas' }, itens)),
     h('div', { class: 'fd-car__rod' }, [appAtual && obra ? obra.nome : '', 'Faturamento Direto'].filter(Boolean).join(' · ')));
   coresDaLogoFD(src, (c) => {
@@ -19083,6 +19150,18 @@ function mostrarCarregamentoFD(tipo, sub = '') {
   const passo = setInterval(() => { if (pronto && at < alvo) { at += 1; desenhar(); } }, 380);
   const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   return {
+    /** v1.121: troca para a logo que veio na base (como no Controle de Custos) */
+    trocarLogo(nova) {
+      const v = logoTelasFD(nova);
+      if (!nova || v !== nova) return;
+      const img = h('img', { alt: '' }); img.src = nova; marca.replaceChildren(img);
+      coresDaLogoFD(nova, (c) => {
+        let cores = c && c.length ? c : ['#1e3a5f', '#2f6f5e'];
+        if (cores.length === 1) cores = [cores[0], cores[0]];
+        o.style.setProperty('--car-g', `linear-gradient(90deg,${cores.join(',')})`);
+        o.style.setProperty('--car-c1', cores[0]);
+      });
+    },
     async fim(ok = true, texto = '') {
       if (acabou) return;
       acabou = true;
@@ -20273,37 +20352,41 @@ function textoPrivacidadeFD(aba) {
     h('p', {}, 'O titular pode pedir confirmação, acesso, correção, anonimização ou exclusão dos seus dados (LGPD, art. 18) pelo e-mail ', pre('[E-MAIL DO ENCARREGADO]'), '.'));
 }
 
-/** Janela de aceite. Resolve true (Concordo e continuar) ou false (Cancelar / fechar). */
+/** Janela de aceite, igual a do Controle de Custos (Rev80). Resolve true (Concordo e continuar) ou false (Cancelar). */
 function exigirAceitePrivacidadeFD() {
   return new Promise((resolver) => {
     let aceitou = false;
+    let modal = null;
     const area = h('div', { class: 'fd-pv__texto' }, textoPrivacidadeFD('privacidade'));
-    const abas = criarSegmentado({
-      rotulo: 'Privacidade e Termos de Uso',
-      opcoes: [{ valor: 'privacidade', texto: 'Aviso de Privacidade' }, { valor: 'termos', texto: 'Termos de Uso' }],
-      valor: 'privacidade',
-      onMudar: (v) => { area.replaceChildren(textoPrivacidadeFD(v)); area.scrollTop = 0; },
-    });
+    const abas = [['privacidade', 'Aviso de Privacidade'], ['termos', 'Termos de Uso']].map(([v, txt]) => h('button', {
+      type: 'button', class: v === 'privacidade' ? 'fd-pv-aba on' : 'fd-pv-aba',
+      onClick: (e) => {
+        abas.forEach((b) => b.classList.toggle('on', b === e.currentTarget));
+        area.replaceChildren(textoPrivacidadeFD(v));
+        modal.corpo.scrollTop = 0;
+      },
+    }, txt));
     const caixa = h('input', { type: 'checkbox' });
-    const modal = criarModal({
-      titulo: 'Privacidade e Termos de Uso',
+    const botaoOk = h('button', { type: 'button', class: 'fd-pv__btn fd-pv__btn--ok', disabled: true, onClick: () => { aceitou = true; modal.fechar(); } }, 'Concordo e continuar');
+    caixa.addEventListener('change', () => { botaoOk.disabled = !caixa.checked; });
+    modal = criarModal({
+      titulo: '🛡️ Privacidade e Termos de Uso',
       tamanho: 'lg',
       destruirAoFechar: true,
-      conteudo: [abas.elemento, area,
-        h('label', { class: 'fd-pv__aceite' }, caixa,
-          h('span', {}, 'Li e estou de acordo com o ', h('b', {}, 'Aviso de Privacidade'), ' e os ', h('b', {}, 'Termos de Uso'), '.'))],
+      fecharAoClicarFora: false,
+      conteudo: [h('div', { class: 'fd-pv-abas' }, abas), area,
+        h('div', { class: 'fd-pv__rodape' },
+          h('label', { class: 'fd-pv__aceite' }, caixa,
+            h('span', {}, 'Li e estou de acordo com o ', h('b', {}, 'Aviso de Privacidade'), ' e os ', h('b', {}, 'Termos de Uso'), '.')),
+          h('div', { class: 'fd-pv__botoes' },
+            h('button', { type: 'button', class: 'fd-pv__btn fd-pv__btn--outline', onClick: () => modal.fechar() }, 'Cancelar'),
+            botaoOk))],
       onFechar: () => {
         if (!aceitou) toast.aviso('Aceite necessário', 'Para entrar no controle, marque "Li e estou de acordo" e clique em "Concordo e continuar".');
         resolver(aceitou);
       },
-      acoes: [
-        { texto: 'Cancelar', variante: 'outline' },
-        { texto: 'Concordo e continuar', variante: 'primary', onClick: () => { aceitou = true; } },
-      ],
     });
-    const botaoOk = modal.elemento.querySelectorAll('.ctc-modal__footer button')[1];
-    botaoOk.disabled = true;
-    caixa.addEventListener('change', () => { botaoOk.disabled = !caixa.checked; });
+    modal.elemento.classList.add('fd-jan-cc', 'fd-jan-cc--pv');
     modal.abrir();
   });
 }
