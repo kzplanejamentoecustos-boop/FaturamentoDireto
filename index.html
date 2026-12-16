@@ -10021,7 +10021,9 @@ function detalheBmPainel(c) {
       h('span', { class: 'ctc-text-sm ctc-text-muted' },
         `${nfs.length} NF(s) · ${formatarMoeda(total)} · lançadas no e-clic: ${lanc.length} · ${formatarMoeda(somar(lanc, 'valor'))} · a lançar: ${nfs.length - lanc.length} · ${formatarMoeda(total - somar(lanc, 'valor'))}`),
       h('span', { class: 'ctc-spacer' }),
-      nfs.length ? botaoFD({ texto: 'Exportar notas do BM', icone: 'download', variante: 'ghost', tamanho: 'sm', onClick: exportar }) : null),
+      nfs.length ? h('div', { style: 'display:flex;gap:8px;align-items:center' },
+        botaoFD({ texto: 'Relatório das notas do BM (PDF)', icone: 'download', variante: 'primary', tamanho: 'sm', onClick: () => gerarRelatorioNotasBm(rotBm, nfs) }),
+        botaoFD({ texto: 'Excel', icone: 'download', variante: 'ghost', tamanho: 'sm', onClick: exportar })) : null),
     criarTabela({
       dados: linhasNf, compacta: true, listrada: true, altura: 'auto',
       vazio: { titulo: `Nenhuma NF no ${rotBm}`, mensagem: 'O BM da NF vem do campo BM (ou da data de emissão).' },
@@ -16878,6 +16880,58 @@ function gerarRelatorioCliente() {
   });
 }
 
+/* v1.129: Relatorio das notas do BM (Painel do mes), no padrao dos demais relatorios (A4 paisagem, logo e cabecalho do cliente) */
+function gerarRelatorioNotasBm(rotBm, nfs) {
+  if (!nfs.length) { toast.aviso('Nenhuma NF neste BM'); return; }
+  const agora = agoraRel();
+  const total = somar(nfs, 'valor');
+  const lanc = nfs.filter((n) => n.eclic);
+  const naoLanc = nfs.filter((n) => !n.eclic);
+  const linha = (nf) => {
+    const ped = pedidoPorId(nf.pedidoId);
+    const bs = boletosDaNota(nf.id);
+    const via = nf.eclic
+      ? badgeHtml(nf.eclicData ? dataRel(nf.eclicData) : 'Sim', COR_REL.verde, 'D4F4E2')
+      : badgeHtml('Não', COR_REL.vermelho, 'FDE2E4');
+    const bol = bs.length
+      ? bs.map((b) => { const st = statusBoletoRel(b); return `${esc(b.numero || '—')} · ${dataRel(b.vencimento)} ${badgeHtml(st.texto, st.cor, st.fundo)}`; }).join('<br>')
+      : '<span class="cinza">sem boleto</span>';
+    return `<tbody class="nf"><tr><td><span class="nnf">${esc(nf.numero)}</span></td><td>${dataRel(nf.data)}</td>
+      <td style="text-align:left">${esc(terceiroDoPedido(ped)?.nome || '—')}</td><td style="text-align:left">${esc(insumoDaNota(nf)?.nome || '—')}</td>
+      <td>${esc(ped?.numero || '—')}</td><td>${esc(textoGrds(nf.grds) || '—')}</td><td>${via}</td><td>${bol}</td><td><b>${moedaRel(nf.valor)}</b></td></tr></tbody>`;
+  };
+  const kpis = `<div class="pc-kpis">
+    <div><div class="rot">Total das NFs</div><div class="v">${moedaRel(total)}</div></div>
+    <div><div class="rot">Lançadas no e-clic</div><div class="v verde">${moedaRel(somar(lanc, 'valor'))}</div></div>
+    <div><div class="rot">A lançar</div><div class="v ${naoLanc.length ? '' : 'cinza'}"${naoLanc.length ? ' style="color:#E63946"' : ''}>${moedaRel(somar(naoLanc, 'valor'))}</div></div>
+  </div>`;
+  const tabela = `<table class="pedido" data-dividir>
+    <colgroup><col style="width:8%"><col style="width:7.5%"><col style="width:17%"><col style="width:16%"><col style="width:8.5%"><col style="width:9.5%"><col style="width:8%"><col style="width:15%"><col style="width:10.5%"></colgroup>
+    <thead>
+      <tr class="pc-cab"><td colspan="9"><table><tr>
+        <td style="padding:0;border:0;background:none;text-align:left;white-space:normal"><div class="ter">NOTAS FISCAIS DO ${esc(rotBm.toUpperCase())}<span class="cont"></span></div>
+          <div class="lin">${nfs.length} NF${nfs.length === 1 ? '' : 's'} · ${pontoHtml(COR_REL.verde)} lançadas no e-clic: <b>${lanc.length}</b> · ${pontoHtml(COR_REL.vermelho)} a lançar: <b>${naoLanc.length}</b> · BM da NF pelo campo BM (ou pela data de emissão)</div></td>
+        <td style="padding:0;border:0;background:none;width:1%">${kpis}</td></tr></table></td></tr>
+      <tr class="faixas"><th colspan="7" style="background:#2E86AB">NOTA FISCAL</th><th style="background:#C2702E">BOLETO</th><th style="background:#1A2F4E"></th></tr>
+      <tr class="cols"><th>Nº NF</th><th>Emissão</th><th>Fornecedor</th><th>Insumo</th><th>Pedido</th><th>Nº GRD</th><th>Via assinada<small>lançado no e-clic</small></th><th>Nº documento · vencimento · status</th><th>Valor (R$)</th></tr>
+    </thead>${nfs.map(linha).join('')}
+    <tbody><tr class="pc-total"><td colspan="8" style="text-align:right">TOTAL DO ${esc(rotBm.split(' · ')[0])} <span class="cinza">(${nfs.length} NF${nfs.length === 1 ? '' : 's'})</span></td><td>${moedaRel(total)}</td></tr></tbody>
+  </table>`;
+  const topo = topoRelClienteHtml({ agora }).replace('<h1>Relatório — Faturamento Direto</h1>', `<h1>Relatório — Notas fiscais do ${esc(rotBm)}</h1>`);
+  const tituloDoc = `Notas do ${rotBm} — ${obra.nome || 'Obra'} — ${agora.data}`;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(tituloDoc)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
+<style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}</style></head><body>
+${barraImpressao('Notas fiscais do BM — confira e use "Salvar como PDF" na janela de impressão (A4 paisagem, margens: nenhuma).')}
+<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div>${tabela}</div></div></body></html>`;
+  abrirDocumentoImpressao(html, {
+    aoCarregar: (doc) => paginarRelatorio(doc, {
+      titulo: `<span><b>Relatório — Notas do ${esc(rotBm.split(' · ')[0])}</b>${esc(obra.nome || '')}</span><span>${esc(obra.cliente || '')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</span>`,
+      rodape: `${esc(obra.nome || 'Obra')} · Notas fiscais do ${esc(rotBm)} · emitido em ${agora.data}, ${agora.hora}`,
+    }),
+  });
+}
+
 
 /* =============================================================================
    13a2. PDF DA NOTA FISCAL (ficha completa, A4 retrato)
@@ -18733,7 +18787,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.128.0';
+const VERSAO_FD = '1.129.0';
 
 /* ---- Entrada somente por controlador ---- */
 
