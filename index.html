@@ -746,6 +746,16 @@ img { max-width: 100%; display: block; }
 .ctc-kpi--danger  .ctc-kpi__value { color: var(--ctc-danger-strong); }
 .ctc-kpi--warning { --_accent: var(--ctc-warning-solid); }
 .ctc-kpi--accent  .ctc-kpi__value { color: var(--_accent); }
+/* v1.128: Painel do mes (Projecao por BM): previsto e realizado em destaque */
+.fd-proj-cartoes .ctc-kpi { min-height: 112px; }
+.fd-proj-cartoes .ctc-kpi__label { font-size: 12.5px; font-weight: 700; letter-spacing: .2px; }
+.fd-proj-cartoes .ctc-kpi__value { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
+.ctc-kpi.fd-proj--previsto { --_accent: #2563eb; border-left-width: 6px; background: #eff6ff; box-shadow: 0 0 0 1px #bfdbfe, var(--ctc-shadow-1); }
+.fd-proj--previsto .ctc-kpi__label, .fd-proj--previsto .ctc-kpi__value { color: #1d4ed8; }
+.ctc-kpi.fd-proj--realizado { --_accent: #059669; border-left-width: 6px; background: #ecfdf5; box-shadow: 0 0 0 1px #a7f3d0, var(--ctc-shadow-1); }
+.fd-proj--realizado .ctc-kpi__label, .fd-proj--realizado .ctc-kpi__value { color: #047857; }
+.fd-proj--realizado .ctc-progress__bar, .fd-proj--realizado [class*="ctc-progress"] > i { background: #059669; }
+.fd-proj-cartoes .ctc-kpi:not(.fd-proj--previsto):not(.fd-proj--realizado) .ctc-kpi__value { font-size: 20px; font-weight: 700; color: #334155; }
 /* v1.119.1: faixa de pendencias do Dashboard numa linha so; cartao sem pendencia fica cinza e discreto */
 .fd-pend { gap: var(--ctc-sp-2); }
 .fd-pend .ctc-kpi { padding: var(--ctc-sp-2) var(--ctc-sp-3); min-height: 0; }
@@ -9714,12 +9724,14 @@ function contextoProjecao() {
 const CARTOES_PROJECAO = [
   /* v1.127: so o mes atual (previsto e realizado) e o saldo dos proximos meses */
   {
-    rotulo: (c) => `${c.ehAtual ? 'Mês atual' : 'Mês de referência'} · ${c.rotulo(c.idx)} · previsto`,
+    classe: 'fd-proj--previsto',
+    rotulo: (c) => `PREVISTO · ${c.ehAtual ? 'mês atual' : 'mês de referência'} · ${c.rotulo(c.idx)}`,
     valor: (c) => c.prev[c.idx],
-    sub: () => 'previsto na projeção',
+    sub: () => 'valor previsto na Projeção por BM',
   },
   {
-    rotulo: (c) => `${c.ehAtual ? 'Mês atual' : 'Mês de referência'} · ${c.rotulo(c.idx)} · realizado`,
+    classe: 'fd-proj--realizado',
+    rotulo: (c) => `REALIZADO · ${c.ehAtual ? 'mês atual' : 'mês de referência'} · ${c.rotulo(c.idx)}`,
     valor: (c) => c.real[c.idx],
     sub: (c) => `${formatarPercentual(c.prev[c.idx] > 0 ? (c.real[c.idx] / c.prev[c.idx]) * 100 : 0)} do previsto (NFs do BM)`,
     progresso: (c) => (c.prev[c.idx] > 0 ? Math.min(100, (c.real[c.idx] / c.prev[c.idx]) * 100) : 0),
@@ -10103,10 +10115,10 @@ function painelProjecaoBM() {
   function desenhar(foco = null) {
     const c = contextoProjecao();
     /* painel do mes (pequeno) */
-    const cartoes = h('div', { class: 'ctc-grid ctc-grid--3' }, CARTOES_PROJECAO.map((k) => criarKpi({
+    const cartoes = h('div', { class: 'ctc-grid ctc-grid--3 fd-proj-cartoes' }, CARTOES_PROJECAO.map((k) => { const el = criarKpi({
       rotulo: k.rotulo(c), valor: formatarMoeda(k.valor(c)), sub: k.sub(c),
       progresso: k.progresso ? { percentual: k.progresso(c) } : undefined,
-    }).elemento));
+    }).elemento; if (k.classe) el.classList.add(k.classe); return el; }));
     const seletorMes = h('select', {
       class: 'ctc-select ctc-select--sm', 'aria-label': 'Mês de referência do painel',
       onChange: (e) => { mesRefProjecao = e.target.value; desenhar(); },
@@ -18721,7 +18733,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.127.0';
+const VERSAO_FD = '1.128.0';
 
 /* ---- Entrada somente por controlador ---- */
 
