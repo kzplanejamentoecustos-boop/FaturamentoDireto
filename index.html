@@ -560,6 +560,24 @@ img { max-width: 100%; display: block; }
 .ctc-btn--icon.ctc-btn--sm { width: var(--ctc-control-h-sm); }
 
 /* Contador dentro do botao (ex.: pendencias) */
+/* v1.133: central do Controlador (4 cartoes coloridos; conteudo embaixo; Sessao no rodape) */
+.fd-central { display: flex; flex-direction: column; gap: 14px; }
+.fd-central__cartoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fd-central__cartao { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 12px; border-radius: 14px; border: 2px solid transparent; background: var(--_c-bg); color: var(--_c-tx); cursor: pointer; font: inherit; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.fd-central__cartao:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,.12); }
+.fd-central__cartao.is-ativo { border-color: var(--_c-tx); box-shadow: 0 4px 14px rgba(15,23,42,.14); }
+.fd-central__ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--_c-tx); color: #fff; }
+.fd-central__tit { font-size: 14px; font-weight: 700; }
+.fd-central__sub { font-size: 11.5px; opacity: .85; text-align: center; }
+.fd-central__cartao--azul { --_c-bg: #e6f1fb; --_c-tx: #1d4ed8; }
+.fd-central__cartao--agua { --_c-bg: #e1f5ee; --_c-tx: #0f766e; }
+.fd-central__cartao--verde { --_c-bg: #eaf3de; --_c-tx: #15803d; }
+.fd-central__cartao--laranja { --_c-bg: #faece7; --_c-tx: #c2410c; }
+.fd-central__corpo { display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
+.fd-central__rodape { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; }
+.ctc-modal .fd-central__link { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12.5px; font-weight: 600; color: #1e3a5f; background: none; border: 0; padding: 4px 8px; border-radius: 8px; cursor: pointer; text-decoration: underline; }
+.ctc-modal .fd-central__link.is-ativo { background: #e2e8f0; text-decoration: none; }
+@media (max-width: 640px) { .fd-central__cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v1.132: selo de alteracoes nao salvas (menu e botao Menu) */
 .fd-selo-alteracoes { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
 .ctc-header__menu-toggle { position: relative; }
@@ -6371,7 +6389,7 @@ function criarTelaEntrada({
     importada = true;
     pendenteExportar = false;
     atualizarStatus();
-    toast.sucesso('Base em branco criada', 'Comece a atualizar e salve em Controlador > Ferramentas.');
+    toast.sucesso('Base em branco criada', 'Comece a atualizar e salve em Controlador > Salvar.');
     if (acessoPortal) entrar('controlador', usuarioPortal());
     else entrar('administrador', { login: 'administrador', nome: 'Administrador' });
   }
@@ -7015,13 +7033,39 @@ function abrirPainelControlador({
     return h('div', { class: 'ctc-stack' }, tabela, painelSaida());
   }
 
-  abas = criarAbas({
-    abas: [
-      { id: 'ferramentas', texto: 'Ferramentas', conteudo: ferramentas },
-      { id: 'sessao', texto: 'Sessão', conteudo: infoSessao },
-      ...abasExtras,
-    ],
+  /* v1.133: central do Controlador com 4 cartoes (Salvar, Importar, Exportar, Relatorios); Sessao fica no rodape */
+  const secoes = [
+    { id: 'ferramentas', texto: 'Salvar', sub: 'nuvem ou arquivo JSON', icone: 'salvar', cor: 'azul', conteudo: ferramentas },
+    ...abasExtras,
+    { id: 'sessao', texto: 'Sessão', conteudo: infoSessao, rodape: true },
+  ];
+  const corpo = h('div', { class: 'fd-central__corpo', role: 'tabpanel' });
+  const botoesCentral = new Map();
+  const ativarSecao = (id) => {
+    const s = secoes.find((x) => x.id === id) || secoes[0];
+    botoesCentral.forEach((b, k) => { b.classList.toggle('is-ativo', k === s.id); b.setAttribute('aria-selected', String(k === s.id)); });
+    const c = typeof s.conteudo === 'function' ? s.conteudo() : s.conteudo;
+    corpo.replaceChildren(...[].concat(c).filter(Boolean));
+  };
+  const cartaoCentral = (s) => {
+    const b = h('button', { type: 'button', role: 'tab', class: `fd-central__cartao fd-central__cartao--${s.cor || 'azul'}`, onClick: () => ativarSecao(s.id) },
+      h('span', { class: 'fd-central__ic' }, criarIcone(s.icone || 'documento', 26)),
+      h('span', { class: 'fd-central__tit' }, s.texto),
+      s.sub ? h('span', { class: 'fd-central__sub' }, s.sub) : null);
+    botoesCentral.set(s.id, b);
+    return b;
+  };
+  const linksRodape = secoes.filter((s) => s.rodape).map((s) => {
+    const b = h('button', { type: 'button', role: 'tab', class: 'fd-central__link', onClick: () => ativarSecao(s.id) }, criarIcone('usuario', 14), s.texto);
+    botoesCentral.set(s.id, b);
+    return b;
   });
+  const central = h('div', { class: 'fd-central' },
+    h('div', { class: 'fd-central__cartoes', role: 'tablist' }, secoes.filter((s) => !s.rodape).map(cartaoCentral)),
+    corpo,
+    h('div', { class: 'fd-central__rodape' }, h('span', {}, 'Quem está logado, trocar perfil ou sair:'), ...linksRodape));
+  abas = { elemento: central, ativar: ativarSecao };
+  ativarSecao('ferramentas');
 
   modal = criarModal({ titulo, tamanho: 'lg', destruirAoFechar: true, conteudo: abas.elemento });
   modal.abrir();
@@ -18775,7 +18819,12 @@ function salvarBaseJson() {
   toast.sucesso('Cópia exportada', nome);
 }
 
+/* v1.133: os paineis tambem aparecem na central do Controlador (cartoes Importar e Exportar) */
 function paginaImportarExportar() {
+  const p = paineisImportarExportarFD();
+  return [alertaFicticio(), h('div', { class: 'ctc-grid ctc-grid--2' }, p.exportar, p.importar), p.json];
+}
+function paineisImportarExportarFD() {
   /* v1.105: exportacoes em cartoes (icone, nome e o que vem na planilha) */
   const cartaoExport = (texto, icone, sub, onClick) => criarCard({
     onClick,
@@ -18826,13 +18875,13 @@ function paginaImportarExportar() {
   const json = criarPainel({
     titulo: 'Base completa (JSON)', icone: 'salvar',
     conteudo: h('div', { class: 'ctc-stack' },
-      h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Cópia exata da base (inclui projeções por BM, anexos, logos e configurações). Para guardar ou levar para outro computador. Salvar na nuvem continua em Controlador > Ferramentas.'),
+      h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Cópia exata da base (inclui projeções por BM, anexos, logos e configurações). Para guardar ou levar para outro computador. Salvar na nuvem fica no cartão Salvar.'),
       h('div', { class: 'ctc-cluster' },
         criarBotao({ texto: 'Salvar .json', icone: 'download', variante: 'success', onClick: salvarBaseJson }),
         podeEditar() ? criarBotao({ texto: 'Carregar .json', icone: 'upload', variante: 'outline', onClick: carregarBaseJson }) : null)),
   }).elemento;
 
-  return [alertaFicticio(), h('div', { class: 'ctc-grid ctc-grid--2' }, exportar, importar), json];
+  return { exportar, importar, json };
 }
 
 
@@ -18849,7 +18898,7 @@ function abrirAjuda() {
       criarAlerta({ tipo: 'info', titulo: 'REIDI', mensagem: 'Por produto: informe SEM e COM REIDI e o app calcula diferença e %. % único do pedido: COM = SEM × (1 − %), com ajuste individual permitido.' }),
       criarAlerta({ tipo: 'info', titulo: 'DIFAL', mensagem: 'Calculado pelas UFs de origem e destino (Referência > Tabela ICMS / DIFAL) e herdado do pedido pela NF; sempre editável.' }),
       criarAlerta({ tipo: 'info', titulo: 'Perfis de acesso', mensagem: 'Administrador apenas autoriza (cadastra) os controladores e configura a nuvem. A operação e os salvamentos são sempre de um controlador, com login e senha dele. Visualizador apenas consulta.' }),
-      criarAlerta({ tipo: 'warning', titulo: 'Como salvar', mensagem: 'As alterações ficam na tela até usar Controlador > Ferramentas > Salvar (nuvem ou exportar JSON).' }),
+      criarAlerta({ tipo: 'warning', titulo: 'Como salvar', mensagem: 'As alterações ficam na tela até usar Controlador > Salvar > Salvar (nuvem ou exportar JSON).' }),
       baseDemonstrativa ? criarAlerta({ tipo: 'info', mensagem: AVISO_FICTICIO }) : null,
     ],
     acoes: [{ texto: 'Fechar', variante: 'primary' }],
@@ -18858,7 +18907,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.132.0';
+const VERSAO_FD = '1.133.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -18946,7 +18995,7 @@ async function entrarPorControlador(entrada) {
     sessao.marcarAlteracao();
     notificar({
       tipo: 'warning', titulo: `Controlador ${usuario.nome} autorizado`, duracao: 0,
-      mensagem: 'Salve a base (Controlador > Ferramentas: nuvem ou exportar JSON) para que este acesso valha nas próximas entradas.',
+      mensagem: 'Salve a base (Controlador > Salvar: nuvem ou exportar JSON) para que este acesso valha nas próximas entradas.',
     });
   }
 }
@@ -19001,7 +19050,11 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
         },
       }),
       onSair: sair,
-      abasExtras: [{ id: 'relatorios', texto: 'Gerar relatórios', conteudo: abaGerarRelatorios }],
+      abasExtras: [
+        { id: 'importar', texto: 'Importar', sub: 'Excel, PDF e JSON', icone: 'upload', cor: 'agua', conteudo: () => { const p = paineisImportarExportarFD(); return [p.importar, p.json]; } },
+        { id: 'exportar', texto: 'Exportar', sub: 'planilhas Excel', icone: 'download', cor: 'verde', conteudo: () => paineisImportarExportarFD().exportar },
+        { id: 'relatorios', texto: 'Relatórios', sub: 'PDF e PowerPoint', icone: 'documento', cor: 'laranja', conteudo: abaGerarRelatorios },
+      ],
   });
 
   const app = montarAplicativo({
@@ -19024,7 +19077,6 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
             { id: 'pedidos', texto: 'Pedidos e produtos', emoji: '🧾' },
             { id: 'base', texto: 'Lançamento de notas', emoji: '🗂️' },
             { id: 'insumos', texto: 'Insumos', emoji: '💰' },
-            { id: 'importar', texto: 'Importar / Exportar', emoji: '📤' },
           ],
         },
         {
@@ -19090,7 +19142,7 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
     const atualizarSelos = ({ alteracoes }) => selos.forEach(({ alvo, selo }) => {
       selo.textContent = String(alteracoes);
       selo.classList.toggle('ctc-hidden', !alteracoes);
-      alvo.title = alteracoes ? `${alteracoes} alteração(ões) não salva(s) — salve em Controlador › Ferramentas` : (alvo === itemCtrl ? 'Controlador' : alvo.title);
+      alvo.title = alteracoes ? `${alteracoes} alteração(ões) não salva(s) — salve em Controlador › Salvar` : (alvo === itemCtrl ? 'Controlador' : alvo.title);
     });
     atualizarSelos(sessao.obter());
     sessao.assinar(atualizarSelos);
@@ -19877,17 +19929,17 @@ Object.assign(TOURS_FD, {
     { menu: true, antes: AC.menu, sel: MENU_TXT('Pedidos e produtos'), tit: '🧾 Pedidos e produtos', txt: 'Os pedidos de cada terceiro com os produtos, quantidades, valores, o que já foi faturado e o saldo.' },
     { menu: true, antes: AC.menu, sel: MENU_TXT('Lançamento de notas'), tit: '🗂️ Lançamento de notas', txt: 'Notas fiscais e boletos em colunas, com filtro estilo Excel em cada coluna.' },
     { menu: true, antes: AC.menu, sel: MENU_TXT('Insumos'), tit: '💰 Insumos', txt: 'Cadastro dos insumos (valor total) e a <b>Projeção por BM</b>.' },
-    { menu: true, antes: AC.menu, sel: MENU_TXT('Importar / Exportar'), tit: '📤 Importar / Exportar', txt: 'Importa planilhas (insumos, pedidos, NFs, boletos...) e exporta tudo para o Excel ou em arquivo JSON.' },
+    { menu: true, antes: AC.menu, sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Central com Salvar, Importar, Exportar e Relatórios (o número vermelho mostra alterações não salvas).' },
     { menu: true, antes: AC.submenu('Configurações'), sel: MENU_TXT('Obra e aditivos'), tit: '⚙️ Configurações › Obra e aditivos', txt: 'Dados da obra, prazo, BMs e os aditivos de prazo e valor.' },
     { menu: true, antes: AC.submenu('Configurações'), sel: MENU_TXT('Tabela ICMS / DIFAL'), tit: '⚙️ Configurações › Tabela ICMS / DIFAL', txt: 'Alíquotas internas de cada UF usadas no cálculo do DIFAL.' },
     { menu: true, antes: AC.menu, sel: MENU_TXT('Sair/Trocar'), tit: '↶ Sair/Trocar', txt: 'Volta à tela inicial para trocar de perfil ou de base. Se houver alterações não salvas, o controle pergunta antes.' },
   ] },
   cabecalho: { t: 'O cabeçalho do controle', passos: [
-    { sel: SEL('.ctc-header__logo'), tit: 'Logo da obra', txt: 'A logo e o título vêm da base. Para trocar: <b>Controlador › Ferramentas › Editar cabeçalho e logo</b>.' },
+    { sel: SEL('.ctc-header__logo'), tit: 'Logo da obra', txt: 'A logo e o título vêm da base. Para trocar: <b>Controlador › Salvar › Editar cabeçalho e logo</b>.' },
     { sel: SEL('.fd-hdr-pagina'), tit: 'Tela aberta', txt: 'Mostra o nome da tela em que você está.' },
     { sel: BT('Menu', '.ctc-header'), tit: '☰ Menu', txt: 'Abre o menu com todas as telas.' },
     { sel: BT('Ajuda', '.ctc-header'), tit: 'ⓘ Ajuda', txt: 'Resumo do fluxo do faturamento direto, REIDI, DIFAL, perfis e como salvar.' },
-    { sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Abre o painel com <b>Ferramentas</b> (salvar na nuvem, exportar JSON, cabeçalho), <b>Sessão</b> e <b>Gerar relatórios</b>.' },
+    { sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Abre a central com 4 cartões: <b>Salvar</b>, <b>Importar</b>, <b>Exportar</b> e <b>Relatórios</b>. A <b>Sessão</b> fica no rodapé.' },
     { sel: SEL('#assist-btn'), tit: '💬 Assistente', txt: 'Este assistente: pergunte como fazer algo, o que faz um botão ou os números da obra.' },
   ] },
   dashboard: { t: 'Dashboard', passos: [
@@ -20037,24 +20089,24 @@ Object.assign(TOURS_FD, {
     { pagina: 'aliquotas', sel: BT('Restaurar referência'), edicao: true, tit: 'Restaurar referência', txt: 'Volta às alíquotas de referência. NFs já lançadas não mudam.' },
   ] },
   importar: { t: 'Importar e exportar', passos: [
-    { pagina: 'importar', sel: BT('Exportar tudo'), tit: 'Exportar tudo', txt: 'Baixa uma planilha com todas as abas, no mesmo formato aceito pela importação (exporte, edite e importe de volta).' },
-    { pagina: 'importar', sel: BT('Insumos', '.ctc-main'), edicao: true, tit: 'Importar por tipo', txt: 'Insumos, Projeção por BM, Terceiros, Pedidos e produtos, Notas fiscais, Boletos e Informações da obra. Nada é gravado antes da sua confirmação.' },
-    { pagina: 'importar', sel: BT('Salvar .json'), tit: 'Salvar .json', txt: 'Baixa a base completa em um arquivo JSON (cópia de segurança).' },
-    { pagina: 'importar', sel: BT('Carregar .json'), edicao: true, tit: 'Carregar .json', txt: 'Substitui a base aberta por um arquivo JSON.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Exportar', 'modal')], sel: BT('Exportar tudo', 'modal'), tit: 'Exportar tudo', txt: 'Baixa uma planilha com todas as abas, no mesmo formato aceito pela importação (exporte, edite e importe de volta).' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Insumos', 'modal'), edicao: true, tit: 'Importar por tipo', txt: 'Insumos, Projeção por BM, Terceiros, Pedidos e produtos, Notas fiscais, Boletos e Informações da obra. Nada é gravado antes da sua confirmação.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Salvar .json', 'modal'), tit: 'Salvar .json', txt: 'Baixa a base completa em um arquivo JSON (cópia de segurança).' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Carregar .json', 'modal'), edicao: true, tit: 'Carregar .json', txt: 'Substitui a base aberta por um arquivo JSON.' },
   ] },
   salvar: { t: 'Salvar o trabalho', passos: [
     { sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Clique aqui para abrir o painel do controlador.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Ferramentas', 'modal'), tit: 'Aba Ferramentas', txt: 'Onde ficam os salvamentos.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Salvar na nuvem', 'modal'), edicao: true, tit: '☁ Salvar na nuvem', txt: 'Grava na nuvem da obra. Se a base veio da nuvem, atualiza a mesma base (não cria outra).' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Salvar na base existente', 'modal'), edicao: true, tit: 'Salvar na base existente', txt: 'Escolhe uma base da nuvem para substituir pelos dados atuais.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Exportar', 'modal'), tit: 'Exportar JSON', txt: 'Baixa a base em arquivo no computador.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar', 'modal'), tit: 'Cartão Salvar', txt: 'Onde ficam os salvamentos.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na nuvem', 'modal'), edicao: true, tit: '☁ Salvar na nuvem', txt: 'Grava na nuvem da obra. Se a base veio da nuvem, atualiza a mesma base (não cria outra).' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na base existente', 'modal'), edicao: true, tit: 'Salvar na base existente', txt: 'Escolhe uma base da nuvem para substituir pelos dados atuais.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Exportar arquivo JSON', 'modal'), tit: 'Exportar JSON', txt: 'Baixa a base em arquivo no computador.' },
   ] },
   relatorios: { t: 'Gerar relatórios', passos: [
     { sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Os relatórios ficam no painel do controlador.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar relatórios', 'modal'), tit: 'Aba Gerar relatórios', txt: 'Relatórios para o cliente e apresentações.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tit: 'Relatório para o cliente (PDF)', txt: 'PDF com o resumo do faturamento direto.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tit: 'Apresentação em PDF', txt: 'Apresentação FD por terceiro (escolha os terceiros).' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Salvar apresentação em PowerPoint', 'modal'), tit: 'PowerPoint', txt: 'A mesma apresentação, em PowerPoint.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Relatórios', 'modal'), tit: 'Cartão Relatórios', txt: 'Relatórios para o cliente e apresentações.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tit: 'Relatório para o cliente (PDF)', txt: 'PDF com o resumo do faturamento direto.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tit: 'Apresentação em PDF', txt: 'Apresentação FD por terceiro (escolha os terceiros).' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Salvar apresentação em PowerPoint', 'modal'), tit: 'PowerPoint', txt: 'A mesma apresentação, em PowerPoint.' },
   ] },
   sair: { t: 'Sair ou trocar de perfil', passos: [
     { sel: BT('Menu', '.ctc-header'), tit: '☰ Menu', txt: 'Abra o menu.' },
@@ -20068,9 +20120,9 @@ Object.assign(TOURS_FD, {
    ========================================================================== */
 const AJUDA_FD = {
   /* Cabecalho e menu */
-  menu: { grupo: 'Cabeçalho e menu', t: 'Menu', p: 'menu navegar telas abrir menu', f: 'Abre o menu com todas as telas do controle: Visão gerencial, Pedidos e produtos, Lançamento de notas, Insumos, Importar / Exportar, Configurações e Sair/Trocar.', onde: 'Embaixo da logo, no cabeçalho.', sel: BT('Menu', '.ctc-header'), tour: 'navegar' },
+  menu: { grupo: 'Cabeçalho e menu', t: 'Menu', p: 'menu navegar telas abrir menu', f: 'Abre o menu com todas as telas do controle: Visão gerencial, Pedidos e produtos, Lançamento de notas, Insumos, Configurações, Controlador e Sair/Trocar.', onde: 'Embaixo da logo, no cabeçalho.', sel: BT('Menu', '.ctc-header'), tour: 'navegar' },
   ajuda: { grupo: 'Cabeçalho e menu', t: 'Ajuda', p: 'ajuda sobre explicacao fluxo', f: 'Abre um resumo do fluxo do faturamento direto (obra → insumos → terceiros → pedidos → produtos → NFs → boletos), REIDI, DIFAL, perfis de acesso e como salvar.', onde: 'Cabeçalho, à direita.', sel: BT('Ajuda', '.ctc-header') },
-  controlador: { grupo: 'Cabeçalho e menu', t: 'Controlador', p: 'controlador menu painel ferramentas sessao salvar', f: 'Abre o painel do controlador: <b>Ferramentas</b> (salvar na nuvem, salvar na base existente, exportar JSON, editar cabeçalho e logo), <b>Sessão</b> (quem está logado, trocar perfil/sair) e <b>Gerar relatórios</b>.', onde: 'Menu, embaixo (acima de Sair/Trocar).', sel: MENU_TXT('Controlador'), tour: 'salvar' },
+  controlador: { grupo: 'Cabeçalho e menu', t: 'Controlador', p: 'controlador menu central painel salvar importar exportar relatorios sessao', f: 'Abre a central do controlador com 4 cartões: <b>Salvar</b> (nuvem, base existente, JSON, cabeçalho e logo), <b>Importar</b> (Excel, PDF e JSON), <b>Exportar</b> (planilhas Excel) e <b>Relatórios</b> (PDF e PowerPoint). <b>Sessão</b> (quem está logado, trocar perfil/sair) fica no rodapé.', onde: 'Menu, embaixo (acima de Sair/Trocar).', sel: MENU_TXT('Controlador'), tour: 'salvar' },
   assistente: { grupo: 'Cabeçalho e menu', t: 'Assistente', p: 'assistente chat perguntas ajuda', f: 'Abre este assistente: responde como fazer algo, o que faz cada botão, mostra o passo a passo na tela e os números da obra.', onde: 'Canto inferior esquerdo, em todas as telas.', sel: SEL('#assist-btn') },
   sair: { grupo: 'Cabeçalho e menu', t: 'Sair/Trocar', p: 'sair trocar perfil logout tela inicial', f: 'Volta à tela inicial para trocar de perfil ou de base, sem recarregar a página. Com alterações não salvas, pergunta antes de sair.', onde: '☰ Menu, no final.', menu: true, antes: AC.menu, sel: MENU_TXT('Sair/Trocar'), tour: 'sair' },
   /* Dashboard */
@@ -20080,7 +20132,7 @@ const AJUDA_FD = {
   pizza_pedidos: { grupo: 'Dashboard', t: 'Gráfico Comprometido', p: 'grafico pizza comprometido pedidos compra consumido aguardando nf saldo', f: 'Mostra o total dos <b>pedidos de compra</b> (o que está comprometido), quanto deles já foi <b>consumido</b> pelas NFs e quanto está aguardando NF, com % e valor. Embaixo dos dois gráficos: quanto do total dos insumos já está comprometido em pedidos.', onde: 'Dashboard, em cima à direita.', pagina: 'visao', sel: SEL('.fd-resumo .fd-resumo__bloco:nth-child(2)'), tour: 'dashboard' },
   arvore: { grupo: 'Dashboard', t: 'Árvore insumo › fornecedor › pedido', p: 'arvore visao geral insumo fornecedor pedido abrir fechar', f: 'Começa fechada no insumo. Clicando na linha abre os fornecedores (faixa verde) e depois os pedidos. Cada nível mostra total, consumido (NFs), saldo e a barra de avanço.', onde: 'Dashboard, embaixo dos gráficos.', pagina: 'visao', sel: SEL('.fd-arv'), tour: 'dashboard' },
   composicao: { grupo: 'Dashboard', t: 'Composição', p: 'composicao pedido itens notas fiscais nfs detalhe', f: 'Abre a janela do pedido com duas abas: <b>Itens do pedido</b> (quantidade e valor total, consumido e saldo de cada item) e <b>Notas fiscais</b> (as NFs com data, BM, valor, REIDI, saldo após a NF, boleto e vencimento).', onde: 'Na linha de cada pedido, no Dashboard.', pagina: 'visao', antes: AC.arvore(2), sel: SEL('.fd-arv__comp'), tour: 'composicao' },
-  exportar_tudo: { grupo: 'Importar / Exportar', t: 'Exportar tudo', p: 'exportar tudo planilha completa excel', f: 'Gera a planilha completa: obra, aditivos, insumos, terceiros, pedidos, NFs e boletos (no mesmo formato aceito pela importação).', onde: 'Importar / Exportar.', pagina: 'importar', sel: BT('Exportar tudo') },
+  exportar_tudo: { grupo: 'Importar / Exportar', t: 'Exportar tudo', p: 'exportar tudo planilha completa excel', f: 'Gera a planilha completa: obra, aditivos, insumos, terceiros, pedidos, NFs e boletos (no mesmo formato aceito pela importação).', onde: 'Controlador › Exportar.', janela: true, antes: [J_CONTROLADOR, AC.aba('Exportar', 'modal')], sel: BT('Exportar tudo', 'modal') },
   /* Tendencia */
   /* Insumos */
   novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, no topo.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
@@ -20123,15 +20175,15 @@ const AJUDA_FD = {
   salvar_obra: { grupo: 'Configurações', t: 'Salvar informações da obra', p: 'salvar informacoes obra dados prazo', f: 'Grava os dados da obra (nome, cliente, UF, início, fim, prazo e BMs). Os meses e BMs da projeção e da tendência se ajustam.', onde: 'Configurações › Obra e aditivos.', edicao: true, pagina: 'obra', sel: BT('Salvar informações da obra') },
   restaurar_aliquotas: { grupo: 'Configurações', t: 'Restaurar referência', p: 'restaurar referencia aliquotas icms difal', f: 'Volta as alíquotas internas para a referência. NFs já lançadas não mudam.', onde: 'Configurações › Tabela ICMS / DIFAL.', edicao: true, pagina: 'aliquotas', sel: BT('Restaurar referência') },
   /* Importar / Exportar */
-  salvar_json: { grupo: 'Importar / Exportar', t: 'Salvar .json', p: 'salvar json arquivo backup copia', f: 'Baixa a base completa em um arquivo JSON (cópia de segurança, pode ser aberta depois na tela inicial).', onde: 'Importar / Exportar.', pagina: 'importar', sel: BT('Salvar .json') },
-  carregar_json: { grupo: 'Importar / Exportar', t: 'Carregar .json', p: 'carregar json abrir arquivo base', f: 'Substitui a base aberta pela de um arquivo JSON.', onde: 'Importar / Exportar.', edicao: true, pagina: 'importar', sel: BT('Carregar .json') },
-  importar_tipo: { grupo: 'Importar / Exportar', t: 'Importar (Insumos, Terceiros, Pedidos, NFs, Boletos...)', p: 'importar planilha tipo insumos terceiros pedidos notas boletos obra', f: 'Cada botão importa um tipo de cadastro de uma planilha. Use o modelo do <b>Exportar tudo</b>: em Terceiros, o nome exato do insumo; nas NFs, o Nº Pedido e o nome exato do terceiro. Nada é gravado antes da confirmação.', onde: 'Importar / Exportar.', edicao: true, pagina: 'importar', sel: BT('Insumos', '.ctc-main'), tour: 'importar' },
+  salvar_json: { grupo: 'Importar / Exportar', t: 'Salvar .json', p: 'salvar json arquivo backup copia', f: 'Baixa a base completa em um arquivo JSON (cópia de segurança, pode ser aberta depois na tela inicial).', onde: 'Controlador › Importar.', janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Salvar .json', 'modal') },
+  carregar_json: { grupo: 'Importar / Exportar', t: 'Carregar .json', p: 'carregar json abrir arquivo base', f: 'Substitui a base aberta pela de um arquivo JSON.', onde: 'Controlador › Importar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Carregar .json', 'modal') },
+  importar_tipo: { grupo: 'Importar / Exportar', t: 'Importar (Insumos, Terceiros, Pedidos, NFs, Boletos...)', p: 'importar planilha tipo insumos terceiros pedidos notas boletos obra', f: 'Cada botão importa um tipo de cadastro de uma planilha. Use o modelo do <b>Exportar tudo</b>: em Terceiros, o nome exato do insumo; nas NFs, o Nº Pedido e o nome exato do terceiro. Nada é gravado antes da confirmação.', onde: 'Controlador › Importar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Importar', 'modal')], sel: BT('Insumos', 'modal'), tour: 'importar' },
   /* Controlador */
-  salvar_nuvem: { grupo: 'Controlador', t: 'Salvar na nuvem', p: 'salvar nuvem firebase gravar', f: 'Grava a base na nuvem da obra. Se a base veio da nuvem, atualiza a mesma base em vez de criar outra.', onde: 'Controlador › Ferramentas.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Salvar na nuvem', 'modal'), tour: 'salvar' },
-  salvar_existente: { grupo: 'Controlador', t: 'Salvar na base existente', p: 'salvar base existente substituir nuvem', f: 'Abre a lista das bases da nuvem para escolher qual substituir pelos dados atuais (pede confirmação).', onde: 'Controlador › Ferramentas.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Salvar na base existente', 'modal') },
-  editar_cabecalho: { grupo: 'Controlador', t: 'Editar cabeçalho e logo', p: 'editar cabecalho logo titulo subtitulo imagem', f: 'Troca a logo (imagem), o título e o subtítulo do cabeçalho. Salve a base para gravar.', onde: 'Controlador › Ferramentas.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Ferramentas', 'modal')], sel: BT('Editar cabeçalho', 'modal') },
-  gerar_relatorio: { grupo: 'Controlador', t: 'Gerar relatório para o cliente (PDF)', p: 'gerar relatorio cliente pdf', f: 'Gera o PDF do faturamento direto para o cliente.', onde: 'Controlador › Gerar relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tour: 'relatorios' },
-  apresentacao: { grupo: 'Controlador', t: 'Apresentação em PDF / PowerPoint', p: 'apresentacao pdf powerpoint ppt terceiro slides', f: 'Gera a apresentação FD por terceiro (capa, resumo, atividades e pedidos) em PDF ou PowerPoint. Escolha os terceiros e as logos antes.', onde: 'Controlador › Gerar relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tour: 'relatorios' },
+  salvar_nuvem: { grupo: 'Controlador', t: 'Salvar na nuvem', p: 'salvar nuvem firebase gravar', f: 'Grava a base na nuvem da obra. Se a base veio da nuvem, atualiza a mesma base em vez de criar outra.', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na nuvem', 'modal'), tour: 'salvar' },
+  salvar_existente: { grupo: 'Controlador', t: 'Salvar na base existente', p: 'salvar base existente substituir nuvem', f: 'Abre a lista das bases da nuvem para escolher qual substituir pelos dados atuais (pede confirmação).', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na base existente', 'modal') },
+  editar_cabecalho: { grupo: 'Controlador', t: 'Editar cabeçalho e logo', p: 'editar cabecalho logo titulo subtitulo imagem', f: 'Troca a logo (imagem), o título e o subtítulo do cabeçalho. Salve a base para gravar.', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Editar cabeçalho', 'modal') },
+  gerar_relatorio: { grupo: 'Controlador', t: 'Gerar relatório para o cliente (PDF)', p: 'gerar relatorio cliente pdf', f: 'Gera o PDF do faturamento direto para o cliente.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tour: 'relatorios' },
+  apresentacao: { grupo: 'Controlador', t: 'Apresentação em PDF / PowerPoint', p: 'apresentacao pdf powerpoint ppt terceiro slides', f: 'Gera a apresentação FD por terceiro (capa, resumo, atividades e pedidos) em PDF ou PowerPoint. Escolha os terceiros e as logos antes.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tour: 'relatorios' },
   /* Tela inicial */
   importar_entrada: { grupo: 'Tela inicial', t: 'Base de dados (tela inicial)', p: 'importar base de dados tela inicial versao nuvem arquivo json abrir base', f: 'Abre a janela <b>De onde você quer abrir a base da obra?</b>: <b>Base na nuvem</b> (lista em cartões, com o lápis para renomear e o botão Carregar) e <b>Arquivo JSON</b>.', onde: 'Tela inicial (antes de entrar).' },
   projeto_novo: { grupo: 'Tela inicial', t: 'Projeto novo', p: 'projeto novo obra em branco criar', f: 'Cria uma base em branco para uma obra nova. Pede o login do Portal KZ (acesso de Editor) e o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial.' },
@@ -20144,10 +20196,10 @@ const AJUDA_FD = {
 const ASSIST_TAREFAS_FD = [
   { t: 'Como funciona o controle (visão geral)', p: 'como funciona controle sistema explicacao resumo visao geral funcionamento comecar inicio primeiros passos para que serve',
     texto: 'O controle acompanha o <b>faturamento direto</b> da obra: quanto de cada insumo pode ser faturado direto ao cliente, quanto já foi pedido aos fornecedores e quanto as notas fiscais já consumiram.',
-    passos: ['<b>Obra e aditivos:</b> dados, prazo, BMs e aditivos de prazo e valor.', '<b>Insumos:</b> cada insumo com o valor total (vigente = valor + aditivos) e a projeção por BM.', '<b>Terceiros:</b> os fornecedores de cada insumo.', '<b>Pedidos e produtos:</b> os pedidos de compra com os produtos (quantidade e valor).', '<b>Notas fiscais:</b> cada NF abate as quantidades e o saldo do pedido e entra no consumido do insumo.', '<b>Boletos:</b> pagamento das NFs (aguardando comprovante e em aberto).', '<b>Dashboard:</b> pizzas do total dos insumos e dos pedidos e a árvore insumo › fornecedor › pedido.', '<b>Salvar:</b> Controlador › Ferramentas (nuvem ou JSON).'],
+    passos: ['<b>Obra e aditivos:</b> dados, prazo, BMs e aditivos de prazo e valor.', '<b>Insumos:</b> cada insumo com o valor total (vigente = valor + aditivos) e a projeção por BM.', '<b>Terceiros:</b> os fornecedores de cada insumo.', '<b>Pedidos e produtos:</b> os pedidos de compra com os produtos (quantidade e valor).', '<b>Notas fiscais:</b> cada NF abate as quantidades e o saldo do pedido e entra no consumido do insumo.', '<b>Boletos:</b> pagamento das NFs (aguardando comprovante e em aberto).', '<b>Dashboard:</b> pizzas do total dos insumos e dos pedidos e a árvore insumo › fornecedor › pedido.', '<b>Salvar:</b> Controlador › Salvar (nuvem ou JSON).'],
     tour: 'navegar' },
   { t: 'Para que serve cada tela', p: 'para que serve cada tela aba menu lista explicar onde fica',
-    passos: ['<b>📊 Visão gerencial:</b> gráficos e árvore por insumo (tela principal).', '<b>🧾 Pedidos e produtos:</b> pedidos por terceiro com produtos e saldos.', '<b>🗂️ Lançamento de notas:</b> notas e boletos com filtro estilo Excel.', '<b>💰 Insumos:</b> cadastro dos insumos e Projeção por BM.', '<b>📤 Importar / Exportar:</b> planilhas e arquivo JSON.', '<b>⚙️ Configurações:</b> Obra e aditivos, Tabela ICMS / DIFAL.'],
+    passos: ['<b>📊 Visão gerencial:</b> gráficos e árvore por insumo (tela principal).', '<b>🧾 Pedidos e produtos:</b> pedidos por terceiro com produtos e saldos.', '<b>🗂️ Lançamento de notas:</b> notas e boletos com filtro estilo Excel.', '<b>💰 Insumos:</b> cadastro dos insumos e Projeção por BM.', '<b>👤 Controlador:</b> salvar, importar, exportar e relatórios.', '<b>⚙️ Configurações:</b> Obra e aditivos, Tabela ICMS / DIFAL.'],
     tour: 'navegar' },
   { t: 'Como navegar pelo menu', p: 'navegar menu abrir tela ir para trocar de tela cascata', passos: ['Clique em <b>☰ Menu</b> (embaixo da logo).', 'Passe o mouse em <b>📊 Visão gerencial</b> ou <b>⚙️ Configurações</b> para abrir os submenus.', 'Clique na tela desejada.'], tour: 'navegar' },
   { t: 'O que tem no cabeçalho', p: 'cabecalho topo logo ajuda controlador botoes de cima', passos: ['<b>Logo e título</b> da obra (editáveis no Controlador).', '<b>☰ Menu</b> embaixo da logo.', '<b>Nome da tela</b> aberta.', '<b>ⓘ Ajuda</b> à direita.', '<b>👤 Controlador</b> fica no <b>☰ Menu</b> (o número vermelho mostra alterações não salvas).'], tour: 'cabecalho' },
@@ -20173,17 +20225,17 @@ const ASSIST_TAREFAS_FD = [
   { t: 'Dar baixa (pagar) um boleto', p: 'baixa pagar pago boleto pagamento quitar', passos: ['No <b>Lançamento de notas</b>, clique no boleto (ou abra a NF).', 'Informe a <b>Data de pagamento</b>.', 'Grave: o status passa a <b>Pago</b>.'], pagina: 'base' },
   { t: 'Importar boletos', p: 'importar boletos planilha', passos: ['No <b>Lançamento de notas</b>, clique em <b>Importar boletos</b>.', 'Use a planilha com o Nº NF (e o Nº Pedido se a NF se repetir).', 'Confira e confirme.'], pagina: 'base', aj: 'importar_boletos' },
   { t: 'Filtrar o Lançamento de notas (filtro estilo Excel)', p: 'filtrar filtro coluna excel ordenar pesquisar base notas', passos: ['No <b>Lançamento de notas</b>, clique no <b>▼</b> do título da coluna.', 'Ordene, pesquise ou marque os valores que quer ver e clique em <b>OK</b>.', 'Coluna filtrada fica laranja. <b>Limpar filtros</b> tira tudo.'], pagina: 'base', tour: 'base_tela', aj: 'filtro_excel' },
-  { t: 'Exportar para o Excel', p: 'exportar excel planilha baixar xlsx relatorio', passos: ['<b>Exportar tudo</b> (Importar / Exportar): todas as abas.', '<b>Exportar esta base</b> (Lançamento de notas): como está na tela, com filtros.', '<b>Exportar</b> em Insumos, Pedidos e produtos e Obra: só aquela lista.'], pagina: 'importar', aj: 'exportar_tudo' },
-  { t: 'Importar planilhas (insumos, terceiros, pedidos, NFs, boletos)', p: 'importar planilha excel csv insumos terceiros pedidos notas boletos obra', passos: ['Abra <b>☰ Menu › Importar / Exportar</b>.', 'Clique em <b>Exportar tudo</b> para baixar o modelo.', 'Preencha (em Terceiros use o nome exato do insumo; nas NFs o Nº Pedido e o nome exato do terceiro).', 'Clique no botão do tipo que quer importar, escolha o modo e o arquivo, confira e confirme.'], pagina: 'importar', tour: 'importar', aj: 'importar_tipo' },
-  { t: 'Salvar o trabalho (nuvem ou arquivo JSON)', p: 'salvar gravar guardar nuvem firebase json backup versao', passos: ['Abra o <b>☰ Menu</b> e clique em <b>👤 Controlador</b>.', 'Na aba <b>Ferramentas</b>: <b>Salvar na nuvem</b> (atualiza a base vinculada), <b>Salvar na base existente</b> ou <b>Exportar JSON</b>.', 'Ao salvar aparece a tela de carregamento “Salvando na nuvem”.'], aviso: 'As alterações ficam só na tela até você salvar.', tour: 'salvar', abrir: 'controlador', aj: 'salvar_nuvem' },
+  { t: 'Exportar para o Excel', p: 'exportar excel planilha baixar xlsx relatorio', passos: ['<b>Exportar tudo</b> (☰ Menu › Controlador › Exportar): todas as abas.', '<b>Exportar esta base</b> (Lançamento de notas): como está na tela, com filtros.', '<b>Exportar</b> em Insumos, Pedidos e produtos e Obra: só aquela lista.'], abrir: 'controlador', aj: 'exportar_tudo' },
+  { t: 'Importar planilhas (insumos, terceiros, pedidos, NFs, boletos)', p: 'importar planilha excel csv insumos terceiros pedidos notas boletos obra', passos: ['Abra <b>☰ Menu › 👤 Controlador</b>.', 'No cartão <b>Exportar</b>, clique em <b>Exportar tudo</b> para baixar o modelo.', 'Preencha (em Terceiros use o nome exato do insumo; nas NFs o Nº Pedido e o nome exato do terceiro).', 'No cartão <b>Importar</b>, clique no botão do tipo que quer importar, escolha o modo e o arquivo, confira e confirme.'], abrir: 'controlador', tour: 'importar', aj: 'importar_tipo' },
+  { t: 'Salvar o trabalho (nuvem ou arquivo JSON)', p: 'salvar gravar guardar nuvem firebase json backup versao', passos: ['Abra o <b>☰ Menu</b> e clique em <b>👤 Controlador</b>.', 'No cartão <b>Salvar</b>: <b>Salvar na nuvem</b> (atualiza a base vinculada), <b>Salvar na base existente</b> ou <b>Exportar JSON</b>.', 'Ao salvar aparece a tela de carregamento “Salvando na nuvem”.'], aviso: 'As alterações ficam só na tela até você salvar.', tour: 'salvar', abrir: 'controlador', aj: 'salvar_nuvem' },
   { t: 'Abrir uma base da nuvem ou um arquivo JSON', p: 'abrir carregar importar base nuvem versao json arquivo', passos: ['Na <b>tela inicial</b>, clique em <b>Base de dados</b>.', 'Escolha <b>Base na nuvem</b> (lista em cartões; clique em <b>Carregar</b>) ou <b>Arquivo JSON</b>.', 'Aguarde a tela de carregamento: o cartão fica verde com o nome da base.', 'Clique em <b>Entrar</b>, escolha <b>Visualizador</b> ou <b>Controlador</b> e aceite a privacidade.'], aj: 'importar_entrada' },
   { t: 'Renomear uma versão da nuvem', p: 'renomear versao nuvem nome lapis', passos: ['Na tela inicial: <b>Base de dados › Base na nuvem</b>.', 'Clique no <b>✏️ lápis</b> da versão.', 'Digite o novo nome e confirme.'] },
   { t: 'Começar um projeto novo', p: 'projeto novo obra nova comecar zero em branco', passos: ['Na <b>tela inicial</b>, clique em <b>Novo projeto</b>, entre com o login do Portal KZ e aceite a privacidade.', 'O controle abre em branco: comece por <b>Configurações › Obra e aditivos</b> e depois os <b>Insumos</b>.', 'Salve na nuvem pelo Controlador.'], aj: 'projeto_novo' },
   { t: 'Alterar os dados e o prazo da obra', p: 'dados obra prazo inicio fim nome cliente consorcio uf bm', passos: ['Abra <b>☰ Menu › Configurações › Obra e aditivos</b>.', 'Altere nome, cliente, UF, início, fim, modo do prazo e BMs.', 'Clique em <b>Salvar informações da obra</b>: os meses e BMs da projeção e da tendência se ajustam.'], pagina: 'obra', tour: 'obra' },
   { t: 'Registrar um aditivo (prazo ou valor)', p: 'aditivo prazo valor prorrogacao supressao acrescimo', passos: ['Abra <b>Configurações › Obra e aditivos</b> e clique em <b>➕ Novo aditivo</b>.', 'Escolha o tipo: <b>prazo</b> (novo fim e BM final) e/ou <b>valor</b> (insumo e valor acrescido).', 'Clique em <b>Registrar aditivo</b>: o prazo e os valores vigentes são recalculados.'], pagina: 'obra', tour: 'aditivo_novo', aj: 'novo_aditivo' },
   { t: 'Ajustar a Tabela ICMS / DIFAL', p: 'tabela icms difal aliquota uf ajustar editar', passos: ['Abra <b>Configurações › Tabela ICMS / DIFAL</b>.', 'Edite a alíquota interna da UF.', '<b>Restaurar referência</b> volta aos valores padrão (NFs já lançadas não mudam).'], pagina: 'aliquotas', tour: 'aliquotas' },
-  { t: 'Gerar o relatório ou a apresentação para o cliente', p: 'gerar relatorio apresentacao cliente pdf powerpoint slides', passos: ['No <b>☰ Menu</b>, clique em <b>👤 Controlador</b> e vá na aba <b>Gerar relatórios</b>.', 'Escolha <b>Gerar relatório para o cliente (PDF)</b> ou monte a apresentação por terceiro (PDF ou PowerPoint).'], tour: 'relatorios', abrir: 'controlador', aj: 'apresentacao' },
-  { t: 'Trocar a logo e o título do cabeçalho', p: 'trocar logo logotipo titulo subtitulo cabecalho imagem', passos: ['No <b>☰ Menu</b>, clique em <b>👤 Controlador › Ferramentas</b>.', 'Clique em <b>Editar cabeçalho e logo</b>.', 'Escolha a imagem e o texto e salve a base.'], abrir: 'controlador', aj: 'editar_cabecalho' },
+  { t: 'Gerar o relatório ou a apresentação para o cliente', p: 'gerar relatorio apresentacao cliente pdf powerpoint slides', passos: ['No <b>☰ Menu</b>, clique em <b>👤 Controlador</b> e clique no cartão <b>Relatórios</b>.', 'Escolha <b>Gerar relatório para o cliente (PDF)</b> ou monte a apresentação por terceiro (PDF ou PowerPoint).'], tour: 'relatorios', abrir: 'controlador', aj: 'apresentacao' },
+  { t: 'Trocar a logo e o título do cabeçalho', p: 'trocar logo logotipo titulo subtitulo cabecalho imagem', passos: ['No <b>☰ Menu</b>, clique em <b>👤 Controlador › Salvar</b>.', 'Clique em <b>Editar cabeçalho e logo</b>.', 'Escolha a imagem e o texto e salve a base.'], abrir: 'controlador', aj: 'editar_cabecalho' },
   { t: 'Sair ou trocar de perfil', p: 'sair trocar perfil usuario logout voltar tela inicial', passos: ['Abra <b>☰ Menu › ↶ Sair/Trocar</b>.', 'Se houver alterações não salvas, confirme <b>Sair sem salvar</b> ou cancele e salve antes.'], tour: 'sair', aj: 'sair' },
   { t: 'Perfis de acesso e login do Portal KZ', p: 'perfil acesso login senha portal kz visualizador controlador administrador permissao', texto: '<b>Visualizador</b> só consulta. <b>Controlador</b> edita e salva. <b>Administrador</b> libera os acessos. Quem abre pelo Portal KZ já logado não digita senha de novo: o acesso segue o papel na obra (Leitor = consulta, Editor = edita, Administrador = acessos).', aj: 'perfis' },
   { t: 'O que faz cada botão', p: 'o que faz cada botao todos botoes lista funcao botoes', texto: 'Pergunte <i>“o que faz o botão Nova NF?”</i> ou escolha na lista abaixo.' },
