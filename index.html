@@ -1581,6 +1581,12 @@ img { max-width: 100%; display: block; }
 @keyframes fd-versao-entra { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translateX(-50%); } }
 .fd-evol-link { display: flex; justify-content: flex-end; margin-top: -6px; }
 .fd-pz__leg-movel { display: none; flex-direction: column; gap: 8px; margin-top: 6px; }
+/* v1.131: velocimetros do Dashboard (legenda sempre visivel embaixo) */
+.fd-vel svg { max-width: 380px; }
+.fd-vel .fd-pz__centro { font-size: 40px; }
+.fd-vel .fd-pz__centro-sub { font-size: 14px; }
+.fd-vel__lim { font-size: 11px; fill: #94a3b8; font-weight: 600; }
+.fd-pz__leg-movel.fd-vel__leg { display: flex; width: 100%; max-width: 380px; margin: 4px auto 0; }
 .fd-pz__leg-movel > div { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; color: #475569; }
 .fd-pz__ponto-movel { width: 12px; height: 12px; border-radius: 4px; }
 .fd-pz__valor-movel { color: #0f172a; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -13563,6 +13569,27 @@ function svgPizzaFD({ fatias, centro, rotuloCentro }) {
   return el;
 }
 
+/* v1.131: velocimetro (meia-lua) do Dashboard: arco cinza ate 100% e arco colorido ate o percentual */
+function svgVelocimetroFD({ pct, cor, corResto = '#e2e8f0', centro, rotuloCentro }) {
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const p = Math.max(0, Math.min(100, Number(pct) || 0));
+  const acima = (Number(pct) || 0) > 100.005;
+  const arco = 'M40 170 A120 120 0 0 1 280 170';
+  const fim = Math.PI * (1 - p / 100);
+  const px = 160 + 120 * Math.cos(fim); const py = 170 - 120 * Math.sin(fim);
+  const el = h('div', { class: 'fd-pz fd-vel' });
+  el.innerHTML = `<svg viewBox="0 0 320 205" xmlns="http://www.w3.org/2000/svg">
+    <path d="${arco}" fill="none" stroke="${corResto}" stroke-opacity=".35" stroke-width="30" stroke-linecap="round"/>
+    ${p > 0 ? `<path d="${arco}" fill="none" stroke="${acima ? '#dc2626' : cor}" stroke-width="30" stroke-linecap="round" pathLength="100" stroke-dasharray="${p} 100"/>
+    <circle cx="${px}" cy="${py}" r="7" fill="#fff" stroke="${acima ? '#dc2626' : cor}" stroke-width="3"/>` : ''}
+    <text x="160" y="146" text-anchor="middle" class="fd-pz__centro"${acima ? ' fill="#dc2626"' : ''}>${esc(centro)}</text>
+    <text x="160" y="172" text-anchor="middle" class="fd-pz__centro-sub">${esc(rotuloCentro)}</text>
+    <text x="40" y="200" text-anchor="middle" class="fd-vel__lim">0%</text>
+    <text x="280" y="200" text-anchor="middle" class="fd-vel__lim">100%</text>
+  </svg>`;
+  return el;
+}
+
 /* v1.123: Consumido (NFs sobre o total dos insumos) e Comprometido (pedidos: quanto ja foi consumido) */
 function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) {
   const COR = { consumido: '#059669', comprometido: '#60a5fa', resto: '#94a3b8', acima: '#dc2626' };
@@ -13573,7 +13600,7 @@ function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) 
       ? [{ rotulo: `${rotParte} até o total`, valor: base, cor: corParte }, { rotulo: 'Acima do total', valor: -resto, cor: COR.acima }]
       : [{ rotulo: rotParte, valor: parte, cor: corParte }, { rotulo: rotResto, valor: Math.max(0, resto), cor: corResto }])
       .map((f) => ({ ...f, pct: formatarPercentual(pctFD(f.valor, base), { casas: 1 }), texto: formatarMoeda(f.valor) }));
-    const grafico = svgPizzaFD({ fatias, centro: formatarPercentual(pctFD(parte, base), { casas: 1 }), rotuloCentro: rotCentro });
+    const grafico = svgVelocimetroFD({ pct: pctFD(parte, base), cor: corParte, corResto, centro: formatarPercentual(pctFD(parte, base), { casas: 1 }), rotuloCentro: rotCentro });
     grafico.setAttribute('role', 'img');
     grafico.setAttribute('aria-label', `${titulo}: ${explica}; ${rotBase} ${formatarMoeda(base)}; ${fatias.map((f) => `${f.rotulo} ${f.pct} (${f.texto})`).join('; ')}`);
     return h('div', { class: 'fd-resumo__bloco' },
@@ -13582,7 +13609,7 @@ function graficoResumoBase({ peds, nfs, valor, faturado, totalFD, qtdInsumos }) 
         h('span', { class: 'fd-resumo__total' }, formatarMoeda(destaque), ' ', h('small', {}, sub))),
       grafico,
       /* legenda so no celular (os rotulos ao redor da pizza ficariam pequenos demais) */
-      h('div', { class: 'fd-pz__leg-movel' }, fatias.map((f) => h('div', {},
+      h('div', { class: 'fd-pz__leg-movel fd-vel__leg' }, fatias.map((f) => h('div', {},
         h('span', { class: 'fd-pz__ponto-movel', style: `background:${f.cor}` }),
         h('span', {}, `${f.rotulo} · `, h('b', { style: `color:${f.cor}` }, f.pct)),
         h('b', { class: 'fd-pz__valor-movel' }, f.texto)))));
@@ -18824,7 +18851,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.130.0';
+const VERSAO_FD = '1.131.0';
 
 /* ---- Entrada somente por controlador ---- */
 
