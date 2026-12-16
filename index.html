@@ -17098,72 +17098,135 @@ ${barraImpressao('Notas fiscais do BM — confira e use "Salvar como PDF" na jan
   });
 }
 
-/* v1.134: Projecao por BM em PDF (padrao dos relatorios): grade em blocos de 8 BMs + resumo por insumo */
+/* v1.136: Projecao por BM em PDF numa folha so e visual: cartoes, grafico por BM (barras + curva acumulada)
+   e mapa de calor com todos os BMs (valores compactos em mil / mi) */
 function gerarRelatorioProjecaoBm() {
   if (!mesesObra().length) { toast.aviso('Defina início e fim da obra'); return; }
   if (!insumos.length) { toast.aviso('Nenhum insumo cadastrado'); return; }
   const c = contextoProjecao();
   const agora = agoraRel();
-  const POR_BLOCO = 8;
   const lista = ordenar([...insumos], [{ campo: 'nome', direcao: 'asc' }]);
   const vig = (ins) => c.distPorInsumo.get(ins.id).vigente;
   const totalInsumos = lista.reduce((t, i) => t + valorVigente(i), 0);
   const realizado = c.soma(c.vigente, 0, c.fech);
   const aPrever = c.soma(c.vigente, c.fech, c.n);
   const falta = lista.reduce((t, i) => t + c.distPorInsumo.get(i.id).falta, 0);
-  const tipoCol = (k) => (k < c.fech ? { cor: '#6C757D', fundo: '#F3F4F6', txt: 'realizado' } : k === c.fech ? { cor: '#2E86AB', fundo: '#EAF4FA', txt: 'BM atual' } : { cor: '#1A2F4E', fundo: '', txt: 'previsto' });
-  const valCel = (v) => (Math.abs(v) >= 0.005 ? moedaRel(v) : '<span class="cinza">—</span>');
-  const kpis = `<div class="pc-kpis">
-    <div><div class="rot">Valor dos insumos</div><div class="v">${moedaRel(totalInsumos)}</div></div>
-    <div><div class="rot">Realizado (BMs fechados)</div><div class="v verde">${moedaRel(realizado)}</div></div>
-    <div><div class="rot">Previsto a partir do BM atual</div><div class="v">${moedaRel(aPrever)}</div></div>
-    <div><div class="rot">A redistribuir</div><div class="v ${Math.abs(falta) >= 0.01 ? '' : 'cinza'}"${Math.abs(falta) >= 0.01 ? ' style="color:#E63946"' : ''}>${moedaRel(falta)}</div></div>
-  </div>`;
-  const legenda = `${pontoHtml('6C757D')} realizado (NFs dos BMs fechados) · ${pontoHtml('2E86AB')} BM atual · ${pontoHtml('1A2F4E')} previsto`;
-  const blocos = [];
-  for (let a = 0; a < c.n; a += POR_BLOCO) blocos.push([a, Math.min(c.n, a + POR_BLOCO)]);
-  const tabelaBloco = ([a, b], ib) => {
-    const ks = Array.from({ length: b - a }, (_, j) => a + j);
-    const ncol = ks.length + 2;
-    const larg = Math.floor((76 / ks.length) * 10) / 10;
-    return `<table class="pedido" data-dividir>
-    <colgroup><col style="width:16%">${ks.map(() => `<col style="width:${larg}%">`).join('')}<col style="width:8%"></colgroup>
-    <thead>
-      <tr class="pc-cab"><td colspan="${ncol}"><table><tr>
-        <td style="padding:0;border:0;background:none;text-align:left;white-space:normal"><div class="ter">PROJEÇÃO POR BM — BM${bmDoMes(c.meses[a])} a BM${bmDoMes(c.meses[b - 1])}<span class="cont"></span></div>
-          <div class="lin">${lista.length} insumo${lista.length === 1 ? '' : 's'} · ${legenda}</div></td>
-        ${ib === 0 ? `<td style="padding:0;border:0;background:none;width:1%">${kpis}</td>` : ''}</tr></table></td></tr>
-      <tr class="faixas"><th style="background:#1A2F4E"></th>${ks.map((k) => `<th style="background:${tipoCol(k).cor}">${tipoCol(k).txt.toUpperCase()}</th>`).join('')}<th style="background:#1A2F4E"></th></tr>
-      <tr class="cols"><th style="text-align:left">Insumo</th>${ks.map((k) => `<th>BM${bmDoMes(c.meses[k])}<small>${esc(formatarData(c.meses[k], 'mes-ano'))}</small></th>`).join('')}<th>Soma do bloco</th></tr>
-    </thead>${lista.map((ins) => {
-      const v = vig(ins);
-      return `<tbody class="nf"><tr><td style="text-align:left"><b>${esc(ins.nome)}</b></td>${ks.map((k) => `<td${tipoCol(k).fundo ? ` style="background:${tipoCol(k).fundo}"` : ''}>${valCel(v[k])}</td>`).join('')}<td><b>${moedaRel(c.soma(v, a, b))}</b></td></tr></tbody>`;
-    }).join('')}
-    <tbody><tr class="pc-total"><td style="text-align:left">TOTAL</td>${ks.map((k) => `<td>${valCel(c.vigente[k])}</td>`).join('')}<td>${moedaRel(c.soma(c.vigente, a, b))}</td></tr></tbody>
-  </table>`;
+  const pct = (v, t) => (t > 0 ? (v / t) * 100 : 0);
+  const fmtPct = (v) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  /* valor compacto: 1,82 mi · 528 mil · 950 */
+  const curto = (v) => {
+    const a = Math.abs(v);
+    if (a < 0.5) return '';
+    if (a >= 1e6) return `${(v / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`;
+    if (a >= 1e3) return `${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`;
+    return Math.round(v).toLocaleString('pt-BR');
   };
-  const resumo = `<table class="pedido" data-dividir>
-    <colgroup><col style="width:30%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
-    <thead>
-      <tr class="pc-cab"><td colspan="6"><div class="ter">RESUMO POR INSUMO<span class="cont"></span></div>
-        <div class="lin">Valor do insumo = realizado + previsto + a redistribuir</div></td></tr>
-      <tr class="cols"><th style="text-align:left">Insumo</th><th>Valor do insumo</th><th>Realizado<small>BMs fechados</small></th><th>Previsto<small>do BM atual em diante</small></th><th>Total distribuído</th><th>A redistribuir</th></tr>
-    </thead>${lista.map((ins) => {
-      const d = c.distPorInsumo.get(ins.id);
-      const v = d.vigente;
-      const fl = Math.abs(d.falta) >= 0.01;
-      return `<tbody class="nf"><tr><td style="text-align:left"><b>${esc(ins.nome)}</b></td><td>${moedaRel(valorVigente(ins))}</td><td style="color:#2D9E6B">${moedaRel(c.soma(v, 0, c.fech))}</td><td>${moedaRel(c.soma(v, c.fech, c.n))}</td><td><b>${moedaRel(d.distribuido)}</b></td><td${fl ? ' style="color:#E63946;font-weight:700"' : ''}>${fl ? moedaRel(d.falta) : '<span class="cinza">—</span>'}</td></tr></tbody>`;
-    }).join('')}
-    <tbody><tr class="pc-total"><td style="text-align:left">TOTAL <span class="cinza">(${lista.length} insumo${lista.length === 1 ? '' : 's'})</span></td><td>${moedaRel(totalInsumos)}</td><td>${moedaRel(realizado)}</td><td>${moedaRel(aPrever)}</td><td>${moedaRel(realizado + aPrever)}</td><td>${moedaRel(falta)}</td></tr></tbody>
-  </table>`;
-  const periodo = `BM${bmDoMes(c.meses[0])} (${formatarData(c.meses[0], 'mes-ano')}) a BM${bmDoMes(c.meses[c.n - 1])} (${formatarData(c.meses[c.n - 1], 'mes-ano')})`;
-  const topo = topoRelClienteHtml({ agora }).replace('<h1>Relatório — Faturamento Direto</h1>', `<h1>Relatório — Projeção por BM · ${esc(periodo)}</h1>`);
+  const COR = { real: [45, 158, 107], atual: [46, 134, 171], prev: [36, 61, 97] };
+  const corK = (k) => (k < c.fech ? COR.real : k === c.fech ? COR.atual : COR.prev);
+  const hex = (rgb) => `#${rgb.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+  const rotBM = (k) => `BM${bmDoMes(c.meses[k])}`;
+  const mesK = (k) => formatarData(c.meses[k], 'mes-ano');
+
+  /* cartoes */
+  const cartao = (rot, valor, sub, cor) => `<div class="pj-kpi" style="border-top-color:${cor}"><div class="r">${rot}</div><div class="v" style="color:${cor}">${valor}</div><div class="s">${sub}</div></div>`;
+  const kpis = `<div class="pj-kpis">
+    ${cartao('Valor dos insumos', moedaRel(totalInsumos), `${lista.length} insumos · ${c.n} BMs`, '#1A2F4E')}
+    ${cartao('Realizado', moedaRel(realizado), `${fmtPct(pct(realizado, totalInsumos))} · ${c.fech} BM${c.fech === 1 ? '' : 's'} fechado${c.fech === 1 ? '' : 's'}`, hex(COR.real))}
+    ${cartao(`BM atual · ${c.fech < c.n ? `${rotBM(c.fech)} (${mesK(c.fech)})` : '—'}`, moedaRel(c.fech < c.n ? c.vigente[c.fech] : 0), 'previsto para o mês', hex(COR.atual))}
+    ${cartao('Previsto a partir do BM atual', moedaRel(aPrever), `${fmtPct(pct(aPrever, totalInsumos))} do valor dos insumos`, hex(COR.prev))}
+    ${cartao('A redistribuir', moedaRel(falta), Math.abs(falta) >= 0.01 ? 'diferença ainda sem BM' : 'tudo distribuído', Math.abs(falta) >= 0.01 ? '#E63946' : '#6C757D')}
+  </div>`;
+
+  /* grafico: barras por BM + curva acumulada (% do valor dos insumos) */
+  const W = 1000; const H = 175; const L = 46; const R = 40; const T = 16; const B = 30;
+  const larg = (W - L - R) / c.n;
+  const maxBar = Math.max(1, ...c.vigente);
+  const y = (v) => T + (H - T - B) * (1 - v / maxBar);
+  let acum = 0;
+  const pontos = c.vigente.map((v, k) => { acum += v; return [L + larg * (k + 0.5), T + (H - T - B) * (1 - Math.min(1, acum / Math.max(1, totalInsumos)))]; });
+  const barras = c.vigente.map((v, k) => {
+    const x = L + larg * k + larg * 0.14; const w = larg * 0.72; const yy = y(Math.max(0, v));
+    return `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, H - B - yy).toFixed(1)}" rx="2" fill="${hex(corK(k))}"${k === c.fech ? ' stroke="#1A2F4E" stroke-width="1.2"' : ''}/>
+      ${v >= 0.5 ? `<text x="${(x + w / 2).toFixed(1)}" y="${(yy - 3).toFixed(1)}" class="pj-vb">${curto(v).replace(' mi', 'mi').replace(' mil', 'k')}</text>` : ''}
+      <text x="${(x + w / 2).toFixed(1)}" y="${H - B + 11}" class="pj-bm"${k === c.fech ? ' style="font-weight:800;fill:#1A2F4E"' : ''}>${rotBM(k)}</text>
+      <text x="${(x + w / 2).toFixed(1)}" y="${H - B + 21}" class="pj-mes">${esc(mesK(k))}</text>`;
+  }).join('');
+  const grade = [0.25, 0.5, 0.75, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${T + (H - T - B) * (1 - f)}" y2="${T + (H - T - B) * (1 - f)}" stroke="#E3E7ED" stroke-dasharray="3 3"/>
+    <text x="${W - R + 4}" y="${T + (H - T - B) * (1 - f) + 3}" class="pj-eixo" style="text-anchor:start">${f * 100}%</text>
+    <text x="${L - 4}" y="${T + (H - T - B) * (1 - f) + 3}" class="pj-eixo" style="text-anchor:end">${curto(maxBar * f)}</text>`).join('');
+  const linhaAcum = `<polyline points="${pontos.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#C2702E" stroke-width="2"/>
+    ${pontos.map((p, k) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${k === c.fech ? 3.4 : 2}" fill="#C2702E"/>`).join('')}`;
+  const grafico = `<div class="pj-graf"><div class="pj-tit">Faturamento por BM <span>barras = valor do BM (realizado ou previsto) · linha laranja = acumulado em % do valor dos insumos</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${lista.length > 8 ? 34 : 44}mm">${grade}<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#A9B8CC"/>${barras}${linhaAcum}</svg>
+    <div class="pj-leg"><span><i style="background:${hex(COR.real)}"></i>realizado (NFs dos BMs fechados)</span><span><i style="background:${hex(COR.atual)}"></i>BM atual</span><span><i style="background:${hex(COR.prev)}"></i>previsto</span><span><i style="background:#C2702E;height:3px"></i>acumulado (%)</span></div></div>`;
+
+  /* mapa de calor: todos os BMs numa tabela so */
+  const maxCel = Math.max(1, ...lista.flatMap((i) => vig(i)));
+  const celula = (v, k) => {
+    if (Math.abs(v) < 0.5) return `<td class="z${k === c.fech ? ' at' : ''}"></td>`;
+    const a = Math.max(0.12, Math.min(1, Math.sqrt(Math.abs(v) / maxCel)));
+    const rgb = corK(k);
+    return `<td${k === c.fech ? ' class="at"' : ''} style="background:rgba(${rgb.join(',')},${(a * 0.9).toFixed(2)});color:${a > 0.55 ? '#fff' : '#1A1A2E'}">${curto(v)}</td>`;
+  };
+  const faixa = (k) => (k < c.fech ? 'R' : k === c.fech ? 'A' : 'P');
+  const grupos = [];
+  for (let k = 0; k < c.n; k += 1) { const f = faixa(k); if (grupos.length && grupos[grupos.length - 1].f === f) grupos[grupos.length - 1].n += 1; else grupos.push({ f, n: 1 }); }
+  const NOMEF = { R: ['REALIZADO', COR.real], A: ['ATUAL', COR.atual], P: ['PREVISTO', COR.prev] };
+  const tabela = `<table class="pj-mapa">
+    <colgroup><col style="width:21%">${c.meses.map(() => `<col style="width:${(65 / c.n).toFixed(3)}%">`).join('')}<col style="width:7.5%"><col style="width:6.5%"></colgroup>
+    <thead><tr class="fx"><th></th>${grupos.map((g) => `<th colspan="${g.n}" style="background:${hex(NOMEF[g.f][1])}">${g.n >= 2 || g.f === 'A' ? NOMEF[g.f][0] : ''}</th>`).join('')}<th colspan="2" style="background:#1A2F4E">TOTAL</th></tr>
+    <tr class="cb"><th style="text-align:left">Insumo</th>${c.meses.map((m, k) => `<th${k === c.fech ? ' class="at"' : ''}>${rotBM(k)}<small>${esc(mesK(k).replace('/20', '/'))}</small></th>`).join('')}<th>Valor</th><th>Realizado</th></tr></thead>
+    <tbody>${lista.map((ins) => {
+      const v = vig(ins); const d = c.distPorInsumo.get(ins.id);
+      const tot = d.distribuido; const re = c.soma(v, 0, c.fech); const p = pct(re, tot);
+      return `<tr><td class="n" title="${esc(ins.nome)}">${esc(ins.nome)}${Math.abs(d.falta) >= 0.01 ? ` <b style="color:#E63946">•</b>` : ''}</td>${v.map(celula).join('')}
+        <td class="t">${curto(tot) || '—'}</td><td class="p"><div class="bar"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><span>${tot > 0 ? fmtPct(p) : '—'}</span></td></tr>`;
+    }).join('')}</tbody>
+    <tfoot><tr><td class="n">TOTAL</td>${c.vigente.map((v, k) => `<td${k === c.fech ? ' class="at"' : ''}>${curto(v)}</td>`).join('')}<td class="t">${curto(realizado + aPrever)}</td><td class="p"><div class="bar"><i style="width:${Math.min(100, pct(realizado, realizado + aPrever)).toFixed(1)}%"></i></div><span>${fmtPct(pct(realizado, realizado + aPrever))}</span></td></tr></tfoot>
+  </table>
+  <div class="pj-nota">Valores em R$ abreviados (mil = milhares · mi = milhões); cor mais forte = valor maior. Coluna “Realizado” = parte do insumo já faturada nos BMs fechados.${Math.abs(falta) >= 0.01 ? ` <b style="color:#E63946">•</b> insumo com diferença a redistribuir (${moedaRel(falta)} no total).` : ''}</div>`;
+
+  const CSS_PJ = `
+.pj-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 2px 0 8px; }
+.pj-kpi { border: 1px solid #E3E7ED; border-top: 3px solid; border-radius: 7px; padding: 6px 9px; background: #FBFCFD; }
+.pj-kpi .r { font-size: 7.2px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #6C757D; }
+.pj-kpi .v { font-size: 14px; font-weight: 800; margin-top: 2px; white-space: nowrap; }
+.pj-kpi .s { font-size: 7.6px; color: #495057; margin-top: 1px; }
+.pj-graf { border: 1px solid #E3E7ED; border-radius: 7px; padding: 6px 9px 5px; margin-bottom: 8px; }
+.pj-tit { font-size: 9.5px; font-weight: 800; color: #1A2F4E; }
+.pj-tit span { font-weight: 500; color: #6C757D; font-size: 7.6px; margin-left: 6px; }
+.pj-vb { font-size: 8.5px; font-weight: 700; fill: #1A2F4E; text-anchor: middle; }
+.pj-bm { font-size: 9px; font-weight: 700; fill: #495057; text-anchor: middle; }
+.pj-mes { font-size: 7.5px; fill: #8A94A6; text-anchor: middle; }
+.pj-eixo { font-size: 8px; fill: #8A94A6; }
+.pj-leg { display: flex; gap: 14px; font-size: 7.6px; color: #495057; margin-top: 1px; }
+.pj-leg i { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.pj-mapa { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pj-mapa th { color: #fff; font-size: 6.4px; font-weight: 800; padding: 3px 1px; text-align: center; }
+.pj-mapa tr.fx th { font-size: 6.4px; letter-spacing: .6px; padding: 2px 1px; }
+.pj-mapa tr.cb th { background: #243D61; line-height: 1.15; }
+.pj-mapa tr.cb th small { display: block; font-weight: 500; font-size: 5.6px; opacity: .85; }
+.pj-mapa tr.cb th.at { background: #2E86AB; }
+.pj-mapa td { font-size: 6.3px; text-align: center; padding: 0 1px; height: 15px; border-bottom: 1px solid #fff; border-right: 1px solid #fff; white-space: nowrap; overflow: hidden; font-weight: 600; }
+.pj-mapa td.z { background: #F6F8FB; }
+.pj-mapa td.at { box-shadow: inset 1px 0 0 #2E86AB, inset -1px 0 0 #2E86AB; }
+.pj-mapa td.n { text-align: left; font-size: 6.8px; font-weight: 700; color: #1A2F4E; padding: 1px 5px; white-space: normal; line-height: 1.05; background: #F6F8FB; }
+.pj-mapa td.t { font-size: 7.4px; font-weight: 800; color: #1A2F4E; background: #EEF2F7; }
+.pj-mapa td.p { background: #EEF2F7; padding: 0 4px; font-size: 6.8px; color: #1A2F4E; }
+.pj-mapa td.p .bar { height: 4px; background: #DCE3EC; border-radius: 3px; overflow: hidden; margin-bottom: 1px; }
+.pj-mapa td.p .bar i { display: block; height: 100%; background: #2D9E6B; }
+.pj-mapa tfoot td { background: #1A2F4E !important; color: #fff !important; font-weight: 800; height: 17px; }
+.pj-mapa tfoot td.n, .pj-mapa tfoot td.t, .pj-mapa tfoot td.p { color: #fff; }
+.pj-nota { font-size: 7.2px; color: #6C757D; margin-top: 4px; }`;
+
+  const periodo = `${rotBM(0)} (${mesK(0)}) a ${rotBM(c.n - 1)} (${mesK(c.n - 1)})`;
+  const topo = topoRelClienteHtml({ agora }).replace('<h1>Relatório — Faturamento Direto</h1>', `<h1>Projeção por BM · ${esc(periodo)}</h1>`);
   const tituloDoc = `Projeção por BM — ${obra.nome || 'Obra'} — ${agora.data}`;
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(tituloDoc)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
-<style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}</style></head><body>
+<style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}${CSS_PJ}</style></head><body>
 ${barraImpressao('Projeção por BM — confira e use "Salvar como PDF" na janela de impressão (A4 paisagem, margens: nenhuma).')}
-<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div>${blocos.map(tabelaBloco).join('')}${resumo}</div></div></body></html>`;
+<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div><div>${kpis}</div><div>${grafico}</div><div>${tabela}</div></div></div></body></html>`;
   abrirDocumentoImpressao(html, {
     aoCarregar: (doc) => paginarRelatorio(doc, {
       titulo: `<span><b>Relatório — Projeção por BM</b>${esc(obra.nome || '')}</span><span>${esc(obra.cliente || '')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</span>`,
@@ -19032,7 +19095,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.135.0';
+const VERSAO_FD = '1.136.0';
 
 /* ---- Entrada somente por controlador ---- */
 
