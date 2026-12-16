@@ -978,6 +978,56 @@ img { max-width: 100%; display: block; }
   background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: var(--ctc-fs-xs); }
 .fd-entrada__portal[hidden] { display: none; }
 .fd-entrada__portal svg { flex: none; }
+/* --- v1.120: tela de entrada no formato do Controle de Custos (Rev149) ---
+   Base de dados | Novo projeto | Entrar; o perfil e a privacidade abrem em janelas */
+.fd-entrada--v120 .ctc-landing__card { max-width: 400px; padding: 28px 28px 30px; }
+.fd-entrada--v120 .ctc-landing__card > * + * { margin-top: 10px; }
+.fd-entrada--v120 .fd-entrada__logo { min-height: 48px; }
+.fd-entrada--v120 .fd-entrada__logo img { max-height: 72px; max-width: 200px; }
+.fd-entrada--v120 .fd-entrada__titulo { margin-top: 12px; text-align: center; font-size: 20px; }
+.fd-entrada--v120 .fd-entrada__opcao { gap: 16px; padding: 14px 16px; border-width: 1px; border-color: #cbd5e1; border-radius: 10px; box-shadow: none; }
+.fd-entrada--v120 .fd-entrada__opcao:hover { border-color: #1e3a5f; background: #f8fafc; transform: none; box-shadow: none; }
+.fd-entrada--v120 .fd-entrada__opcao-fim { font-size: 16px; }
+.fd-entrada--v120 .fd-entrada__opcao.is-ok { border: 2px solid #3f6212; background: #f1f8ec; }
+.fd-entrada--v120 .fd-entrada__opcao.is-ok .fd-entrada__tile { background: #3f6212; }
+.fd-entrada--v120 .fd-entrada__tile--navy svg { color: #f2c94c; }
+.fd-entrada__base-ok { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--ctc-fs-xs); font-weight: var(--ctc-fw-bold); color: #475569; }
+.fd-entrada__base-ok[hidden] { display: none; }
+.fd-entrada__base-ok svg { flex: none; width: 14px; height: 14px; padding: 1px; border-radius: 3px; background: #4ade80; color: #fff; }
+.fd-entrada--v120 .fd-entrada__remover { display: block; margin: 2px auto 0; }
+.fd-entrada__entrar { display: block; width: 100%; margin-top: 14px !important; padding: 12px; border: 0; border-radius: 8px; background: #1e3a5f; color: #fff;
+  font: inherit; font-size: var(--ctc-fs-sm); font-weight: var(--ctc-fw-bold); cursor: pointer; }
+.fd-entrada__entrar:hover { background: #24476f; }
+.fd-entrada__entrar:focus-visible { outline: 3px solid var(--ctc-color-focus); outline-offset: 2px; }
+/* janela "Base de dados" */
+.fd-base-jan__pergunta { margin: 0 0 12px; font-size: var(--ctc-fs-sm); color: #475569; }
+.fd-base-jan .fd-entrada__fontes { margin-top: 0; }
+.fd-base-jan .fd-entrada__perfil { border-width: 1px; border-color: #cbd5e1; border-radius: 10px; box-shadow: none; }
+.fd-base-jan .fd-entrada__perfil:hover { border-color: #1e3a5f; background: #f8fafc; transform: none; }
+/* janela "Como voce vai acessar?" */
+.fd-perfil-jan__quem { margin: 0 0 4px; font-size: var(--ctc-fs-sm); color: #475569; }
+.fd-perfil-linha { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 12px 14px; text-align: left;
+  border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.fd-perfil-linha:hover:not(:disabled) { border-color: #1e3a5f; background: #f8fafc; }
+.fd-perfil-linha:focus-visible { outline: 3px solid var(--ctc-color-focus); outline-offset: 2px; }
+.fd-perfil-linha:disabled { opacity: .45; cursor: not-allowed; }
+.fd-perfil-linha b { display: block; font-size: var(--ctc-fs-sm); color: #0f172a; }
+.fd-perfil-linha small { display: block; font-size: var(--ctc-fs-xs); color: #64748b; }
+.fd-perfil-linha .fd-entrada__tile { width: 38px; height: 38px; border-radius: 9px; }
+.fd-perfil-linha .fd-entrada__tile svg { width: 20px; height: 20px; }
+.fd-entrada__tile--leitor { background: #e6f1fb; color: #185fa5; }
+.fd-entrada__tile--editor { background: #faeeda; color: #854f0b; }
+.fd-entrada__tile--admin { background: #eeedfe; color: #534ab7; }
+/* janela "Privacidade e Termos de Uso" */
+.fd-pv { font-size: var(--ctc-fs-sm); line-height: 1.55; color: #334155; }
+.fd-pv h4 { margin: 14px 0 4px; font-size: var(--ctc-fs-sm); color: #0f172a; }
+.fd-pv p { margin: 0; }
+.fd-pv ul { margin: 4px 0 0; padding-left: 20px; }
+.fd-pv__aviso { margin: 12px 0 4px !important; padding: 8px 12px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; color: #b45309; font-size: var(--ctc-fs-xs); }
+.fd-pv__pre { padding: 1px 6px; border-radius: 4px; background: #fde68a; color: #92400e; font-weight: var(--ctc-fw-bold); }
+.fd-pv__texto { max-height: 52vh; overflow-y: auto; padding-right: 6px; }
+.fd-pv__aceite { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; cursor: pointer; }
+.fd-pv__aceite input { width: 18px; height: 18px; flex: none; cursor: pointer; }
 /* =============================================================================
    v1.75: PADRAO DO CONTROLE DE CUSTOS (menu, cabecalho, botoes, boas-vindas, carregamento)
    ========================================================================== */
@@ -4159,6 +4209,7 @@ const ICONES = {
   'seta-direita': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   nuvem: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/>',
   'nuvem-baixar': '<path d="M7 18a4.5 4.5 0 0 1-1-8.9A6 6 0 0 1 17.5 10a4 4 0 0 1 0 8"/><path d="M12 11v9M9 17l3 3 3-3"/>',
+  'banco-dados': '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   'arquivo-json': '<path d="M14 3H6v18h12V7l-4-4z"/><path d="M14 3v4h4M10 12c-1 0-1 .8-1 1.5S8.5 15 8 15c.5 0 1 .3 1 1s0 1.5 1 1.5M14 12c1 0 1 .8 1 1.5s.5 1.5 1 1.5c-.5 0-1 .3-1 1s0 1.5-1 1.5"/>',
 };
 
@@ -5763,6 +5814,9 @@ function criarTelaEntrada({
   prefixoArquivo, administrador = {}, baseInicial = null,
   textoBaseInicial = 'Nenhuma base importada.', rodape, onEntrar, armazenamento, criarBaseNova, onAjuda,
   onAcessosPortal,
+  /* v1.120: garantirPortal() faz o login do Portal KZ (rejeita se cancelado ou sem acesso);
+     privacidade() mostra o aceite e resolve true/false */
+  garantirPortal, privacidade,
 } = {}) {
   let base = baseInicial ? validarBase(JSON.parse(JSON.stringify(baseInicial)), { formato }).base : null;
   /*
@@ -5818,6 +5872,7 @@ function criarTelaEntrada({
     status.textContent = texto;
     status.classList.toggle('is-loaded', importada);
     linkRemover.classList.toggle('ctc-hidden', !importada && !pendenteExportar);
+    if (typeof atualizarBotaoBase === 'function') atualizarBotaoBase();
   }
 
   /** Base importada que traz configuracao de nuvem: passa a usa-la neste navegador. */
@@ -5897,9 +5952,29 @@ function criarTelaEntrada({
   });
 
   function exigirBase() {
-    if (base && (importada || !acessoPortal)) return true;
-    toast.aviso('Importe a base de dados', 'Use o botão "Importar" (versão na nuvem ou arquivo JSON) antes de entrar.');
+    /* v1.120: com o login do Portal (garantirPortal), so entra com a base da obra aberta */
+    if (base && (importada || (!acessoPortal && !garantirPortal))) return true;
+    toast.aviso('Abra a base da obra', 'Use "Base de dados" (base na nuvem ou arquivo JSON) antes de entrar.');
     return false;
+  }
+
+  /** v1.120: login do Portal KZ antes de entrar (Cancelar no login nao mostra erro). */
+  async function confirmarPortal() {
+    if (!garantirPortal) return true;
+    try {
+      await garantirPortal();
+      return Boolean(acessoPortal);
+    } catch (erro) {
+      const msg = String(erro && erro.message || '');
+      if (!/cancelad|Nenhuma obra escolhida/i.test(msg)) toast.erro('Sem acesso', msg);
+      return false;
+    }
+  }
+
+  /** v1.120: aceite da Privacidade e Termos de Uso antes de abrir o controle. */
+  async function comAceite(acao) {
+    if (typeof privacidade === 'function' && !(await privacidade())) return;
+    acao();
   }
 
   function entrar(perfil, usuario = null) {
@@ -6177,6 +6252,7 @@ function criarTelaEntrada({
 
   /* ---- Iniciar controle: base em branco, liberada pela senha do administrador ---- */
   async function iniciarControle() {
+    if (!(await confirmarPortal())) return;
     if (importada || pendenteExportar) {
       const ok = await confirmar({
         titulo: 'Iniciar um controle em branco?',
@@ -6198,6 +6274,7 @@ function criarTelaEntrada({
       });
       if (!senha) return;
     }
+    if (typeof privacidade === 'function' && !(await privacidade())) return;
     const nova = typeof criarBaseNova === 'function' ? criarBaseNova() : criarBaseVazia(formato);
     base = validarBase({ ...nova, formato }, { formato }).base;
     nomeArquivo = 'Novo controle (ainda não salvo)';
@@ -6207,6 +6284,52 @@ function criarTelaEntrada({
     toast.sucesso('Base em branco criada', 'Comece a atualizar e salve em Controlador > Ferramentas.');
     if (acessoPortal) entrar('controlador', usuarioPortal());
     else entrar('administrador', { login: 'administrador', nome: 'Administrador' });
+  }
+
+  /* ---- v1.120: janela "Como voce vai acessar?" (depois do Entrar) ---- */
+  function abrirJanelaPerfil() {
+    const PERFIS = [
+      { minimo: 'leitor', icone: 'olho', cor: 'leitor', t: 'Visualizador', sub: 'Só leitura', acao: () => comAceite(entrarVisualizador) },
+      { minimo: 'editor', icone: 'editar', cor: 'editor', t: 'Controlador', sub: 'Edição completa', acao: () => comAceite(entrarControlador) },
+      { minimo: 'admin', icone: 'escudo', cor: 'admin', t: 'Administrador', sub: 'Gerenciar acessos', acao: entrarAdministrador },
+    ];
+    let modal = null;
+    const linhas = PERFIS.map((p) => {
+      const pode = !acessoPortal || portalPermite(p.minimo);
+      return h('button', {
+        type: 'button', class: 'fd-perfil-linha', disabled: !pode,
+        title: pode ? p.t : 'Seu acesso no Portal KZ não libera este perfil',
+        onClick: () => { modal.fechar(); p.acao(); },
+      },
+      h('span', { class: `fd-entrada__tile fd-entrada__tile--${p.cor}` }, criarIcone(p.icone, 20)),
+      h('span', {}, h('b', {}, p.t), h('small', {}, pode ? p.sub : `${p.sub} · não liberado no seu acesso`)));
+    });
+    const quem = acessoPortal
+      ? h('p', { class: 'fd-perfil-jan__quem' }, 'Conectado pelo Portal KZ: ', h('b', {}, `${acessoPortal.nome}${acessoPortal.sigla ? ` · obra ${acessoPortal.sigla}` : ''}`))
+      : null;
+    modal = criarModal({ titulo: 'Como você vai acessar?', tamanho: 'sm', destruirAoFechar: true, conteudo: [quem, ...linhas] });
+    modal.abrir();
+  }
+
+  async function clicarEntrar() {
+    if (!(await confirmarPortal())) return;
+    if (!exigirBase()) return;
+    abrirJanelaPerfil();
+  }
+
+  /* ---- v1.120: janela "Base de dados" (base na nuvem | arquivo JSON) ---- */
+  function abrirJanelaBase() {
+    let modal = null;
+    const escolher = (fn) => () => { modal.fechar(); fn(); };
+    modal = criarModal({
+      titulo: 'Base de dados', tamanho: 'sm', destruirAoFechar: true,
+      conteudo: h('div', { class: 'fd-base-jan' },
+        h('p', { class: 'fd-base-jan__pergunta' }, 'De onde você quer abrir a base da obra?'),
+        h('div', { class: 'fd-entrada__fontes' },
+          armazenamento ? cartaoPerfil({ icone: 'nuvem-baixar', cor: 'celeste', titulo: 'Base na nuvem', sub: 'Última versão salva da obra', onClick: escolher(abrirVersaoSalva) }) : null,
+          cartaoPerfil({ icone: 'arquivo-json', cor: 'ambar', titulo: 'Arquivo JSON', sub: 'Arquivo salvo no computador', onClick: escolher(() => entrada.click()) }))),
+    });
+    modal.abrir();
   }
 
   /* ---- Visual v1.73: cartoes grandes com icone (mesmo estilo do Controle de Custos) ---- */
@@ -6233,7 +6356,25 @@ function criarTelaEntrada({
     },
   });
 
-  const botaoProjetoNovo = opcao({ icone: 'arquivo-novo', cor: 'teal', titulo: 'Projeto novo', sub: 'Obra em branco (senha do administrador)', fim: criarIcone('seta-direita', 20), onClick: iniciarControle });
+  const botaoProjetoNovo = opcao({ icone: 'arquivo-novo', cor: 'teal', titulo: 'Novo projeto', sub: 'Criar uma obra em branco', fim: '›', onClick: iniciarControle });
+
+  /* v1.120: "Base de dados" (formato do Controle de Custos) e o texto da base aberta */
+  const botaoBase = opcao({ icone: 'banco-dados', cor: 'navy', titulo: 'Base de dados', sub: 'Abrir da nuvem ou de um arquivo JSON', fim: '›', onClick: abrirJanelaBase });
+  botaoBase.title = 'Abrir a base da obra (nuvem ou arquivo JSON)';
+  const elBaseNome = h('span', {});
+  const elBaseOk = h('div', { class: 'fd-entrada__base-ok', role: 'status', hidden: true }, criarIcone('check', 14), elBaseNome);
+  function atualizarBotaoBase() {
+    const sub = botaoBase.querySelector('.fd-entrada__opcao-sub');
+    const nome = String(nomeArquivo || '');
+    const origem = /^Nuvem: /.test(nome) ? 'Base da nuvem carregada'
+      : /^Rascunho: /.test(nome) ? 'Rascunho recuperado'
+        : /^Novo controle/.test(nome) ? 'Projeto novo criado' : 'Arquivo JSON carregado';
+    botaoBase.classList.toggle('is-ok', importada);
+    if (sub) sub.textContent = importada ? `${origem} · clique para trocar` : 'Abrir da nuvem ou de um arquivo JSON';
+    elBaseOk.hidden = !importada;
+    elBaseNome.textContent = nome.replace(/^(Nuvem|Rascunho): /, '').replace(/\.json$/i, '');
+  }
+  const botaoEntrar = h('button', { type: 'button', class: 'fd-entrada__entrar', title: 'Entrar com o login do Portal KZ', onClick: clicarEntrar }, 'Entrar');
 
   function atualizarPortal() {
     elPortal.hidden = !acessoPortal;
@@ -6248,7 +6389,20 @@ function criarTelaEntrada({
     if (sub) sub.textContent = acessoPortal ? 'Obra em branco' : 'Obra em branco (senha do administrador)';
   }
 
-  const elemento = h('div', { class: 'ctc-landing fd-entrada' },
+  /* v1.120: formato do Controle de Custos: logo, titulo, Base de dados, Novo projeto, base aberta e Entrar.
+     O perfil (Visualizador / Controlador / Administrador) e a privacidade abrem em janelas depois do Entrar. */
+  const elementoNovo = h('div', { class: 'ctc-landing fd-entrada fd-entrada--v120' },
+    h('div', { class: 'ctc-landing__card' },
+      h('div', { class: 'fd-entrada__logo' }, elLogoEntrada),
+      elTituloEntrada,
+      botaoBase,
+      botaoProjetoNovo,
+      elBaseOk,
+      linkRemover,
+      entrada,
+      botaoEntrar));
+
+  const elemento = garantirPortal ? elementoNovo : h('div', { class: 'ctc-landing fd-entrada' },
     h('div', { class: 'ctc-landing__card' },
       onAjuda ? h('button', { type: 'button', class: 'fd-entrada__ajuda', onClick: onAjuda }, h('b', {}, '?'), 'Ajuda') : null,
       h('div', { class: 'fd-entrada__logo' }, elLogoEntrada),
@@ -7409,7 +7563,11 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.106.0
+   Versao: 1.120.0
+   1.120.0: Tela de entrada no formato do Controle de Custos (Rev149): Base de dados (janela Base na
+            nuvem | Arquivo JSON), Novo projeto e Entrar. Entrar pede o login do Portal KZ, abre a janela
+            "Como voce vai acessar?" (perfis pelo papel no Portal) e o aceite da Privacidade e Termos de
+            Uso. Sem base de demonstracao e sem senhas locais na entrada.
    1.106.0: Aditivo de pedido: o acrescimo nos produtos ja contratados pode ser informado pelo valor
             (R$); a quantidade de referencia = valor / unit. COM REIDI (6 casas). Aba Aditivos mostra
             "Acrescimo por valor" e as quantidades com todas as casas.
@@ -18513,7 +18671,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.119.2';
+const VERSAO_FD = '1.120.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -18718,7 +18876,7 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
         }))) return;
         sair();
       },
-      rodape: 'Faturamento Direto v1.105 · KZ App Standard v1.7',
+      rodape: `Faturamento Direto v${VERSAO_FD} · KZ App Standard v1.7`,
     },
     paginas: {
       tendencia: { titulo: 'Tendência', caminho: ['Principal'], render: paginaTendencia },
@@ -19778,9 +19936,9 @@ const AJUDA_FD = {
   gerar_relatorio: { grupo: 'Controlador', t: 'Gerar relatório para o cliente (PDF)', p: 'gerar relatorio cliente pdf', f: 'Gera o PDF do faturamento direto para o cliente.', onde: 'Controlador › Gerar relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tour: 'relatorios' },
   apresentacao: { grupo: 'Controlador', t: 'Apresentação em PDF / PowerPoint', p: 'apresentacao pdf powerpoint ppt terceiro slides', f: 'Gera a apresentação FD por terceiro (capa, resumo, atividades e pedidos) em PDF ou PowerPoint. Escolha os terceiros e as logos antes.', onde: 'Controlador › Gerar relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Gerar relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tour: 'relatorios' },
   /* Tela inicial */
-  importar_entrada: { grupo: 'Tela inicial', t: 'Importar (tela inicial)', p: 'importar tela inicial versao nuvem arquivo json abrir base', f: 'Mostra as duas formas de carregar a base: <b>Versão na nuvem</b> (lista em cartões, com o lápis para renomear e o botão Carregar) e <b>Arquivo JSON</b>.', onde: 'Tela inicial (antes de entrar).' },
-  projeto_novo: { grupo: 'Tela inicial', t: 'Projeto novo', p: 'projeto novo obra em branco criar', f: 'Cria uma base em branco para uma obra nova. Quem tem acesso de Editor no Portal KZ entra sem senha extra.', onde: 'Tela inicial.' },
-  perfis: { grupo: 'Tela inicial', t: 'Visualizador / Controlador / Administrador', p: 'perfis visualizador controlador administrador acesso entrar', f: '<b>Visualizador</b>: só consulta. <b>Controlador</b>: edita e salva. <b>Administrador</b>: libera acessos. Com o login do Portal KZ, o acesso segue o papel na obra (Leitor, Editor, Administrador).', onde: 'Tela inicial.' },
+  importar_entrada: { grupo: 'Tela inicial', t: 'Base de dados (tela inicial)', p: 'importar base de dados tela inicial versao nuvem arquivo json abrir base', f: 'Abre a janela <b>De onde você quer abrir a base da obra?</b>: <b>Base na nuvem</b> (lista em cartões, com o lápis para renomear e o botão Carregar) e <b>Arquivo JSON</b>.', onde: 'Tela inicial (antes de entrar).' },
+  projeto_novo: { grupo: 'Tela inicial', t: 'Projeto novo', p: 'projeto novo obra em branco criar', f: 'Cria uma base em branco para uma obra nova. Pede o login do Portal KZ (acesso de Editor) e o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial.' },
+  perfis: { grupo: 'Tela inicial', t: 'Visualizador / Controlador / Administrador', p: 'perfis visualizador controlador administrador acesso entrar', f: '<b>Visualizador</b>: só consulta. <b>Controlador</b>: edita e salva. <b>Administrador</b>: libera acessos. Abrem na janela <b>Como você vai acessar?</b>, ao clicar em <b>Entrar</b> (pede o login do Portal KZ). O acesso segue o papel na obra (Leitor, Editor, Administrador): perfis não liberados ficam apagados. Depois vem o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial › Entrar.' },
 };
 
 /* =============================================================================
@@ -19821,9 +19979,9 @@ const ASSIST_TAREFAS_FD = [
   { t: 'Exportar para o Excel', p: 'exportar excel planilha baixar xlsx relatorio', passos: ['<b>Exportar tudo</b> (Importar / Exportar): todas as abas.', '<b>Exportar esta base</b> (Base de faturamento): como está na tela, com filtros.', '<b>Exportar</b> em Insumos, Pedidos e produtos e Obra: só aquela lista.'], pagina: 'importar', aj: 'exportar_tudo' },
   { t: 'Importar planilhas (insumos, terceiros, pedidos, NFs, boletos)', p: 'importar planilha excel csv insumos terceiros pedidos notas boletos obra', passos: ['Abra <b>☰ Menu › Importar / Exportar</b>.', 'Clique em <b>Exportar tudo</b> para baixar o modelo.', 'Preencha (em Terceiros use o nome exato do insumo; nas NFs o Nº Pedido e o nome exato do terceiro).', 'Clique no botão do tipo que quer importar, escolha o modo e o arquivo, confira e confirme.'], pagina: 'importar', tour: 'importar', aj: 'importar_tipo' },
   { t: 'Salvar o trabalho (nuvem ou arquivo JSON)', p: 'salvar gravar guardar nuvem firebase json backup versao', passos: ['Clique em <b>👤 Controlador</b> no cabeçalho.', 'Na aba <b>Ferramentas</b>: <b>Salvar na nuvem</b> (atualiza a base vinculada), <b>Salvar na base existente</b> ou <b>Exportar JSON</b>.', 'Ao salvar aparece a tela de carregamento “Salvando na nuvem”.'], aviso: 'As alterações ficam só na tela até você salvar.', tour: 'salvar', abrir: 'controlador', aj: 'salvar_nuvem' },
-  { t: 'Abrir uma base da nuvem ou um arquivo JSON', p: 'abrir carregar importar base nuvem versao json arquivo', passos: ['Na <b>tela inicial</b>, clique em <b>Importar</b>.', 'Escolha <b>Versão na nuvem</b> (lista em cartões; clique em <b>Carregar</b>) ou <b>Arquivo JSON</b>.', 'Aguarde a tela de carregamento e escolha como entrar (Visualizador ou Controlador).'], aj: 'importar_entrada' },
-  { t: 'Renomear uma versão da nuvem', p: 'renomear versao nuvem nome lapis', passos: ['Na tela inicial: <b>Importar › Versão na nuvem</b>.', 'Clique no <b>✏️ lápis</b> da versão.', 'Digite o novo nome e confirme.'] },
-  { t: 'Começar um projeto novo', p: 'projeto novo obra nova comecar zero em branco', passos: ['Na <b>tela inicial</b>, clique em <b>Projeto novo</b>.', 'O controle abre em branco: comece por <b>Configurações › Obra e aditivos</b> e depois os <b>Insumos</b>.', 'Salve na nuvem pelo Controlador.'], aj: 'projeto_novo' },
+  { t: 'Abrir uma base da nuvem ou um arquivo JSON', p: 'abrir carregar importar base nuvem versao json arquivo', passos: ['Na <b>tela inicial</b>, clique em <b>Base de dados</b>.', 'Escolha <b>Base na nuvem</b> (lista em cartões; clique em <b>Carregar</b>) ou <b>Arquivo JSON</b>.', 'Aguarde a tela de carregamento: o cartão fica verde com o nome da base.', 'Clique em <b>Entrar</b>, escolha <b>Visualizador</b> ou <b>Controlador</b> e aceite a privacidade.'], aj: 'importar_entrada' },
+  { t: 'Renomear uma versão da nuvem', p: 'renomear versao nuvem nome lapis', passos: ['Na tela inicial: <b>Base de dados › Base na nuvem</b>.', 'Clique no <b>✏️ lápis</b> da versão.', 'Digite o novo nome e confirme.'] },
+  { t: 'Começar um projeto novo', p: 'projeto novo obra nova comecar zero em branco', passos: ['Na <b>tela inicial</b>, clique em <b>Novo projeto</b>, entre com o login do Portal KZ e aceite a privacidade.', 'O controle abre em branco: comece por <b>Configurações › Obra e aditivos</b> e depois os <b>Insumos</b>.', 'Salve na nuvem pelo Controlador.'], aj: 'projeto_novo' },
   { t: 'Alterar os dados e o prazo da obra', p: 'dados obra prazo inicio fim nome cliente consorcio uf bm', passos: ['Abra <b>☰ Menu › Configurações › Obra e aditivos</b>.', 'Altere nome, cliente, UF, início, fim, modo do prazo e BMs.', 'Clique em <b>Salvar informações da obra</b>: os meses e BMs da projeção e da tendência se ajustam.'], pagina: 'obra', tour: 'obra' },
   { t: 'Registrar um aditivo (prazo ou valor)', p: 'aditivo prazo valor prorrogacao supressao acrescimo', passos: ['Abra <b>Configurações › Obra e aditivos</b> e clique em <b>➕ Novo aditivo</b>.', 'Escolha o tipo: <b>prazo</b> (novo fim e BM final) e/ou <b>valor</b> (insumo e valor acrescido).', 'Clique em <b>Registrar aditivo</b>: o prazo e os valores vigentes são recalculados.'], pagina: 'obra', tour: 'aditivo_novo', aj: 'novo_aditivo' },
   { t: 'Ajustar a Tabela ICMS / DIFAL', p: 'tabela icms difal aliquota uf ajustar editar', passos: ['Abra <b>Configurações › Tabela ICMS / DIFAL</b>.', 'Edite a alíquota interna da UF.', '<b>Restaurar referência</b> volta aos valores padrão (NFs já lançadas não mudam).'], pagina: 'aliquotas', tour: 'aliquotas' },
@@ -20073,6 +20231,83 @@ function blocoEvolucaoDashboard() {
   }
 }
 
+/* =============================================================================
+   v1.120: PRIVACIDADE E TERMOS DE USO (aceite ao entrar, como no Controle de Custos)
+   Modelo de texto: os campos em amarelo ficam A PREENCHER (razao social, CNPJ,
+   encarregado, prazo) e o texto deve ser revisado pelo juridico.
+   ========================================================================== */
+function textoPrivacidadeFD(aba) {
+  const pre = (t) => h('span', { class: 'fd-pv__pre', title: 'Preencher' }, t);
+  if (aba === 'termos') {
+    return h('div', { class: 'fd-pv' },
+      h('h4', {}, '1. Uso interno'),
+      h('p', {}, 'Este controle é de uso interno e restrito à equipe autorizada de ', pre('[RAZÃO SOCIAL]'), '.'),
+      h('h4', {}, '2. Acesso pessoal'),
+      h('p', {}, 'O login do Portal KZ é pessoal e intransferível. Não compartilhe sua senha nem o arquivo de dados com pessoas de fora da equipe.'),
+      h('h4', {}, '3. Natureza das informações'),
+      h('p', {}, 'Os valores de faturamento direto, saldos de pedidos e indicadores são informações de gestão. Eles não substituem os registros contábeis e fiscais oficiais nem as notas fiscais originais.'),
+      h('h4', {}, '4. Dados de terceiros'),
+      h('p', {}, 'Use os dados de fornecedores, pedidos, notas fiscais e boletos somente para a finalidade do controle. Não exporte nem envie planilhas e relatórios para fora da equipe autorizada.'),
+      h('h4', {}, '5. Cópia de segurança'),
+      h('p', {}, 'Cada usuário é responsável por salvar a versão na nuvem ou o arquivo de dados (JSON) depois de fazer alterações.'),
+      h('h4', {}, '6. Registro de atividades'),
+      h('p', {}, 'As principais ações feitas no controle ficam registradas no histórico, com o nome do usuário e a data.'));
+  }
+  return h('div', { class: 'fd-pv' },
+    h('p', { class: 'fd-pv__aviso' }, 'Modelo de texto. Os trechos em amarelo devem ser preenchidos e o conteúdo revisado pelo jurídico ou pelo encarregado de dados da empresa.'),
+    h('h4', {}, '1. Quem é o responsável pelos dados'),
+    h('p', {}, 'O controlador dos dados tratados neste controle é ', pre('[RAZÃO SOCIAL]'), ', CNPJ ', pre('[CNPJ]'), '. Encarregado (DPO): ', pre('[NOME]'), ', e-mail ', pre('[E-MAIL DO ENCARREGADO]'), '.'),
+    h('h4', {}, '2. Para que os dados são usados'),
+    h('p', {}, 'Exclusivamente para o controle do faturamento direto da obra: insumos, pedidos aos fornecedores, notas fiscais, boletos, saldos, impostos (ICMS, DIFAL e REIDI) e relatórios ao cliente.'),
+    h('h4', {}, '3. Quais dados pessoais são tratados'),
+    h('ul', {},
+      h('li', {}, 'Fornecedores (terceiros): razão social, CNPJ, UF, pedidos, notas fiscais e boletos.'),
+      h('li', {}, 'Usuários do controle: nome e e-mail do login do Portal KZ. A senha fica no Portal KZ e não é gravada no arquivo.')),
+    h('h4', {}, '4. Base legal'),
+    h('p', {}, 'Execução de contrato e legítimo interesse da empresa na gestão da obra (Lei 13.709/2018 – LGPD, art. 7º, incisos V e IX), ', pre('[CONFIRMAR COM O JURÍDICO]'), '.'),
+    h('h4', {}, '5. Onde os dados ficam e quem acessa'),
+    h('p', {}, 'Na nuvem Google Firebase do Portal KZ, separada por obra, e no arquivo de dados (JSON) quando a equipe exporta. O acesso é restrito às pessoas liberadas pelo gestor da obra no Portal KZ (Leitor, Editor ou Administrador). Os dados não são vendidos nem compartilhados com terceiros; os únicos provedores técnicos são o Google (nuvem) e os serviços que entregam as bibliotecas de Excel, PDF e gráficos.'),
+    h('h4', {}, '6. Por quanto tempo'),
+    h('p', {}, 'Durante a execução da obra e pelos prazos legais e contratuais de guarda ', pre('[PRAZO]'), '. Depois disso, os dados são excluídos ou anonimizados.'),
+    h('h4', {}, '7. Seus direitos'),
+    h('p', {}, 'O titular pode pedir confirmação, acesso, correção, anonimização ou exclusão dos seus dados (LGPD, art. 18) pelo e-mail ', pre('[E-MAIL DO ENCARREGADO]'), '.'));
+}
+
+/** Janela de aceite. Resolve true (Concordo e continuar) ou false (Cancelar / fechar). */
+function exigirAceitePrivacidadeFD() {
+  return new Promise((resolver) => {
+    let aceitou = false;
+    const area = h('div', { class: 'fd-pv__texto' }, textoPrivacidadeFD('privacidade'));
+    const abas = criarSegmentado({
+      rotulo: 'Privacidade e Termos de Uso',
+      opcoes: [{ valor: 'privacidade', texto: 'Aviso de Privacidade' }, { valor: 'termos', texto: 'Termos de Uso' }],
+      valor: 'privacidade',
+      onMudar: (v) => { area.replaceChildren(textoPrivacidadeFD(v)); area.scrollTop = 0; },
+    });
+    const caixa = h('input', { type: 'checkbox' });
+    const modal = criarModal({
+      titulo: 'Privacidade e Termos de Uso',
+      tamanho: 'lg',
+      destruirAoFechar: true,
+      conteudo: [abas.elemento, area,
+        h('label', { class: 'fd-pv__aceite' }, caixa,
+          h('span', {}, 'Li e estou de acordo com o ', h('b', {}, 'Aviso de Privacidade'), ' e os ', h('b', {}, 'Termos de Uso'), '.'))],
+      onFechar: () => {
+        if (!aceitou) toast.aviso('Aceite necessário', 'Para entrar no controle, marque "Li e estou de acordo" e clique em "Concordo e continuar".');
+        resolver(aceitou);
+      },
+      acoes: [
+        { texto: 'Cancelar', variante: 'outline' },
+        { texto: 'Concordo e continuar', variante: 'primary', onClick: () => { aceitou = true; } },
+      ],
+    });
+    const botaoOk = modal.elemento.querySelectorAll('.ctc-modal__footer button')[1];
+    botaoOk.disabled = true;
+    caixa.addEventListener('change', () => { botaoOk.disabled = !caixa.checked; });
+    modal.abrir();
+  });
+}
+
 /* Inicio (v1.73): tela de entrada por perfis; a nuvem KZ pede login so quando usada */
 const telaEntrada = criarTelaEntrada({
   logo: IMAGENS_MODELO.logoConsorcio || MARCA.logo,
@@ -20081,14 +20316,18 @@ const telaEntrada = criarTelaEntrada({
   formato: FORMATO_BASE,
   prefixoArquivo: FORMATO_BASE,
   administrador: ADMINISTRADOR,
-  baseInicial: criarBaseDemonstrativa(),
+  /* v1.120: sem base de demonstracao: so entra com a base da obra aberta (nuvem ou JSON) */
+  baseInicial: null,
   armazenamento: nuvem,
-  /* base em branco do "Projeto novo": mesma estrutura, sem nenhum registro */
+  /* base em branco do "Novo projeto": mesma estrutura, sem nenhum registro */
   criarBaseNova: () => ({ ...criarBaseVazia(FORMATO_BASE), dados: dadosVazios() }),
-  textoBaseInicial: 'Nenhuma base importada: será usada a base de demonstração com dados fictícios (controlador fictício: controlador.demo / demo123).',
+  textoBaseInicial: 'Nenhuma base aberta.',
   rodape: 'Faturamento Direto · os perfis controlam o uso; a nuvem usa o login KZ.',
   onAjuda: abrirAjuda,
   onEntrar: abrirAplicativo,
+  /* v1.120: Entrar e Novo projeto pedem o login do Portal KZ e o aceite da privacidade */
+  garantirPortal: garantirNuvemKZ,
+  privacidade: exigirAceitePrivacidadeFD,
 });
 
 let telaEntradaPronta = true;
@@ -20109,10 +20348,9 @@ async function detectarAcessoPortal() {
   if (!obraNuvem) return;
   try {
     await KZ.iniciarFirebase(FIREBASE_KZ);
-    let user = await KZ.usuarioAtual();
-    // aberto pelo link da obra e ainda sem login: pede o login KZ logo na entrada
-    // (Cancelar mantem a tela como antes, com as senhas da base)
-    if (!user) user = await pedirLoginKZ();
+    const user = await KZ.usuarioAtual();
+    // v1.120: sem login ainda, nao pede nada ao abrir: o login do Portal KZ e pedido
+    // ao abrir a base da nuvem, no Entrar ou no Novo projeto (como no Controle de Custos)
     if (!user) return;
     const acesso = await KZ.papelNaObra(obraNuvem, CONTROLE_KZ);
     if (!acesso.obra) { toast.aviso('Obra não encontrada', `A obra "${obraNuvem}" não existe. Confira o link recebido.`); return; }
