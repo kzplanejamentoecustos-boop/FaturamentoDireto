@@ -560,6 +560,26 @@ img { max-width: 100%; display: block; }
 .ctc-btn--icon.ctc-btn--sm { width: var(--ctc-control-h-sm); }
 
 /* Contador dentro do botao (ex.: pendencias) */
+/* v1.138: relatorios em cartoes que abrem ao clicar */
+.fd-rel-lista { display: flex; flex-direction: column; gap: 8px; }
+.fd-rel { border: 1px solid #e2e8f0; border-left: 4px solid var(--_c); border-radius: 12px; background: #fff; overflow: hidden; transition: box-shadow .15s; }
+.fd-rel.is-aberto { box-shadow: 0 6px 18px rgba(15,23,42,.10); }
+.ctc-modal .fd-rel__cab { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; }
+.ctc-modal .fd-rel__cab:hover { background: var(--_bg); }
+.fd-rel.is-aberto .fd-rel__cab { background: var(--_bg); }
+.fd-rel__ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--_c); color: #fff; flex: none; }
+.fd-rel__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.fd-rel__tit { font-size: 14px; font-weight: 700; color: #0f172a; }
+.fd-rel__tit small { margin-left: 8px; font-size: 10.5px; font-weight: 700; color: var(--_c); background: #fff; border: 1px solid var(--_c); border-radius: 999px; padding: 1px 7px; vertical-align: 2px; }
+.fd-rel__sub { font-size: 12px; color: #64748b; }
+.fd-rel__seta { color: #94a3b8; transition: transform .2s; flex: none; }
+.fd-rel.is-aberto .fd-rel__seta { transform: rotate(90deg); color: var(--_c); }
+.fd-rel__corpo { padding: 12px 16px 16px; border-top: 1px solid #e2e8f0; }
+.fd-rel--azul { --_c: #1d4ed8; --_bg: #eff6ff; }
+.fd-rel--agua { --_c: #0f766e; --_bg: #ecfdf5; }
+.fd-rel--laranja { --_c: #c2410c; --_bg: #fff7ed; }
+.fd-rel--marinho { --_c: #1e3a5f; --_bg: #f1f5f9; }
+.fd-rel--cinza { --_c: #64748b; --_bg: #f8fafc; }
 /* v1.133: central do Controlador (4 cartoes coloridos; conteudo embaixo; Sessao no rodape) */
 .fd-central { display: flex; flex-direction: column; gap: 14px; }
 .fd-central__cartoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -18663,7 +18683,7 @@ function abaGerarRelatorios() {
     h('div', { class: 'ctc-cluster' },
       caixaOpcao(opcoesRelCliente, 'textoReidi', 'Incluir o texto do REIDI ao fim do relatório'),
       criarBotao({ texto: 'Alterar texto do REIDI', icone: 'editar', variante: 'outline', tamanho: 'sm', onClick: () => abrirTextoReidiRelatorio() })));
-  const painelCliente = criarPainel({
+  const painelCliente = corpoRel({
     titulo: 'Relatório para o cliente (PDF)', icone: 'download',
     conteudo: h('div', { class: 'ctc-stack' },
       h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Contrato inteiro, todos os terceiros. Consumido, saldo e % contam só as NFs lançadas no e-clic (as NFs a lançar continuam na relação de notas). Abre numa nova aba já pronto para "Salvar como PDF" (A4 paisagem).'),
@@ -18694,7 +18714,7 @@ function abaGerarRelatorios() {
     textoCargas.textContent = `NFs lançadas e ainda não assinadas no e-clic (${notasCargasReceber().length} na seleção): nota, terceiro, produtos da nota e previsão de chegada (2 a 4 dias após a emissão). A4 retrato.`;
   };
   desenharChipsCargas();
-  const painelCargas = criarPainel({
+  const painelCargas = corpoRel({
     titulo: 'Notas / Cargas a receber (PDF)', icone: 'download',
     conteudo: h('div', { class: 'ctc-stack' },
       textoCargas,
@@ -18754,7 +18774,7 @@ function abaGerarRelatorios() {
       } finally { definirCarregando(botaoPpt, false); }
     },
   });
-  const painelTerceiro = criarPainel({
+  const painelTerceiro = corpoRel({
     titulo: 'Apresentação FD por terceiro (PowerPoint e PDF)', icone: 'grafico',
     conteudo: h('div', { class: 'ctc-stack' },
       h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Relatório por terceiro para envio externo, no layout da apresentação FD (16:9). Selecione um ou mais terceiros.'),
@@ -18777,7 +18797,39 @@ function abaGerarRelatorios() {
       h('p', { class: 'ctc-text-xs ctc-text-muted' }, 'O PowerPoint usa um gerador carregado da internet na primeira vez. O PDF não precisa dele.')),
   }).elemento;
 
-  return h('div', { class: 'ctc-stack' }, painelCliente, painelCargas, painelTerceiro, painelLogosRelatorio());
+  /* v1.138: relatorios em cartoes compactos; as opcoes abrem ao clicar (um de cada vez) */
+  const itens = [
+    { cor: 'azul', icone: 'documento', titulo: 'Relatório para o cliente', tipo: 'PDF', sub: 'Contrato inteiro, todos os terceiros: previsto x consumido x saldo', corpo: painelCliente },
+    { cor: 'agua', icone: 'calendario', titulo: 'Notas / Cargas a receber', tipo: 'PDF', sub: 'NFs lançadas e ainda não assinadas no e-clic, por terceiro', corpo: painelCargas },
+    { cor: 'laranja', icone: 'grafico', titulo: 'Apresentação FD por terceiro', tipo: 'PDF e PowerPoint', sub: 'Slides 16:9 por terceiro, para envio externo', corpo: painelTerceiro },
+    {
+      cor: 'marinho', icone: 'tabela', titulo: 'Projeção por BM', tipo: 'PDF', sub: 'Todos os BMs numa folha: realizado, BM atual e previsto',
+      corpo: h('div', { class: 'ctc-stack' },
+        h('p', { class: 'ctc-text-sm ctc-text-muted' }, 'Cartões de resumo e a grade de todos os BMs por insumo (valores em mil / mi, cor mais forte = valor maior). A4 paisagem, uma folha.'),
+        h('div', {}, criarBotao({ texto: 'Gerar Projeção por BM (PDF)', icone: 'download', variante: 'primary', onClick: gerarRelatorioProjecaoBm }))),
+    },
+    { cor: 'cinza', icone: 'editar', titulo: 'Logos do relatório', tipo: 'Configuração', sub: 'Logos que aparecem no topo dos relatórios', corpo: painelLogosRelatorio() },
+  ];
+  const cartoes = itens.map((it) => {
+    const corpo = h('div', { class: 'fd-rel__corpo', hidden: true }, it.corpo);
+    const cab = h('button', { type: 'button', class: 'fd-rel__cab', 'aria-expanded': 'false' },
+      h('span', { class: 'fd-rel__ic' }, criarIcone(it.icone, 20)),
+      h('span', { class: 'fd-rel__txt' }, h('span', { class: 'fd-rel__tit' }, it.titulo, h('small', {}, it.tipo)), h('span', { class: 'fd-rel__sub' }, it.sub)),
+      h('span', { class: 'fd-rel__seta' }, criarIcone('chevron-direita', 16)));
+    const el = h('div', { class: `fd-rel fd-rel--${it.cor}` }, cab, corpo);
+    cab.addEventListener('click', () => {
+      const abrir = cab.getAttribute('aria-expanded') !== 'true';
+      cartoes.forEach((c) => { c.classList.remove('is-aberto'); c.firstElementChild.setAttribute('aria-expanded', 'false'); c.lastElementChild.hidden = true; });
+      if (abrir) { el.classList.add('is-aberto'); cab.setAttribute('aria-expanded', 'true'); corpo.hidden = false; }
+    });
+    return el;
+  });
+  return h('div', { class: 'fd-rel-lista' }, cartoes);
+}
+
+/* v1.138: corpo de um relatorio sem a moldura de painel (vai dentro do cartao que abre ao clicar) */
+function corpoRel({ conteudo }) {
+  return { elemento: conteudo };
 }
 
 /* =============================================================================
@@ -19073,7 +19125,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.137.0';
+const VERSAO_FD = '1.138.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -20270,9 +20322,9 @@ Object.assign(TOURS_FD, {
   relatorios: { t: 'Gerar relatórios', passos: [
     { sel: MENU_TXT('Controlador'), tit: '👤 Controlador', txt: 'Os relatórios ficam no painel do controlador.' },
     { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Relatórios', 'modal'), tit: 'Cartão Relatórios', txt: 'Relatórios para o cliente e apresentações.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tit: 'Relatório para o cliente (PDF)', txt: 'PDF com o resumo do faturamento direto.' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tit: 'Apresentação em PDF', txt: 'Apresentação FD por terceiro (escolha os terceiros).' },
-    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Salvar apresentação em PowerPoint', 'modal'), tit: 'PowerPoint', txt: 'A mesma apresentação, em PowerPoint.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Relatório para o cliente', 'modal'), tit: 'Relatório para o cliente (PDF)', txt: 'PDF com o resumo do faturamento direto.' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Apresentação FD por terceiro', 'modal'), tit: 'Apresentação em PDF', txt: 'Apresentação FD por terceiro (escolha os terceiros).' },
+    { janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Apresentação FD por terceiro', 'modal'), tit: 'PowerPoint', txt: 'A mesma apresentação, em PowerPoint.' },
   ] },
   sair: { t: 'Sair ou trocar de perfil', passos: [
     { sel: BT('Menu', '.ctc-header'), tit: '☰ Menu', txt: 'Abra o menu.' },
@@ -20348,8 +20400,8 @@ const AJUDA_FD = {
   salvar_nuvem: { grupo: 'Controlador', t: 'Salvar na nuvem', p: 'salvar nuvem firebase gravar', f: 'Grava a base na nuvem da obra. Se a base veio da nuvem, atualiza a mesma base em vez de criar outra.', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na nuvem', 'modal'), tour: 'salvar' },
   salvar_existente: { grupo: 'Controlador', t: 'Salvar na base existente', p: 'salvar base existente substituir nuvem', f: 'Abre a lista das bases da nuvem para escolher qual substituir pelos dados atuais (pede confirmação).', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Salvar na base existente', 'modal') },
   editar_cabecalho: { grupo: 'Controlador', t: 'Editar cabeçalho e logo', p: 'editar cabecalho logo titulo subtitulo imagem', f: 'Troca a logo (imagem), o título e o subtítulo do cabeçalho. Salve a base para gravar.', onde: 'Controlador › Salvar.', edicao: true, janela: true, antes: [J_CONTROLADOR, AC.aba('Salvar', 'modal')], sel: BT('Editar cabeçalho', 'modal') },
-  gerar_relatorio: { grupo: 'Controlador', t: 'Gerar relatório para o cliente (PDF)', p: 'gerar relatorio cliente pdf', f: 'Gera o PDF do faturamento direto para o cliente.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar relatório para o cliente', 'modal'), tour: 'relatorios' },
-  apresentacao: { grupo: 'Controlador', t: 'Apresentação em PDF / PowerPoint', p: 'apresentacao pdf powerpoint ppt terceiro slides', f: 'Gera a apresentação FD por terceiro (capa, resumo, atividades e pedidos) em PDF ou PowerPoint. Escolha os terceiros e as logos antes.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Gerar apresentação em PDF', 'modal'), tour: 'relatorios' },
+  gerar_relatorio: { grupo: 'Controlador', t: 'Gerar relatório para o cliente (PDF)', p: 'gerar relatorio cliente pdf', f: 'Gera o PDF do faturamento direto para o cliente.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Relatório para o cliente', 'modal'), tour: 'relatorios' },
+  apresentacao: { grupo: 'Controlador', t: 'Apresentação em PDF / PowerPoint', p: 'apresentacao pdf powerpoint ppt terceiro slides', f: 'Gera a apresentação FD por terceiro (capa, resumo, atividades e pedidos) em PDF ou PowerPoint. Escolha os terceiros e as logos antes.', onde: 'Controlador › Relatórios.', janela: true, antes: [J_CONTROLADOR, AC.aba('Relatórios', 'modal')], sel: BT('Apresentação FD por terceiro', 'modal'), tour: 'relatorios' },
   /* Tela inicial */
   importar_entrada: { grupo: 'Tela inicial', t: 'Base de dados (tela inicial)', p: 'importar base de dados tela inicial versao nuvem arquivo json abrir base', f: 'Abre a janela <b>De onde você quer abrir a base da obra?</b>: <b>Base na nuvem</b> (lista em cartões, com o lápis para renomear e o botão Carregar) e <b>Arquivo JSON</b>.', onde: 'Tela inicial (antes de entrar).' },
   projeto_novo: { grupo: 'Tela inicial', t: 'Projeto novo', p: 'projeto novo obra em branco criar', f: 'Cria uma base em branco para uma obra nova. Pede o login do Portal KZ (acesso de Editor) e o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial.' },
