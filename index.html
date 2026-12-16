@@ -17098,7 +17098,7 @@ ${barraImpressao('Notas fiscais do BM — confira e use "Salvar como PDF" na jan
   });
 }
 
-/* v1.136: Projecao por BM em PDF numa folha so e visual: cartoes, grafico por BM (barras + curva acumulada)
+/* v1.136: Projecao por BM em PDF numa folha so e visual: cartoes (v1.137: sem o grafico de barras)
    e mapa de calor com todos os BMs (valores compactos em mil / mi) */
 function gerarRelatorioProjecaoBm() {
   if (!mesesObra().length) { toast.aviso('Defina início e fim da obra'); return; }
@@ -17137,28 +17137,6 @@ function gerarRelatorioProjecaoBm() {
     ${cartao('A redistribuir', moedaRel(falta), Math.abs(falta) >= 0.01 ? 'diferença ainda sem BM' : 'tudo distribuído', Math.abs(falta) >= 0.01 ? '#E63946' : '#6C757D')}
   </div>`;
 
-  /* grafico: barras por BM + curva acumulada (% do valor dos insumos) */
-  const W = 1000; const H = 175; const L = 46; const R = 40; const T = 16; const B = 30;
-  const larg = (W - L - R) / c.n;
-  const maxBar = Math.max(1, ...c.vigente);
-  const y = (v) => T + (H - T - B) * (1 - v / maxBar);
-  let acum = 0;
-  const pontos = c.vigente.map((v, k) => { acum += v; return [L + larg * (k + 0.5), T + (H - T - B) * (1 - Math.min(1, acum / Math.max(1, totalInsumos)))]; });
-  const barras = c.vigente.map((v, k) => {
-    const x = L + larg * k + larg * 0.14; const w = larg * 0.72; const yy = y(Math.max(0, v));
-    return `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, H - B - yy).toFixed(1)}" rx="2" fill="${hex(corK(k))}"${k === c.fech ? ' stroke="#1A2F4E" stroke-width="1.2"' : ''}/>
-      ${v >= 0.5 ? `<text x="${(x + w / 2).toFixed(1)}" y="${(yy - 3).toFixed(1)}" class="pj-vb">${curto(v).replace(' mi', 'mi').replace(' mil', 'k')}</text>` : ''}
-      <text x="${(x + w / 2).toFixed(1)}" y="${H - B + 11}" class="pj-bm"${k === c.fech ? ' style="font-weight:800;fill:#1A2F4E"' : ''}>${rotBM(k)}</text>
-      <text x="${(x + w / 2).toFixed(1)}" y="${H - B + 21}" class="pj-mes">${esc(mesK(k))}</text>`;
-  }).join('');
-  const grade = [0.25, 0.5, 0.75, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${T + (H - T - B) * (1 - f)}" y2="${T + (H - T - B) * (1 - f)}" stroke="#E3E7ED" stroke-dasharray="3 3"/>
-    <text x="${W - R + 4}" y="${T + (H - T - B) * (1 - f) + 3}" class="pj-eixo" style="text-anchor:start">${f * 100}%</text>
-    <text x="${L - 4}" y="${T + (H - T - B) * (1 - f) + 3}" class="pj-eixo" style="text-anchor:end">${curto(maxBar * f)}</text>`).join('');
-  const linhaAcum = `<polyline points="${pontos.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#C2702E" stroke-width="2"/>
-    ${pontos.map((p, k) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${k === c.fech ? 3.4 : 2}" fill="#C2702E"/>`).join('')}`;
-  const grafico = `<div class="pj-graf"><div class="pj-tit">Faturamento por BM <span>barras = valor do BM (realizado ou previsto) · linha laranja = acumulado em % do valor dos insumos</span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${lista.length > 8 ? 34 : 44}mm">${grade}<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#A9B8CC"/>${barras}${linhaAcum}</svg>
-    <div class="pj-leg"><span><i style="background:${hex(COR.real)}"></i>realizado (NFs dos BMs fechados)</span><span><i style="background:${hex(COR.atual)}"></i>BM atual</span><span><i style="background:${hex(COR.prev)}"></i>previsto</span><span><i style="background:#C2702E;height:3px"></i>acumulado (%)</span></div></div>`;
 
   /* mapa de calor: todos os BMs numa tabela so */
   const maxCel = Math.max(1, ...lista.flatMap((i) => vig(i)));
@@ -17202,20 +17180,20 @@ function gerarRelatorioProjecaoBm() {
 .pj-leg { display: flex; gap: 14px; font-size: 7.6px; color: #495057; margin-top: 1px; }
 .pj-leg i { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .pj-mapa { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.pj-mapa th { color: #fff; font-size: 6.4px; font-weight: 800; padding: 3px 1px; text-align: center; }
+.pj-mapa th { color: #fff; font-size: 7px; font-weight: 800; padding: 3px 1px; text-align: center; }
 .pj-mapa tr.fx th { font-size: 6.4px; letter-spacing: .6px; padding: 2px 1px; }
 .pj-mapa tr.cb th { background: #243D61; line-height: 1.15; }
 .pj-mapa tr.cb th small { display: block; font-weight: 500; font-size: 5.6px; opacity: .85; }
 .pj-mapa tr.cb th.at { background: #2E86AB; }
-.pj-mapa td { font-size: 6.3px; text-align: center; padding: 0 1px; height: 15px; border-bottom: 1px solid #fff; border-right: 1px solid #fff; white-space: nowrap; overflow: hidden; font-weight: 600; }
+.pj-mapa td { font-size: 7px; text-align: center; padding: 0 1px; height: 21px; border-bottom: 1px solid #fff; border-right: 1px solid #fff; white-space: nowrap; overflow: hidden; font-weight: 600; }
 .pj-mapa td.z { background: #F6F8FB; }
 .pj-mapa td.at { box-shadow: inset 1px 0 0 #2E86AB, inset -1px 0 0 #2E86AB; }
-.pj-mapa td.n { text-align: left; font-size: 6.8px; font-weight: 700; color: #1A2F4E; padding: 1px 5px; white-space: normal; line-height: 1.05; background: #F6F8FB; }
+.pj-mapa td.n { text-align: left; font-size: 7.6px; font-weight: 700; color: #1A2F4E; padding: 1px 5px; white-space: normal; line-height: 1.05; background: #F6F8FB; }
 .pj-mapa td.t { font-size: 7.4px; font-weight: 800; color: #1A2F4E; background: #EEF2F7; }
 .pj-mapa td.p { background: #EEF2F7; padding: 0 4px; font-size: 6.8px; color: #1A2F4E; }
 .pj-mapa td.p .bar { height: 4px; background: #DCE3EC; border-radius: 3px; overflow: hidden; margin-bottom: 1px; }
 .pj-mapa td.p .bar i { display: block; height: 100%; background: #2D9E6B; }
-.pj-mapa tfoot td { background: #1A2F4E !important; color: #fff !important; font-weight: 800; height: 17px; }
+.pj-mapa tfoot td { background: #1A2F4E !important; color: #fff !important; font-weight: 800; height: 22px; }
 .pj-mapa tfoot td.n, .pj-mapa tfoot td.t, .pj-mapa tfoot td.p { color: #fff; }
 .pj-nota { font-size: 7.2px; color: #6C757D; margin-top: 4px; }`;
 
@@ -17226,7 +17204,7 @@ function gerarRelatorioProjecaoBm() {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">
 <style>${CSS_REL_CLIENTE}${BARRA_IMPRESSAO_CSS}${CSS_PJ}</style></head><body>
 ${barraImpressao('Projeção por BM — confira e use "Salvar como PDF" na janela de impressão (A4 paisagem, margens: nenhuma).')}
-<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div><div>${kpis}</div><div>${grafico}</div><div>${tabela}</div></div></div></body></html>`;
+<div class="doc"><div id="paginas"></div><div id="fonte"><div>${topo}</div><div>${kpis}</div><div>${tabela}</div></div></div></body></html>`;
   abrirDocumentoImpressao(html, {
     aoCarregar: (doc) => paginarRelatorio(doc, {
       titulo: `<span><b>Relatório — Projeção por BM</b>${esc(obra.nome || '')}</span><span>${esc(obra.cliente || '')}${obra.consorcio ? ` · ${esc(obra.consorcio)}` : ''}</span>`,
@@ -19095,7 +19073,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.136.0';
+const VERSAO_FD = '1.137.0';
 
 /* ---- Entrada somente por controlador ---- */
 
