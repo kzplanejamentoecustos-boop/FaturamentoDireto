@@ -1179,6 +1179,11 @@ img { max-width: 100%; display: block; }
   --_bg: #475569; --_fg: #fff; --_bd: transparent; --_bg-hover: #334155;
 }
 .ctc-main :is(.ctc-toolbar, .ctc-page-header__actions, .ctc-panel__actions) .ctc-btn--primary:not(.ctc-btn--icon) { --_bg: #1e3a5f; --_bg-hover: #27496f; }
+/* v1.130: acoes principais da tela (Nova NF, Novo…) no canto esquerdo, maiores e coloridas */
+.ctc-main .ctc-toolbar .fd-acao-destaque:not(.ctc-btn--icon) { font-size: 13.5px; font-weight: 700; padding: 9px 18px; min-height: 40px; border-radius: 10px; gap: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(15,23,42,.18); }
+.ctc-main .ctc-toolbar .fd-acao-destaque .ctc-icon, .ctc-main .ctc-toolbar .fd-acao-destaque svg { width: 18px; height: 18px; }
+.ctc-main .ctc-toolbar .fd-acao-destaque.ctc-btn--primary { --_bg: #1d4ed8; --_bg-hover: #1e40af; }
+.ctc-main .ctc-toolbar .fd-acao--novo:not(.ctc-btn--icon) { --_bg: #0f766e; --_fg: #fff; --_bg-hover: #115e59; }
 .ctc-main :is(.ctc-toolbar, .ctc-page-header__actions, .ctc-panel__actions) :is(.ctc-btn--success, .fd-btn--verde):not(.ctc-btn--icon) {
   --_bg: #15803d; --_fg: #fff; --_bd: transparent; --_bg-hover: #166534;
 }
@@ -13026,11 +13031,11 @@ function secaoNotasBoletos() {
         texto: 'Importar…', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar base, NF ou boletos',
         onClick: () => abrirEscolhaImportarBase(),
       },
+      { texto: 'Nova NF', icone: 'mais', variante: 'primary', apenasEdicao: true, esquerda: true, classe: 'fd-acao-destaque', onClick: () => abrirModalNota() },
       {
-        texto: 'Novo…', icone: 'mais', variante: 'outline', tamanho: 'sm', apenasEdicao: true, titulo: 'Novo boleto, pedido ou terceiro',
+        texto: 'Novo…', icone: 'mais', variante: 'outline', apenasEdicao: true, esquerda: true, classe: 'fd-acao-destaque fd-acao--novo', titulo: 'Novo boleto, pedido ou terceiro',
         onClick: () => abrirEscolhaNovoBase(),
       },
-      { texto: 'Nova NF', icone: 'mais', variante: 'primary', tamanho: 'sm', apenasEdicao: true, onClick: () => abrirModalNota() },
     ],
     rodape: cfg.rodape,
   };
@@ -13864,9 +13869,11 @@ function montarPaginaBase(secoes, pagina) {
           s.topo || null,
           ...(s.avisos || []).filter(Boolean),
           (extra || s.acoes.length) ? h('div', { class: 'ctc-toolbar' },
+            /* v1.130: acoes principais (esquerda: true) ficam no canto esquerdo, em destaque */
+            ...s.acoes.filter((a) => !(a instanceof Node) && a.esquerda).map((a) => botaoFD(a)),
             extra ? extra.elemento : null,
             h('span', { class: 'ctc-spacer' }),
-            ...s.acoes.map((a) => (a instanceof Node ? a : botaoFD(a)))) : null,
+            ...s.acoes.filter((a) => a instanceof Node || !a.esquerda).map((a) => (a instanceof Node ? a : botaoFD(a)))) : null,
           criarPainel({ titulo: s.titulo, icone: s.icone, tema: sec.tema, semEspaco: true, conteudo: s.tabela.elemento }).elemento,
           s.rodape ? h('div', { class: 'ctc-text-xs ctc-text-subtle' }, s.rodape) : null);
       },
@@ -15107,6 +15114,23 @@ function valorCelulaExport(v, tipo) {
 }
 const nomeAbaExcel = (nome) => String(nome || 'Aba').replace(/[[\]:*?/\\]/g, ' ').slice(0, 31);
 
+/* v1.130: logo do relatorio (a mesma dos PDFs) para o topo das planilhas: { base64, ext, w, h } ou null */
+async function logoExcelFD() {
+  const logos = identidade.logosRelatorio || {};
+  const src = logos.logoConsorcio === null ? '' : (logos.logoConsorcio || IMAGENS_MODELO.logoConsorcio);
+  const m = /^data:image\/(png|jpe?g);base64,/i.exec(src || '');
+  if (!m) return null;
+  const tam = await new Promise((resolver) => {
+    const img = new Image();
+    img.onload = () => resolver({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolver(null);
+    img.src = src;
+  });
+  if (!tam || !tam.w || !tam.h) return null;
+  const altura = 40;
+  return { base64: src, ext: m[1].toLowerCase() === 'png' ? 'png' : 'jpeg', w: Math.round((tam.w / tam.h) * altura), h: altura };
+}
+
 /**
  * Exporta abas [{ nome, cabecalho, linhas, descricao? }] num Excel formatado:
  *  linha 1 titulo (obra · base) · linha 2 data e quantidade · linha 3 totais (SUBTOTAL, so linhas
@@ -15125,27 +15149,52 @@ async function exportarPlanilha(nomeArquivo, abas) {
     const bordas = { top: borda, left: borda, bottom: borda, right: borda };
     const nomesUsados = new Set();
     const unico = (nome) => { let n = nomeAbaExcel(nome); let i = 2; while (nomesUsados.has(n)) n = `${nomeAbaExcel(nome).slice(0, 28)} ${i++}`; nomesUsados.add(n); return n; };
+    /* v1.130: topo igual ao dos PDFs (logo, consorcio e cliente, titulo com linha azul-marinho e obra) nas linhas 1 a 4 */
+    const logo = await logoExcelFD().catch(() => null);
+    const idLogo = logo ? livro.addImage({ base64: logo.base64, extension: logo.ext }) : null;
+    const NAVY = 'FF1A2F4E'; const CINZA = 'FF6C757D';
+    const topoAba = (ws, nCol, titulo, sub) => {
+      const ultima = ws.getColumn(Math.max(1, nCol)).letter;
+      ws.getRow(1).height = 36;
+      if (idLogo != null) ws.addImage(idLogo, { tl: { col: 0.1, row: 0.12 }, ext: { width: logo.w * 0.85, height: logo.h * 0.85 }, editAs: 'oneCell' });
+      ws.mergeCells(`A1:${ultima}1`);
+      const rot = { size: 7, bold: true, color: { argb: CINZA } };
+      const nome = { size: 11, bold: true, color: { argb: NAVY } };
+      Object.assign(ws.getCell('A1'), {
+        value: { richText: [
+          ...(obra.consorcio ? [{ text: 'CONSÓRCIO  ', font: rot }, { text: obra.consorcio, font: nome }] : []),
+          ...(obra.cliente ? [{ text: `${obra.consorcio ? '        ' : ''}CLIENTE  `, font: rot }, { text: obra.cliente, font: nome }] : []),
+        ] },
+        alignment: { horizontal: 'right', vertical: 'middle', indent: 1 },
+      });
+      ws.mergeCells(`A2:${ultima}2`);
+      Object.assign(ws.getCell('A2'), { value: titulo, font: { bold: true, size: 15, color: { argb: NAVY } }, alignment: { vertical: 'bottom', indent: 0 } });
+      ws.getRow(2).height = 26;
+      ws.mergeCells(`A3:${ultima}3`);
+      Object.assign(ws.getCell('A3'), { value: sub, font: { size: 9, color: { argb: CINZA } }, alignment: { vertical: 'top' } });
+      ws.getRow(3).height = 18;
+      for (let i = 1; i <= Math.max(1, nCol); i += 1) ws.getRow(3).getCell(i).border = { bottom: { style: 'medium', color: { argb: NAVY } } };
+      ws.getRow(4).height = 8;
+    };
     /* aba "Leia-me" quando ha varias abas */
     if (abas.length > 1) {
       const ws = livro.addWorksheet(unico('Leia-me'), { properties: { tabColor: { argb: 'FF475569' } }, views: [{ showGridLines: false }] });
       ws.columns = [{ width: 30 }, { width: 16 }, { width: 70 }];
-      ws.mergeCells('A1:C1');
-      Object.assign(ws.getCell('A1'), { value: `${obra.nome || 'Obra'} — Faturamento Direto`, font: { bold: true, size: 16, color: { argb: 'FFFFFFFF' } }, fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A2F4E' } }, alignment: { vertical: 'middle', indent: 1 } });
-      ws.getRow(1).height = 30;
+      topoAba(ws, 3, `Faturamento Direto — ${obra.nome || 'Obra'}`, `Exportado em ${agora} · ${abas.length} abas`);
       [['Cliente', obra.cliente || '—'], ['Consórcio', obra.consorcio || '—'], ['Período da obra', `${formatarData(obra.inicio) || '—'} a ${formatarData(fimVigente()) || '—'}`], ['Exportado em', agora]].forEach(([k, v], i) => {
-        ws.getCell(`A${i + 3}`).value = k; ws.getCell(`A${i + 3}`).font = { bold: true, color: { argb: 'FF6C757D' } };
-        ws.mergeCells(`B${i + 3}:C${i + 3}`); ws.getCell(`B${i + 3}`).value = v;
+        ws.getCell(`A${i + 5}`).value = k; ws.getCell(`A${i + 5}`).font = { bold: true, color: { argb: 'FF6C757D' } };
+        ws.mergeCells(`B${i + 5}:C${i + 5}`); ws.getCell(`B${i + 5}`).value = v;
       });
-      const cab = ws.getRow(8);
+      const cab = ws.getRow(10);
       cab.values = ['Aba', 'Linhas', 'Conteúdo'];
       cab.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF243D61' } }; c.border = bordas; });
       abas.forEach((a, i) => {
-        const r = ws.getRow(9 + i);
+        const r = ws.getRow(11 + i);
         r.values = [a.nome, a.linhas.length, a.descricao || `${a.cabecalho.length} colunas: ${a.cabecalho.slice(0, 6).join(', ')}${a.cabecalho.length > 6 ? '…' : ''}`];
         r.eachCell((c) => { c.border = bordas; c.alignment = { wrapText: true, vertical: 'top' }; });
         r.getCell(1).font = { bold: true, color: { argb: `FF${COR_ABA[i % COR_ABA.length]}` } };
       });
-      const leg = 10 + abas.length;
+      const leg = 12 + abas.length;
       [['Como usar', 'Cada aba tem: título, linha de TOTAIS (soma só o que estiver visível no filtro), cabeçalho com filtro e os dados.'],
         ['Cores', 'Valores negativos em vermelho. Linhas alternadas para leitura. Painel congelado no cabeçalho e na 1ª coluna.'],
         ['Reimportar', 'Este arquivo pode ser importado de volta (Importar / Exportar): o sistema reconhece as abas e o cabeçalho.']].forEach(([k, v], i) => {
@@ -15157,7 +15206,7 @@ async function exportarPlanilha(nomeArquivo, abas) {
       const nCol = a.cabecalho.length;
       const ws = livro.addWorksheet(unico(a.nome), {
         properties: { tabColor: { argb: `FF${COR_ABA[ia % COR_ABA.length]}` } },
-        views: [{ state: 'frozen', xSplit: 1, ySplit: 4 }],
+        views: [{ state: 'frozen', xSplit: 1, ySplit: 6, showGridLines: false }],
       });
       const tipos = a.cabecalho.map((c, i) => {
         const valores = a.linhas.map((l) => l[i]);
@@ -15166,22 +15215,10 @@ async function exportarPlanilha(nomeArquivo, abas) {
         return tipo === 'numero' && valores.every((v) => typeof v !== 'number' || Number.isInteger(v)) ? 'inteiro' : tipo;
       });
       const ultimaCol = ws.getColumn(nCol).letter;
-      /* titulo e subtitulo */
-      ws.mergeCells(`A1:${ultimaCol}1`);
-      Object.assign(ws.getCell('A1'), {
-        value: `${obra.nome || 'Obra'} — ${a.nome}`,
-        font: { bold: true, size: 14, color: { argb: 'FFFFFFFF' } },
-        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A2F4E' } },
-        alignment: { vertical: 'middle', indent: 1 },
-      });
-      ws.getRow(1).height = 26;
-      ws.mergeCells(`A2:${ultimaCol}2`);
-      Object.assign(ws.getCell('A2'), {
-        value: `Exportado em ${agora} · ${a.linhas.length} linha(s)${obra.cliente ? ` · Cliente: ${obra.cliente}` : ''}${obra.consorcio ? ` · ${obra.consorcio}` : ''}`,
-        font: { italic: true, size: 9, color: { argb: 'FF6C757D' } },
-      });
-      /* cabecalho (linha 4) */
-      const cab = ws.getRow(4);
+      /* v1.130: topo igual ao dos PDFs (linhas 1 a 4); totais na linha 5; cabecalho na 6; dados a partir da 7 */
+      topoAba(ws, nCol, a.nome, `Obra: ${obra.nome || '—'} · Exportado em ${agora} · ${a.linhas.length} linha(s)`);
+      /* cabecalho (linha 6) */
+      const cab = ws.getRow(6);
       cab.values = a.cabecalho;
       cab.height = 32;
       cab.eachCell((c, i) => {
@@ -15190,9 +15227,9 @@ async function exportarPlanilha(nomeArquivo, abas) {
         c.alignment = { vertical: 'middle', horizontal: ['moeda', 'numero', 'inteiro', 'perc'].includes(tipos[i - 1]) ? 'right' : 'left', wrapText: true };
         c.border = bordas;
       });
-      /* dados (a partir da linha 5) */
+      /* dados (a partir da linha 7) */
       a.linhas.forEach((linha, il) => {
-        const r = ws.getRow(5 + il);
+        const r = ws.getRow(7 + il);
         r.values = linha.map((v, i) => valorCelulaExport(v, tipos[i]));
         r.eachCell({ includeEmpty: true }, (c, i) => {
           if (i > nCol) return;
@@ -15204,9 +15241,9 @@ async function exportarPlanilha(nomeArquivo, abas) {
         });
         r.getCell(1).font = { bold: true, color: { argb: 'FF1A2F4E' } };
       });
-      /* totais (linha 3): SUBTOTAL(109) soma so as linhas visiveis no filtro */
-      const ini = 5; const fim = Math.max(5, 4 + a.linhas.length);
-      const tot = ws.getRow(3);
+      /* totais (linha 5): SUBTOTAL(109) soma so as linhas visiveis no filtro */
+      const ini = 7; const fim = Math.max(7, 6 + a.linhas.length);
+      const tot = ws.getRow(5);
       let comTotal = false;
       tipos.forEach((tipo, i) => {
         if (i === 0 || !a.linhas.length || !['moeda', 'numero', 'inteiro'].includes(tipo) || COLUNA_REPETIDA.test(normalizarTexto(String(a.cabecalho[i])))) return;
@@ -15229,7 +15266,7 @@ async function exportarPlanilha(nomeArquivo, abas) {
       }
       tot.height = 20;
       /* filtro e larguras */
-      if (a.linhas.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: fim, column: nCol } };
+      if (a.linhas.length) ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: fim, column: nCol } };
       a.cabecalho.forEach((nome, i) => {
         const tipo = tipos[i];
         const maior = a.linhas.slice(0, 400).reduce((m, l) => {
@@ -15239,7 +15276,7 @@ async function exportarPlanilha(nomeArquivo, abas) {
         }, 0);
         ws.getColumn(i + 1).width = Math.min(48, Math.max(tipo === 'data' ? 12 : 9, Math.ceil(Math.max(maior, Math.min(String(nome).length, 22)) * 1.1) + 2));
       });
-      ws.pageSetup = { orientation: nCol > 8 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: '4:4' };
+      ws.pageSetup = { orientation: nCol > 8 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: '6:6' };
     });
     const buffer = await livro.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -18787,7 +18824,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.129.1';
+const VERSAO_FD = '1.130.0';
 
 /* ---- Entrada somente por controlador ---- */
 
