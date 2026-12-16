@@ -9624,66 +9624,17 @@ function abrirModalInsumo(ins = null) {
   modal.abrir();
 }
 
+/* v1.126: a lista de insumos saiu (duplicava a Visao geral do Dashboard). A tela fica com o
+   botao Novo insumo (no topo) e a Projecao por BM. Editar/excluir: clique no nome do insumo na Visao geral. */
 function paginaInsumos() {
-  const codigos = codigosHierarquia();
-  const linhas = insumos.map((ins) => {
-    const r = resumoInsumo(ins);
-    const qf = qtdFaturadaInsumo(ins, r);
-    return {
-      ins, ...(codigos.get(ins.id) || {}), nome: ins.nome, unidade: ins.unidade || '', quantidade: ins.quantidade == null || ins.quantidade === '' ? null : vn(ins.quantidade),
-      qtdFaturada: qf.qtd, qf, valorTotal: vn(ins.valorTotal), aditivos: r.vigente - vn(ins.valorTotal), vigente: r.vigente,
-      mensal: estimadoMensal(ins), falta: distribuicaoInsumo(ins).falta,
-      terceiros: r.ters.length, comprometido: r.comprometido, faturado: r.faturado, saldo: r.saldoFaturar,
-    };
-  });
-  const tabela = criarTabela({
-    dados: linhas, listrada: true, altura: 'auto',
-    ordenacao: { campo: 'ordem', direcao: 'asc' },
-    vazio: { titulo: 'Nenhum insumo', mensagem: 'Cadastre o primeiro insumo.' },
-    linhaVariante: (l) => (l.saldo < 0 ? 'danger' : null),
-    colunas: [
-      COLUNA_CODIGO,
-      { campo: 'nome', titulo: 'Insumo' },
-      { campo: 'unidade', titulo: 'Un.' },
-      { campo: 'quantidade', titulo: 'Qtd. prevista', tipo: 'numero', casas: 2 },
-      { campo: 'valorTotal', titulo: 'Valor total', tipo: 'moeda', total: 'soma' },
-      ...(temAditivoValor() ? [
-        { campo: 'aditivos', titulo: 'Aditivos', tipo: 'moeda', total: 'soma' },
-        { campo: 'vigente', titulo: 'Valor vigente', tipo: 'moeda', total: 'soma' },
-      ] : []),
-      { campo: 'mensal', titulo: 'Estimado/mês', tipo: 'moeda', total: 'soma' },
-      { campo: 'falta', titulo: 'Projeção por BM', ordenavel: false, render: (v) => seloDistribuicao(v) },
-      {
-        campo: 'acoes', titulo: '', ordenavel: false, classe: 'ctc-col--actions',
-        render: (_, l) => botoesLinha([
-          { icone: 'grafico', titulo: 'Ver projeção por BM', onClick: () => irParaProjecao() },
-          { icone: 'editar', titulo: 'Editar insumo', apenasEdicao: true, onClick: () => abrirModalInsumo(l.ins) },
-          {
-            icone: 'lixeira', titulo: 'Excluir insumo', apenasEdicao: true,
-            onClick: () => excluirItem({
-              titulo: `Excluir ${l.nome}?`, mensagem: 'O insumo e sua projeção serão removidos.',
-              bloqueio: l.terceiros ? 'Este insumo tem terceiros cadastrados. Exclua ou mova os terceiros antes.' : null,
-              executar: () => insumos.splice(insumos.indexOf(l.ins), 1),
-            }),
-          },
-        ]),
-      },
-    ],
-  });
-  const abas = criarAbas({
-    ativa: abaInsumos,
-    onMudar: (id) => { abaInsumos = id; },
-    abas: [
-      { id: 'lista', texto: 'Insumos', conteudo: () => h('div', { class: 'ctc-stack' }, alertaDistribuicao(), criarPainel({ titulo: 'Insumos', icone: 'tabela', semEspaco: true, conteudo: tabela.elemento }).elemento,
-        /* v1.125: consumo, pedidos, saldo e avanco por insumo ficam so na Visao geral (Dashboard); graficos por insumo retirados */
-        h('div', { class: 'ctc-text-xs ctc-text-subtle' }, 'Aqui fica o cadastro dos insumos. Qtd. faturada, em pedidos, consumido, saldo e avanço de cada insumo estão no Dashboard, na Visão geral.')) },
-      { id: 'projecao', texto: 'Projeção por BM', conteudo: () => painelProjecaoBM() },
-    ],
-  });
   return [
     alertaFicticio(),
     alertaSemObra(),
-    abas.elemento,
+    h('div', { class: 'ctc-stack' },
+      alertaDistribuicao(),
+      painelProjecaoBM(),
+      h('div', { class: 'ctc-text-xs ctc-text-subtle' },
+        'Valores, quantidades, pedidos, consumo e avanço de cada insumo estão no Dashboard, na Visão geral. Para editar ou excluir um insumo, clique no nome dele na Visão geral.')),
   ];
 }
 
@@ -9731,7 +9682,6 @@ function alertaDistribuicao() {
   return criarAlerta({
     tipo: 'warning', titulo: `${lista.length} insumo(s) com diferença a redistribuir nos BMs`,
     mensagem: `${lista.slice(0, 4).map((i) => i.nome).join(', ')}${lista.length > 4 ? '…' : ''} — saldo ${falta >= 0 ? 'a distribuir' : 'excedente'} de ${formatarMoeda(Math.abs(falta))}.`,
-    acoes: [{ texto: 'Abrir projeção por BM', onClick: () => irParaProjecao() }],
   });
 }
 
@@ -18775,7 +18725,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.125.0';
+const VERSAO_FD = '1.126.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -19818,18 +19768,16 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', janela: true, antes: J_INSUMO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o insumo. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.' },
   ] },
   insumos: { t: 'Tela Insumos', passos: [
-    { pagina: 'insumos', antes: AC.aba('Insumos'), sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Lista de insumos', txt: 'Cadastro de cada insumo: unidade, quantidade prevista, valor total/vigente, estimado/mês e situação da Projeção por BM. Pedidos, faturado e saldos ficam no Dashboard, na Visão geral. Clique na linha para editar.' },
+    { pagina: 'insumos', sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Projeção por BM', txt: 'A tela Insumos mostra a grade do previsto de cada insumo por BM (base da Tendência). Valores, pedidos e consumo de cada insumo ficam no Dashboard, na Visão geral; para editar ou excluir um insumo, clique no nome dele lá.' },
     { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total).' },
     { pagina: 'insumos', sel: BT('Importar', ACOES_PAG), edicao: true, tit: '⬆ Importar', txt: 'Importa os insumos de uma planilha Excel/CSV.' },
     { pagina: 'insumos', sel: BT('Exportar', ACOES_PAG), tit: '⬇ Exportar', txt: 'Baixa a lista de insumos em Excel.' },
-    { pagina: 'insumos', sel: BT('Projeção por BM', ABAS_PAG), tit: 'Projeção por BM', txt: 'A grade do previsto de cada insumo por BM (base da Tendência).' },
   ] },
   projecao: { t: 'Projeção por BM', passos: [
-    { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Projeção por BM', ABAS_PAG), tit: 'Aba Projeção por BM', txt: 'Na tela <b>Insumos</b>.' },
-    { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: SEL(`${PAINEL_ABA} .ctc-table-wrap`), tit: 'Grade de previsto', txt: 'Uma linha por insumo e uma coluna por BM. Digite o previsto de cada BM; o total deve fechar com o valor do insumo.' },
-    { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Redistribuir diferenças', PAINEL_ABA), edicao: true, tit: 'Redistribuir diferenças', txt: 'Nos BMs já fechados o previsto passa a ser o real; a diferença é espalhada nos BMs seguintes (você escolhe como e vê a prévia antes de aplicar).' },
-    { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Importar', PAINEL_ABA), edicao: true, tit: 'Importar grade', txt: 'Importa a projeção de uma planilha Excel/CSV.' },
-    { pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Exportar', PAINEL_ABA), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
+    { pagina: 'insumos', sel: SEL(`.ctc-main .ctc-table-wrap`), tit: 'Grade de previsto', txt: 'Uma linha por insumo e uma coluna por BM. Digite o previsto de cada BM; o total deve fechar com o valor do insumo.' },
+    { pagina: 'insumos', sel: BT('Redistribuir diferenças', '.ctc-main'), edicao: true, tit: 'Redistribuir diferenças', txt: 'Nos BMs já fechados o previsto passa a ser o real; a diferença é espalhada nos BMs seguintes (você escolhe como e vê a prévia antes de aplicar).' },
+    { pagina: 'insumos', sel: BT('Importar', '.ctc-main'), edicao: true, tit: 'Importar grade', txt: 'Importa a projeção de uma planilha Excel/CSV.' },
+    { pagina: 'insumos', sel: BT('Exportar', '.ctc-main'), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
   ] },
   terceiro_novo: { t: 'Cadastrar um terceiro (fornecedor)', passos: [
     { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo terceiro', txt: 'Na <b>Base de faturamento</b>, clique em <b>Novo…</b> e escolha <b>Novo terceiro</b>.' },
@@ -19991,8 +19939,8 @@ const AJUDA_FD = {
   novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, no topo.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
   importar_insumos: { grupo: 'Insumos', t: 'Importar (Insumos)', p: 'importar insumos planilha excel csv', f: 'Importa os insumos de uma planilha Excel/CSV (nada é gravado antes da confirmação).', onde: 'Insumos, no topo.', edicao: true, pagina: 'insumos', sel: BT('Importar', ACOES_PAG) },
   exportar_insumos: { grupo: 'Insumos', t: 'Exportar (Insumos)', p: 'exportar insumos excel', f: 'Baixa a lista de insumos em Excel.', onde: 'Insumos, no topo.', pagina: 'insumos', sel: BT('Exportar', ACOES_PAG) },
-  projecao_bm: { grupo: 'Insumos', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Insumos, segunda aba.', pagina: 'insumos', sel: BT('Projeção por BM', ABAS_PAG), tour: 'projecao' },
-  redistribuir: { grupo: 'Insumos', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Insumos › Projeção por BM.', edicao: true, pagina: 'insumos', antes: AC.aba('Projeção por BM'), sel: BT('Redistribuir diferenças', PAINEL_ABA) },
+  projecao_bm: { grupo: 'Insumos', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .ctc-table-wrap'), tour: 'projecao' },
+  redistribuir: { grupo: 'Insumos', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Insumos › Projeção por BM.', edicao: true, pagina: 'insumos', sel: BT('Redistribuir diferenças', '.ctc-main') },
   /* Pedidos e produtos */
   mostrar_produtos: { grupo: 'Pedidos e produtos', t: 'Mostrar produtos', p: 'mostrar produtos abrir todos', f: 'Abre os produtos de todos os pedidos.', onde: 'Pedidos e produtos, barra de cima.', pagina: 'pedidos', sel: BT('Mostrar produtos') },
   so_pedidos: { grupo: 'Pedidos e produtos', t: 'Só pedidos', p: 'so pedidos recolher produtos', f: 'Recolhe os produtos, mostrando só os pedidos.', onde: 'Pedidos e produtos, barra de cima.', pagina: 'pedidos', sel: BT('Só pedidos') },
@@ -20059,7 +20007,7 @@ const ASSIST_TAREFAS_FD = [
   { t: 'Como ler o Dashboard', p: 'dashboard ler entender graficos pizza arvore tela principal', passos: ['A pizza da esquerda mostra o <b>total dos insumos</b>: consumido (NFs) e saldo.', 'A da direita mostra os <b>pedidos</b>: consumido e saldo a faturar.', 'Embaixo, a <b>árvore</b> começa fechada no insumo: clique para ver os fornecedores e depois os pedidos.', 'Cada nível mostra total, consumido, saldo e a barra de avanço.'], pagina: 'visao', tour: 'dashboard', aj: 'arvore' },
   { t: 'Ver os itens e as NFs de um pedido (Composição)', p: 'ver itens nfs pedido composicao detalhe aco bitola quantidade', passos: ['No <b>Dashboard</b>, abra o insumo e o fornecedor.', 'Na linha do pedido, clique em <b>📄 Composição</b>.', 'Aba <b>Itens do pedido</b>: quantidade e valor total, consumido e saldo de cada item.', 'Aba <b>Notas fiscais</b>: as NFs do pedido.'], pagina: 'visao', tour: 'composicao', aj: 'composicao' },
   { t: 'Cadastrar um insumo', p: 'cadastrar incluir novo insumo atividade valor total', passos: ['Abra <b>☰ Menu › Insumos</b>.', 'Clique em <b>➕ Novo insumo</b>.', 'Informe o <b>nome</b> e o <b>valor total</b>.', 'Clique em <b>Salvar</b>.'], pagina: 'insumos', tour: 'insumo_novo', aj: 'novo_insumo' },
-  { t: 'Editar ou excluir um insumo', p: 'editar alterar excluir insumo valor nome', passos: ['Abra <b>Insumos</b> e clique na linha do insumo (ou no nome dele no Dashboard).', 'Altere e clique em <b>Salvar</b>, ou use <b>Excluir</b>.', 'Um insumo com terceiros ligados não pode ser excluído.'], pagina: 'insumos', tour: 'insumos' },
+  { t: 'Editar ou excluir um insumo', p: 'editar alterar excluir insumo valor nome', passos: ['No <b>Dashboard</b>, na Visão geral, clique no <b>nome do insumo</b>.', 'Altere e clique em <b>Salvar</b>, ou use <b>Excluir</b>.', 'Um insumo com terceiros ligados não pode ser excluído.'], pagina: 'insumos', tour: 'insumos' },
   { t: 'Montar ou ajustar a Projeção por BM', p: 'projecao bm previsto grade boletim medicao ajustar distribuir', passos: ['Abra <b>Insumos › Projeção por BM</b>.', 'Digite o previsto de cada BM em cada insumo (o total deve fechar com o valor do insumo).', 'Nos BMs já fechados, use <b>Redistribuir diferenças</b> para igualar ao real e espalhar a diferença.', 'Também dá para <b>Importar</b> e <b>Exportar</b> a grade.'], pagina: 'insumos', tour: 'projecao', aj: 'projecao_bm' },
   { t: 'Cadastrar um terceiro (fornecedor)', p: 'cadastrar incluir novo terceiro fornecedor empresa cnpj', passos: ['Abra a <b>Base de faturamento</b> e clique em <b>➕ Novo terceiro</b>.', 'Escolha o <b>insumo</b> e informe o <b>nome</b>, o <b>CNPJ</b> e a <b>UF do emissor</b> (ou use <b>Preencher de arquivo</b>).', 'Clique em <b>Salvar</b>.'], pagina: 'base', tour: 'terceiro_novo', aj: 'novo_terceiro' },
   { t: 'Editar um terceiro', p: 'editar alterar terceiro fornecedor cnpj uf', passos: ['No <b>Dashboard</b>, abra o insumo e clique no <b>nome do fornecedor</b>.', 'Altere os dados e clique em <b>Salvar</b>.'], pagina: 'visao' },
