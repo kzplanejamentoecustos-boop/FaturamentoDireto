@@ -15277,7 +15277,7 @@ async function exportarPlanilha(nomeArquivo, abas) {
       });
       const leg = 12 + abas.length;
       [['Como usar', 'Cada aba tem: título, linha de TOTAIS (soma só o que estiver visível no filtro), cabeçalho com filtro e os dados.'],
-        ['Cores', 'Valores negativos em vermelho. Linhas alternadas para leitura. Painel congelado no cabeçalho e na 1ª coluna.'],
+        ['Cores', 'Cabeçalho azul = nota fiscal, laranja = boleto. Situações (Sim/Não, Pago, Vencido...) em selos coloridos; % com barra; saldos em verde e negativos em vermelho. Painel congelado no cabeçalho e na 1ª coluna.'],
         ['Reimportar', 'Este arquivo pode ser importado de volta (Importar / Exportar): o sistema reconhece as abas e o cabeçalho.']].forEach(([k, v], i) => {
         ws.getCell(`A${leg + i}`).value = k; ws.getCell(`A${leg + i}`).font = { bold: true };
         ws.mergeCells(`B${leg + i}:C${leg + i}`); ws.getCell(`B${leg + i}`).value = v; ws.getCell(`B${leg + i}`).alignment = { wrapText: true };
@@ -15298,29 +15298,63 @@ async function exportarPlanilha(nomeArquivo, abas) {
       const ultimaCol = ws.getColumn(nCol).letter;
       /* v1.130: topo igual ao dos PDFs (linhas 1 a 4); totais na linha 5; cabecalho na 6; dados a partir da 7 */
       topoAba(ws, nCol, a.nome, `Obra: ${obra.nome || '—'} · Exportado em ${agora} · ${a.linhas.length} linha(s)`);
+      /* v1.135: visual no padrao dos PDFs — cabecalho colorido por grupo (NF azul, boleto laranja, resto azul-marinho),
+         linhas so com divisoria horizontal, situacoes como "selo" colorido, % com barra e impressao com rodape paginado */
+      const corGrupo = (nome) => {
+        const t = normalizarTexto(String(nome || ''));
+        if (/boleto|vencim|pagament|n.? ?doc/.test(t)) return 'FFC2702E';
+        if (/\bnf\b|nota|emiss|grd|e-?clic|via assinada/.test(t)) return 'FF2E86AB';
+        return 'FF1A2F4E';
+      };
+      const divisoria = { bottom: { style: 'hair', color: { argb: 'FFD5DBE3' } } };
+      const NUM = ['moeda', 'numero', 'inteiro', 'perc'];
       /* cabecalho (linha 6) */
       const cab = ws.getRow(6);
       cab.values = a.cabecalho;
-      cab.height = 32;
+      cab.height = 34;
       cab.eachCell((c, i) => {
-        c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
-        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF243D61' } };
-        c.alignment = { vertical: 'middle', horizontal: ['moeda', 'numero', 'inteiro', 'perc'].includes(tipos[i - 1]) ? 'right' : 'left', wrapText: true };
-        c.border = bordas;
+        c.font = { name: 'Calibri', bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: corGrupo(a.cabecalho[i - 1]) } };
+        c.alignment = { vertical: 'middle', horizontal: NUM.includes(tipos[i - 1]) ? 'right' : tipos[i - 1] === 'data' ? 'center' : 'left', wrapText: true, indent: tipos[i - 1] === 'texto' ? 1 : 0 };
+        c.border = { right: { style: 'thin', color: { argb: 'FFFFFFFF' } }, bottom: { style: 'medium', color: { argb: 'FF1A2F4E' } } };
+      });
+      /* situacoes (Sim/Nao, Pago, Vencido...) viram selo colorido */
+      const SELO = [
+        [/^(sim|pago|paga|quitad[oa]|lancad[oa]|fechad[oa]|concluid[oa]|ok|recebid[oa]|aprovad[oa]|ativo)$/, 'FF15803D', 'FFDCFCE7'],
+        [/^(nao|vencid[oa]|atrasad[oa]|reprovad[oa]|cancelad[oa]|sem boleto|acima)$/, 'FFB91C1C', 'FFFEE2E2'],
+        [/^(a vencer|pendente|aguardando.*|parcial|em aberto|aberto|a lancar|vence hoje)$/, 'FFB45309', 'FFFEF3C7'],
+      ];
+      const selo = (v) => { const t = normalizarTexto(String(v ?? '')).trim(); return t ? SELO.find(([re]) => re.test(t)) : null; };
+      const colSelo = tipos.map((tipo, i) => {
+        if (tipo !== 'texto' || i === 0) return false;
+        const vals = new Set(a.linhas.map((l) => normalizarTexto(String(l[i] ?? '')).trim()).filter(Boolean));
+        return vals.size > 0 && vals.size <= 8 && [...vals].some((v) => selo(v));
       });
       /* dados (a partir da linha 7) */
       a.linhas.forEach((linha, il) => {
         const r = ws.getRow(7 + il);
         r.values = linha.map((v, i) => valorCelulaExport(v, tipos[i]));
+        r.height = 19;
         r.eachCell({ includeEmpty: true }, (c, i) => {
           if (i > nCol) return;
           const tipo = tipos[i - 1];
           if (FORMATO_EXCEL[tipo]) c.numFmt = FORMATO_EXCEL[tipo];
-          c.border = bordas;
-          c.alignment = { vertical: 'top', wrapText: tipo === 'texto' && String(c.value ?? '').length > 40, horizontal: tipo === 'data' ? 'center' : undefined };
-          if (il % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F7FA' } };
+          c.border = divisoria;
+          const longo = tipo === 'texto' && String(c.value ?? '').length > 40;
+          c.font = { name: 'Calibri', size: 10, color: { argb: 'FF1A1A2E' } };
+          c.alignment = { vertical: 'middle', wrapText: longo, horizontal: tipo === 'data' || tipo === 'inteiro' ? 'center' : NUM.includes(tipo) ? 'right' : 'left', indent: tipo === 'texto' ? 1 : 0 };
+          if (il % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF6F8FB' } };
+          const s = colSelo[i - 1] ? selo(c.value) : null;
+          if (s) {
+            c.font = { name: 'Calibri', size: 9, bold: true, color: { argb: s[1] } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: s[2] } };
+            c.alignment = { vertical: 'middle', horizontal: 'center' };
+          }
+          if (tipo === 'moeda' && typeof c.value === 'number' && /saldo|falta|a redistribuir|a faturar/.test(normalizarTexto(String(a.cabecalho[i - 1])))) {
+            c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: c.value < -0.004 ? 'FFB91C1C' : 'FF2D9E6B' } };
+          }
         });
-        r.getCell(1).font = { bold: true, color: { argb: 'FF1A2F4E' } };
+        r.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1A2F4E' } };
       });
       /* totais (linha 5): SUBTOTAL(109) soma so as linhas visiveis no filtro */
       const ini = 7; const fim = Math.max(7, 6 + a.linhas.length);
@@ -15333,19 +15367,29 @@ async function exportarPlanilha(nomeArquivo, abas) {
         const c = tot.getCell(i + 1);
         c.value = { formula: `SUBTOTAL(109,${col}${ini}:${col}${fim})`, result: soma };
         c.numFmt = FORMATO_EXCEL[tipo];
-        c.font = { bold: true, color: { argb: 'FF1A2F4E' } };
+        c.font = { name: 'Calibri', bold: true, size: 11, color: { argb: 'FF1A2F4E' } };
+        c.alignment = { vertical: 'middle', horizontal: tipo === 'inteiro' ? 'center' : 'right' };
         comTotal = true;
       });
       if (comTotal) {
-        tot.getCell(1).value = 'TOTAIS (linhas visíveis)';
-        tot.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF1A2F4E' } };
+        tot.getCell(1).value = 'TOTAL (linhas visíveis no filtro)';
+        tot.getCell(1).font = { name: 'Calibri', bold: true, size: 9, color: { argb: 'FF1A2F4E' } };
+        tot.getCell(1).alignment = { vertical: 'middle', indent: 1 };
       }
       for (let i = 1; comTotal && i <= nCol; i += 1) {
         const c = tot.getCell(i);
-        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3F0FB' } };
-        c.border = { top: borda, bottom: { style: 'medium', color: { argb: 'FF1A2F4E' } } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF6' } };
+        c.border = { top: { style: 'medium', color: { argb: 'FF1A2F4E' } } };
       }
-      tot.height = 20;
+      tot.height = 24;
+      /* % com barra de progresso (0 a 100) */
+      tipos.forEach((tipo, i) => {
+        if (tipo !== 'perc' || !a.linhas.length) return;
+        const col = ws.getColumn(i + 1).letter;
+        try {
+          ws.addConditionalFormatting({ ref: `${col}${ini}:${col}${fim}`, rules: [{ type: 'dataBar', minLength: 0, maxLength: 100, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 100 }], color: { argb: 'FF7FB8D6' } }] });
+        } catch (e) { /* sem barra: segue so o numero */ }
+      });
       /* filtro e larguras */
       if (a.linhas.length) ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: fim, column: nCol } };
       a.cabecalho.forEach((nome, i) => {
@@ -15355,9 +15399,13 @@ async function exportarPlanilha(nomeArquivo, abas) {
           const tam = tipo === 'moeda' ? formatarMoeda(v).length + 1 : tipo === 'data' ? 10 : String(v ?? '').length;
           return Math.max(m, tam);
         }, 0);
-        ws.getColumn(i + 1).width = Math.min(48, Math.max(tipo === 'data' ? 12 : 9, Math.ceil(Math.max(maior, Math.min(String(nome).length, 22)) * 1.1) + 2));
+        ws.getColumn(i + 1).width = Math.min(48, Math.max(tipo === 'data' ? 12 : 10, Math.ceil(Math.max(maior, Math.min(String(nome).length, 22)) * 1.1) + 3));
       });
-      ws.pageSetup = { orientation: nCol > 8 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: '6:6' };
+      ws.headerFooter = {
+        oddFooter: `&L&8${String(obra.nome || 'Obra').replace(/&/g, '&&')} · ${String(a.nome).replace(/&/g, '&&')}&C&8Exportado em ${agora}&R&8Página &P de &N`,
+      };
+      ws.pageSetup.margins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 };
+      ws.pageSetup = { ...ws.pageSetup, orientation: nCol > 8 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: '6:6', horizontalCentered: true };
     });
     const buffer = await livro.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -18984,7 +19032,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.134.0';
+const VERSAO_FD = '1.135.0';
 
 /* ---- Entrada somente por controlador ---- */
 
