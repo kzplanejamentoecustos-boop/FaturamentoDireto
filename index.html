@@ -17993,13 +17993,51 @@ const zeroM = (v) => Math.abs(vn(v)) < 0.005;
 /** Pedido com 100,0% consumido (arredondado a uma casa, como aparece no relatorio). */
 const cemPorCento = (perc) => Math.round(vn(perc) * 10) === 1000;
 
+/** v1.140: largura (pol.) de um texto em Open Sans, medida no canvas com folga, para nomes longos nao estourarem as caixas. */
+function largTextoM(texto, tam, negrito = true) {
+  const c = largTextoM.ctx || (largTextoM.ctx = document.createElement('canvas').getContext('2d'));
+  c.font = `${negrito ? 700 : 400} ${tam}pt "Open Sans", Arial, sans-serif`;
+  return (c.measureText(String(texto ?? '')).width / 96) * 1.12;
+}
+/** Maior tamanho de letra (entre min e max, de meio em meio ponto) em que o texto cabe numa linha de largura w. */
+function tamCaberM(texto, w, max, min, negrito = true) {
+  const l = largTextoM(texto, max, negrito);
+  if (l <= w) return max;
+  return Math.max(min, Math.floor(((max * w) / l) * 2) / 2);
+}
+/** Corta o texto com "…" ate caber em w no tamanho dado. */
+function cortarM(texto, w, tam, negrito = true) {
+  let t = String(texto ?? '');
+  if (largTextoM(t, tam, negrito) <= w) return t;
+  while (t.length > 1 && largTextoM(`${t}…`, tam, negrito) > w) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+/** Partes de uma linha (sem quebra) reduzidas juntas para caberem em w; abaixo de 70% corta a parte mais longa com "…". */
+function partesCaberM(partes, w, minFator = 0.7) {
+  const larg = (ps, f) => ps.reduce((t, p) => t + largTextoM(p.texto, (p.tamanho || 10) * f, p.negrito), 0);
+  const tot = larg(partes, 1);
+  if (tot <= w) return partes;
+  const f = Math.max(minFator, w / tot);
+  const ps = partes.map((p) => ({ ...p, tamanho: Math.floor((p.tamanho || 10) * f * 2) / 2 }));
+  for (let volta = 0; volta < 3 && larg(ps, 1) > w; volta += 1) {
+    const i = ps.reduce((m, p, k) => (largTextoM(p.texto, p.tamanho, p.negrito) > largTextoM(ps[m].texto, ps[m].tamanho, ps[m].negrito) ? k : m), 0);
+    const outros = larg(ps.filter((_, k) => k !== i), 1);
+    ps[i] = { ...ps[i], texto: cortarM(ps[i].texto, Math.max(w * 0.4, w - outros), ps[i].tamanho, ps[i].negrito) };
+  }
+  return ps;
+}
+
 /** Fundo, faixa, rodape e titulo do slide (o modelo nao tem subtitulo). */
 function slideModelo(titulo, { yTitulo = 0.65, wTitulo = 12.22 } = {}) {
+  /* v1.140: titulo longo diminui; se nem em 16 pt couber numa linha, vai em duas linhas menores */
+  const umaLinha = tamCaberM(titulo, wTitulo - 0.1, 24, 16);
+  const cabe = largTextoM(titulo, umaLinha) <= wTitulo - 0.1;
+  const tamTitulo = cabe ? umaLinha : tamCaberM(titulo, (wTitulo - 0.1) * 1.8, 16, 10);
   return [
     { tipo: 'imagem', x: 0, y: 0, w: 13.333, h: 7.5, dados: IMAGENS_MODELO.fundoSlide },
     { tipo: 'imagem', x: 0, y: 0, w: 13.333, h: 0.23, dados: IMAGENS_MODELO.faixaSlide },
     { tipo: 'imagem', x: 0.39, y: 6.79, w: 12.56, h: 0.42, dados: IMAGENS_MODELO.rodapeSlide },
-    txtM(0.56, yTitulo, wTitulo, 0.53, titulo, { tamanho: 24, negrito: true, cor: CM.titulo }),
+    txtM(0.56, yTitulo, wTitulo, 0.53, titulo, { tamanho: tamTitulo, negrito: true, cor: CM.titulo, ...(cabe ? { semQuebra: true } : {}) }),
   ];
 }
 
@@ -18134,7 +18172,7 @@ function slidesAtividades(d, op) {
       else el.push(retM(0.56, y + 0.32, 12.22, 0.01, CM.linhaTabela));
       const val = (x, w, texto, o) => txtM(x, y + 0.02, w, 0.31, texto, { alinhar: 'right', ...o });
       el.push(
-        txtM(0.69, y + 0.02, 2.67, 0.31, ins.nome, { tamanho: 10, negrito: ativa, cor: ativa ? CM.navy : CM.cinzaNome }),
+        txtM(0.69, y + 0.02, 2.67, 0.31, ins.nome, { tamanho: tamCaberM(ins.nome, 2.6, 10, 7, ativa), negrito: ativa, cor: ativa ? CM.navy : CM.cinzaNome, semQuebra: largTextoM(ins.nome, 7, ativa) <= 2.6 }),
         val(3.36, 1.03, comUn(q.prev, q.un), { tamanho: 9, cor: ativa ? CM.navy : CM.cinza }),
         val(4.56, 0.72, comUn(q.fat, q.un), q.fat === '—' ? { tamanho: 9, cor: CM.cinzaVazio } : { tamanho: 9, negrito: true, cor: CM.azul }),
         val(5.31, 1.0, comUn(q.saldo, q.un), { tamanho: 9, cor: q.saldo === '—' ? CM.cinzaVazio : String(q.saldo).startsWith('-') ? CM.vermelhoSaldo : CM.verde }),
@@ -18214,11 +18252,11 @@ function slidesResumo(d, op) {
         retM(0.56, b.y, 12.22, h, 'FFFFFF', { borda: CM.blocoBorda }),
         retM(0.56, b.y, 12.22, 0.24, CM.blocoCab),
         retM(0.56, b.y, 0.06, h, CM.azul),
-        txtM(0.72, b.y + 0.03, 4.3, 0.17, [
+        txtM(0.72, b.y + 0.03, 4.3, 0.17, partesCaberM([
           { texto: (g.peds[0].ins?.nome || '—').toUpperCase(), tamanho: 9.5, negrito: true, cor: CM.titulo },
           { texto: `   ${g.ter.nome}`, tamanho: 8.5, negrito: true, cor: CM.azul },
           { texto: `  · ${plural(g.peds.length, 'pedido', 'pedidos')}${b.cont ? ' (cont.)' : ''}`, tamanho: 8, cor: CM.cinza },
-        ], { semQuebra: true }),
+        ], 4.25), { semQuebra: true }),
       );
       valores(el, b.y + 0.03, g, { negrito: true });
       b.linhas.forEach((l, i) => {
@@ -18226,8 +18264,8 @@ function slidesResumo(d, op) {
         if (i > 0) el.push(retM(0.72, y - 0.03, 11.94, 0.01, CM.linhaPedido));
         if (l.cem) {
           const v = somar(l.cem, 'valor'); const c = somar(l.cem, 'consumido');
-          el.push(txtM(0.86, y, 4.1, 0.17, `${l.cem.length === 1 ? '1 pedido 100% consumido' : `${l.cem.length} pedidos 100% consumidos`} · ${l.cem.map((p) => p.ped.numero).join(' · ')}`,
-            { tamanho: 8, italico: true, cor: CM.cinza, semQuebra: true }));
+          const tx = `${l.cem.length === 1 ? '1 pedido 100% consumido' : `${l.cem.length} pedidos 100% consumidos`} · ${l.cem.map((p) => p.ped.numero).join(' · ')}`;
+          el.push(txtM(0.86, y, 4.1, 0.17, cortarM(tx, 4.05, 8, false), { tamanho: 8, italico: true, cor: CM.cinza, semQuebra: true }));
           valores(el, y, { valor: v, consumido: c, saldo: v - c }, { italico: true, cor: CM.cinza });
           barraPedido(el, y, 100);
         } else {
@@ -18263,15 +18301,18 @@ function slidesPedido(p, d, op) {
   for (let i = 0; i < Math.max(1, p.nfs.length); i += 11) paginas.push(p.nfs.slice(i, i + 11));
   /* caixa do fornecedor cresce para a esquerda com nomes longos */
   const nomeFor = p.ter.nome || '—';
-  const wFor = Math.max(2.08, Math.min(4.3, (nomeFor.length * 16 * 0.56) / 72 + 0.4));
+  /* v1.140: largura medida de verdade; se nem em 10 pt couber numa linha, vai em duas linhas */
+  const wFor = Math.max(2.08, Math.min(4.6, largTextoM(nomeFor, 16) + 0.45));
   const xFor = 10.14 - wFor;
-  const tamFor = Math.max(10, Math.min(16, ((wFor - 0.33) * 72) / (nomeFor.length * 0.56)));
+  const wNomeFor = wFor - 0.33;
+  const duasLinhas = largTextoM(nomeFor, 10) > wNomeFor;
+  const tamFor = duasLinhas ? tamCaberM(nomeFor, wNomeFor * 1.8, 11, 7) : tamCaberM(nomeFor, wNomeFor, 16, 10);
   return paginas.map((pg, pi) => {
     const el = slideModelo(`${ins?.nome || '—'}${paginas.length > 1 ? ` (${pi + 1}/${paginas.length})` : ''}`, { yTitulo: 0.39, wTitulo: Math.max(3, xFor - 0.7) });
     el.push(
       retM(xFor, 0.44, wFor, 0.69, CM.caixaTopo), retM(xFor, 0.44, 0.07, 0.69, CM.azul),
       txtM(xFor + 0.22, 0.53, wFor - 0.33, 0.19, 'FORNECEDOR', { tamanho: 9, negrito: true, cor: CM.cinza }),
-      txtM(xFor + 0.22, 0.74, wFor - 0.3, 0.33, nomeFor, { tamanho: tamFor, negrito: true, cor: CM.azul, semQuebra: true }),
+      txtM(xFor + 0.22, duasLinhas ? 0.7 : 0.74, wNomeFor, duasLinhas ? 0.4 : 0.33, nomeFor, { tamanho: tamFor, negrito: true, cor: CM.azul, ...(duasLinhas ? {} : { semQuebra: true }) }),
       retM(10.31, 0.44, 2.47, 0.69, CM.caixaTopo), retM(10.31, 0.44, 0.07, 0.69, CM.navy),
       txtM(10.53, 0.53, 2.14, 0.19, concluido ? 'PEDIDO CONCLUÍDO' : 'PEDIDO ATIVO', { tamanho: 9, negrito: true, cor: CM.cinza }),
       txtM(10.53, 0.74, 2.14, 0.33, String(p.ped.numero), { tamanho: 16, negrito: true, cor: CM.navy }),
@@ -19130,7 +19171,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.139.1';
+const VERSAO_FD = '1.140.0';
 
 /* ---- Entrada somente por controlador ---- */
 
