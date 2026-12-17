@@ -13114,7 +13114,7 @@ function secaoNotasBoletos() {
       },
       { texto: 'Nova NF', icone: 'mais', variante: 'primary', apenasEdicao: true, esquerda: true, classe: 'fd-acao-destaque', onClick: () => abrirModalNota() },
       {
-        texto: 'Novo…', icone: 'mais', variante: 'outline', apenasEdicao: true, esquerda: true, classe: 'fd-acao-destaque fd-acao--novo', titulo: 'Novo boleto, pedido ou terceiro',
+        texto: 'Novo lançamento', icone: 'mais', variante: 'outline', apenasEdicao: true, esquerda: true, classe: 'fd-acao-destaque fd-acao--novo', titulo: 'Novo boleto, pedido ou terceiro',
         onClick: () => abrirEscolhaNovoBase(),
       },
     ],
@@ -19130,7 +19130,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.139.0';
+const VERSAO_FD = '1.139.1';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -20202,7 +20202,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', sel: BT('Exportar', '.ctc-main'), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
   ] },
   terceiro_novo: { t: 'Cadastrar um terceiro (fornecedor)', passos: [
-    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo terceiro', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo…</b> e escolha <b>Novo terceiro</b>.' },
+    { pagina: 'base', sel: BT('Novo lançamento'), edicao: true, tit: '➕ Novo lançamento › Novo terceiro', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo lançamento</b> e escolha <b>Novo terceiro</b>.' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê um PDF ou Excel (ex.: cartão CNPJ) e preenche os campos para você conferir.' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: CAMPO('Insumo'), tit: 'Insumo', txt: 'O insumo que esse terceiro fornece.', obrig: true, info: 'Escolha na lista (cadastre antes em Insumos).' },
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: CAMPO('Terceiro'), tit: 'Terceiro (fornecedor)', txt: 'Nome da empresa.', info: 'Razão social ou nome usado nas NFs.', ex: 'GERDAU AÇOS LONGOS S.A.', obrig: true },
@@ -20211,7 +20211,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_TERCEIRO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o terceiro. Ele aparece no Dashboard dentro do insumo.' },
   ] },
   pedido_novo: { t: 'Cadastrar um pedido de compra', passos: [
-    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo pedido', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo…</b> e escolha <b>Novo pedido</b>. Também dá pelo <b>+ Pedido</b> na faixa de cada terceiro em Pedidos e produtos.' },
+    { pagina: 'base', sel: BT('Novo lançamento'), edicao: true, tit: '➕ Novo lançamento › Novo pedido', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo lançamento</b> e escolha <b>Novo pedido</b>. Também dá pelo <b>+ Pedido</b> na faixa de cada terceiro em Pedidos e produtos.' },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê o PDF ou Excel do pedido de compra e preenche os dados para conferência.' },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: CAMPO('Terceiro'), tit: 'Terceiro · insumo', txt: 'O fornecedor do pedido (e com ele o insumo).', obrig: true },
     { pagina: 'base', janela: true, antes: J_PEDIDO, sel: CAMPO('Nº do pedido'), tit: 'Nº do pedido de compra', txt: 'O número real do pedido.', ex: '3200332349', obrig: true },
@@ -20268,7 +20268,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', janela: true, antes: J_NOTA, sel: BT('Lançar NF', 'modal'), edicao: true, tit: 'Lançar NF', txt: 'Grava a NF: ela abate as quantidades e o saldo do pedido e entra no consumido do insumo.' },
   ] },
   boleto_novo: { t: 'Lançar um boleto', passos: [
-    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: '➕ Novo… › Novo boleto', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo…</b> e escolha <b>Novo boleto</b> (ou lance dentro da NF). É preciso lançar a NF antes.' },
+    { pagina: 'base', sel: BT('Novo lançamento'), edicao: true, tit: '➕ Novo lançamento › Novo boleto', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo lançamento</b> e escolha <b>Novo boleto</b> (ou lance dentro da NF). É preciso lançar a NF antes.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: BT('Preencher de arquivo', 'modal'), edicao: true, tit: 'Preencher de arquivo', txt: 'Lê o PDF/Excel do boleto e preenche os dados.' },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nota fiscal'), tit: 'Nota fiscal', txt: 'A NF que o boleto paga.', obrig: true },
     { pagina: 'base', janela: true, antes: J_BOLETO, sel: CAMPO('Nº doc'), tit: 'Nº doc. boleto', txt: 'Número do documento.' },
@@ -20286,7 +20286,7 @@ Object.assign(TOURS_FD, {
     { pagina: 'base', sel: BT('Exportar esta base'), tit: 'Exportar esta base', txt: 'Exporta para o Excel do jeito que está na tela (com filtros e ordem).' },
     { pagina: 'base', sel: BT('Importar…'), edicao: true, tit: 'Importar…', txt: 'Abre a escolha: <b>Importar base</b> (planilha da própria base: só entram NFs, itens e boletos novos), <b>Importar NF</b> (XML/PDF ou planilha) e <b>Importar boletos</b>.' },
     { pagina: 'base', janela: true, antes: J_ESC_IMPORTAR, sel: BT('Importar base', 'modal'), edicao: true, tit: 'Importar base', txt: 'Planilha de <b>Exportar esta base</b> ou de <b>Exportar tudo</b>. Mostra o resumo antes de confirmar.' },
-    { pagina: 'base', sel: BT('Novo…'), edicao: true, tit: 'Novo…', txt: 'Abre a escolha: <b>Novo boleto</b>, <b>Novo pedido</b> e <b>Novo terceiro</b>.' },
+    { pagina: 'base', sel: BT('Novo lançamento'), edicao: true, tit: 'Novo lançamento', txt: 'Abre a escolha: <b>Novo boleto</b>, <b>Novo pedido</b> e <b>Novo terceiro</b>.' },
     { pagina: 'base', sel: BT('Nova NF'), edicao: true, tit: 'Nova NF', txt: 'Lança uma nota fiscal (a ação mais usada fica com um clique).' },
   ] },
   obra: { t: 'Obra e aditivos', passos: [
@@ -20377,10 +20377,10 @@ const AJUDA_FD = {
   distrato: { grupo: 'Pedidos e produtos', t: 'Distrato de saldo', p: 'distrato saldo pedido cancelar encerrar', f: 'Registra a solicitação de distrato do saldo do pedido (status SOLICITADO) e gera o PDF. O saldo só sai do pedido e volta para o insumo quando o distrato é <b>APROVADO</b>.', onde: 'Dentro do pedido.', edicao: true, pagina: 'pedidos', janela: true, antes: J_PED_DETALHE, sel: BT('Distrato de saldo', 'modal'),
     telas: [{ h: 'Como registrar', passos: ['Abra o pedido e clique em <b>Distrato de saldo</b>.', 'Informe nº do distrato, data e motivo.', 'Escreva a descrição ou use <b>Gerar descrição automática</b> / <b>Melhorar meu texto</b>.', 'Salve e gere o <b>PDF do distrato</b>.', 'Depois, na faixa do distrato no pedido: <b>Aprovar</b>, <b>Reprovar</b>, <b>Voltar para solicitado</b> ou <b>Excluir solicitação</b>.'], aviso: 'Enquanto estiver SOLICITADO o saldo continua no pedido.' }] },
   /* Lançamento de notas */
-  novo_terceiro: { grupo: 'Lançamento de notas', t: 'Novo terceiro', p: 'novo terceiro fornecedor cadastrar', f: 'Cadastra um terceiro (fornecedor) ligado a um insumo: nome, CNPJ e UF do emissor.', onde: 'Lançamento de notas › Novo…', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'terceiro_novo' },
-  novo_pedido: { grupo: 'Lançamento de notas', t: 'Novo pedido', p: 'novo pedido compra cadastrar', f: 'Cadastra um pedido de compra (terceiro, número, data, REIDI, UFs e DIFAL). Depois inclua os produtos.', onde: 'Lançamento de notas › Novo… (ou + Pedido em Pedidos e produtos).', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'pedido_novo' },
+  novo_terceiro: { grupo: 'Lançamento de notas', t: 'Novo terceiro', p: 'novo terceiro fornecedor cadastrar', f: 'Cadastra um terceiro (fornecedor) ligado a um insumo: nome, CNPJ e UF do emissor.', onde: 'Lançamento de notas › Novo lançamento', edicao: true, pagina: 'base', sel: BT('Novo lançamento'), tour: 'terceiro_novo' },
+  novo_pedido: { grupo: 'Lançamento de notas', t: 'Novo pedido', p: 'novo pedido compra cadastrar', f: 'Cadastra um pedido de compra (terceiro, número, data, REIDI, UFs e DIFAL). Depois inclua os produtos.', onde: 'Lançamento de notas › Novo lançamento (ou + Pedido em Pedidos e produtos).', edicao: true, pagina: 'base', sel: BT('Novo lançamento'), tour: 'pedido_novo' },
   nova_nf: { grupo: 'Lançamento de notas', t: 'Nova NF', p: 'nova nf nota fiscal lancar', f: 'Lança uma nota fiscal ligada a um pedido: número, data, BM, valor, quantidades por produto, REIDI, DIFAL e GRD do e-clic.', onde: 'Lançamento de notas, barra de cima.', edicao: true, pagina: 'base', sel: BT('Nova NF'), tour: 'nf_nova' },
-  novo_boleto: { grupo: 'Lançamento de notas', t: 'Novo boleto', p: 'novo boleto lancar', f: 'Lança um boleto de uma NF: número, valor, vencimento, pagamento e status.', onde: 'Lançamento de notas › Novo…, e dentro da NF.', edicao: true, pagina: 'base', sel: BT('Novo…'), tour: 'boleto_novo' },
+  novo_boleto: { grupo: 'Lançamento de notas', t: 'Novo boleto', p: 'novo boleto lancar', f: 'Lança um boleto de uma NF: número, valor, vencimento, pagamento e status.', onde: 'Lançamento de notas › Novo lançamento, e dentro da NF.', edicao: true, pagina: 'base', sel: BT('Novo lançamento'), tour: 'boleto_novo' },
   importar_nf: { grupo: 'Lançamento de notas', t: 'Importar NF', p: 'importar nf xml pdf varias planilha', f: 'Importa NFs por arquivo (XML/PDF, uma a uma com conferência) ou várias de uma vez por planilha.', onde: 'Lançamento de notas › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
   importar_base: { grupo: 'Lançamento de notas', t: 'Importar base', p: 'importar base planilha excel notas boletos itens', f: 'Importa a planilha da própria base (a de <b>Exportar esta base</b> ou a de <b>Exportar tudo</b>). Só entram NFs, itens e boletos que ainda não existem; o pedido precisa estar cadastrado. Mostra o resumo antes de confirmar.', onde: 'Lançamento de notas › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
   importar_boletos: { grupo: 'Lançamento de notas', t: 'Importar boletos', p: 'importar boletos planilha', f: 'Importa boletos de uma planilha (informe o Nº NF e, se a NF se repetir, o Nº Pedido).', onde: 'Lançamento de notas › Importar…', edicao: true, pagina: 'base', sel: BT('Importar…') },
