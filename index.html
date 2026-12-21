@@ -1222,6 +1222,8 @@ img { max-width: 100%; display: block; }
   --_bg: #475569; --_fg: #fff; --_bd: transparent; --_bg-hover: #334155;
 }
 .ctc-main :is(.ctc-toolbar, .ctc-page-header__actions, .ctc-panel__actions) .ctc-btn--primary:not(.ctc-btn--icon) { --_bg: #1e3a5f; --_bg-hover: #27496f; }
+/* v1.143.1: botao discreto (ex.: Padronizar nomes e medidas): fundo branco, borda fina e texto cinza */
+.ctc-main .ctc-toolbar .ctc-btn.fd-btn-discreto:not(.ctc-btn--icon) { --_bg: #fff; --_fg: #475569; --_bd: #cbd5e1; --_bg-hover: #f1f5f9; box-shadow: none; font-weight: 500; }
 /* v1.130: acoes principais da tela (Nova NF, Novo…) no canto esquerdo, maiores e coloridas */
 .ctc-main .ctc-toolbar .fd-acao-destaque:not(.ctc-btn--icon) { font-size: 13.5px; font-weight: 700; padding: 9px 18px; min-height: 40px; border-radius: 10px; gap: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(15,23,42,.18); }
 .ctc-main .ctc-toolbar .fd-acao-destaque .ctc-icon, .ctc-main .ctc-toolbar .fd-acao-destaque svg { width: 18px; height: 18px; }
@@ -1245,10 +1247,10 @@ button.fd-ins__nome:hover { color: #1d4ed8; text-decoration: underline; }
 .fd-ins__barra em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 11px; font-weight: 700; color: #15803d; }
 .fd-ins__mini { width: 90px; display: inline-block; vertical-align: middle; height: 6px; }
 .fd-ins__mini em { position: absolute; left: 98px; top: -6px; font-style: normal; font-size: 11px; color: #475569; white-space: nowrap; }
-.fd-ins__tab { table-layout: fixed; width: 100%; min-width: 1100px; }
+.fd-ins__tab { table-layout: fixed; width: 100%; min-width: 1300px; }
 .fd-ins__tab td { vertical-align: middle; }
 .fd-ins__tab th:nth-child(2) { width: 56px; } .fd-ins__tab th:nth-child(3) { width: 118px; } .fd-ins__tab th:nth-child(4) { width: 108px; } .fd-ins__tab th:nth-child(5) { width: 90px; }
-.fd-ins__tab th:nth-child(6) { width: 150px; } .fd-ins__tab th:nth-child(7) { width: 110px; } .fd-ins__tab th:nth-child(8) { width: 130px; } .fd-ins__tab th:nth-child(9) { width: 52px; } .fd-ins__tab th:nth-child(10) { width: 230px; }
+.fd-ins__tab th:nth-child(6) { width: 150px; } .fd-ins__tab th:nth-child(7) { width: 110px; } .fd-ins__tab th:nth-child(8) { width: 130px; } .fd-ins__tab th:nth-child(9) { width: 52px; } .fd-ins__tab th:nth-child(10) { width: 190px; }
 .fd-ins__tab td.fd-ins__prod, .fd-ins__tab .fd-ins__esp { white-space: normal; overflow-wrap: anywhere; }
 .fd-ins__pnome { font-weight: 600; color: #1e293b; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fd-ins__esp { font-size: 11.5px; color: #64748b; margin-top: 2px; }
@@ -10037,7 +10039,7 @@ function paginaInsumosLista() {
     'Curva ABC pelo valor faturado de todos os produtos: A = até 80% do valor, B = até 95%, C = o resto.');
   const barra = h('div', { class: 'ctc-toolbar' },
     botaoFD({ texto: 'Novo insumo', icone: 'mais', variante: 'primary', apenasEdicao: true, classe: 'fd-acao-destaque', onClick: () => abrirModalInsumo() }),
-    botaoFD({ texto: 'Padronizar nomes e medidas', icone: 'editar', variante: 'outline', apenasEdicao: true, titulo: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
+    botaoFD({ texto: 'Padronizar nomes e medidas', icone: 'editar', variante: 'outline', classe: 'fd-btn-discreto', apenasEdicao: true, titulo: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
     h('label', { class: 'fd-ins-barra' }, criarIcone('busca', 16), busca),
     h('span', { class: 'ctc-spacer' }),
     botaoFD({ texto: 'Importar', icone: 'upload', variante: 'ghost', apenasEdicao: true, titulo: 'Importar insumos (Excel/CSV)', onClick: importarInsumos }),
@@ -19644,7 +19646,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.143.0';
+const VERSAO_FD = '1.143.1';
 
 /* ---- Entrada somente por controlador ---- */
 
