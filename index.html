@@ -1226,6 +1226,42 @@ img { max-width: 100%; display: block; }
 .ctc-main .ctc-toolbar .fd-acao-destaque:not(.ctc-btn--icon) { font-size: 13.5px; font-weight: 700; padding: 9px 18px; min-height: 40px; border-radius: 10px; gap: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(15,23,42,.18); }
 .ctc-main .ctc-toolbar .fd-acao-destaque .ctc-icon, .ctc-main .ctc-toolbar .fd-acao-destaque svg { width: 18px; height: 18px; }
 .ctc-main .ctc-toolbar .fd-acao-destaque.ctc-btn--primary { --_bg: #1d4ed8; --_bg-hover: #1e40af; }
+/* v1.142: tela Insumos (lista de insumos com produtos agrupados e curva ABC) */
+.fd-ins-barra { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--ctc-color-border); border-radius: 10px; padding: 0 10px; min-height: 36px; color: var(--ctc-color-text-muted); }
+.fd-ins-barra .fd-ins-busca { border: 0; outline: 0; min-width: 240px; background: transparent; box-shadow: none; padding: 6px 0; }
+.fd-ins { background: #fff; border: 1px solid var(--ctc-color-border); border-left: 4px solid #2563eb; border-radius: 0; overflow: hidden; }
+.fd-ins__cab { list-style: none; cursor: pointer; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 220px; align-items: center; gap: 14px; padding: 12px 16px; background: #f8fafc; }
+.fd-ins__cab::-webkit-details-marker { display: none; }
+.fd-ins__seta { color: #64748b; transition: transform .15s; }
+.fd-ins[open] .fd-ins__seta { transform: rotate(90deg); }
+.fd-ins[open] .fd-ins__cab { border-bottom: 1px solid var(--ctc-color-border); }
+.fd-ins__tit { display: flex; flex-direction: column; min-width: 0; }
+.fd-ins__nome { font-size: 15px; font-weight: 700; color: #13263f; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-family: inherit; }
+button.fd-ins__nome:hover { color: #1d4ed8; text-decoration: underline; }
+.fd-ins__sub { font-size: 12px; color: #64748b; }
+.fd-ins__val { text-align: right; } .fd-ins__val small { display: block; font-size: 11px; color: #64748b; } .fd-ins__val strong { font-size: 15px; color: #13263f; }
+.fd-ins__barra, .fd-ins__mini { position: relative; background: #e2e8f0; border-radius: 99px; height: 8px; }
+.fd-ins__barra span, .fd-ins__mini span { position: absolute; inset: 0 auto 0 0; background: #16a34a; border-radius: 99px; }
+.fd-ins__barra em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 11px; font-weight: 700; color: #15803d; }
+.fd-ins__mini { width: 90px; display: inline-block; vertical-align: middle; height: 6px; }
+.fd-ins__mini em { position: absolute; left: 98px; top: -6px; font-style: normal; font-size: 11px; color: #475569; white-space: nowrap; }
+.fd-ins__tab { table-layout: fixed; width: 100%; min-width: 1100px; }
+.fd-ins__tab td { vertical-align: middle; }
+.fd-ins__tab th:nth-child(2) { width: 56px; } .fd-ins__tab th:nth-child(3) { width: 118px; } .fd-ins__tab th:nth-child(4) { width: 108px; } .fd-ins__tab th:nth-child(5) { width: 90px; }
+.fd-ins__tab th:nth-child(6) { width: 150px; } .fd-ins__tab th:nth-child(7) { width: 110px; } .fd-ins__tab th:nth-child(8) { width: 130px; } .fd-ins__tab th:nth-child(9) { width: 52px; } .fd-ins__tab th:nth-child(10) { width: 230px; }
+.fd-ins__tab td.fd-ins__prod, .fd-ins__tab .fd-ins__esp { white-space: normal; overflow-wrap: anywhere; }
+.fd-ins__pnome { font-weight: 600; color: #1e293b; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fd-ins__esp { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.fd-ins__var { font-size: 10.5px; font-weight: 600; background: #eff6ff; color: #1d4ed8; border-radius: 99px; padding: 1px 8px; cursor: help; }
+.fd-ins__var--man { background: #f5f3ff; color: #6d28d9; } .fd-ins__var--solto { background: #fff7ed; color: #b45309; }
+.fd-ins__forte { font-weight: 700; color: #13263f; }
+.fd-ins__neg { color: #b91c1c; font-weight: 700; }
+.fd-ins__vazio { padding: 12px 16px; color: #64748b; font-size: 13px; }
+.fd-ins__acao { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 3px 9px; cursor: pointer; white-space: nowrap; color: #334155; font-family: inherit; }
+.fd-ins__acao--sug { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.fd-ins__acao:hover { filter: brightness(.96); }
+.fd-abc { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; cursor: help; }
+.fd-abc--A { background: #dcfce7; color: #14532d; } .fd-abc--B { background: #fef3c7; color: #92400e; } .fd-abc--C { background: #f1f5f9; color: #475569; }
 .ctc-main .ctc-toolbar .fd-acao--novo:not(.ctc-btn--icon) { --_bg: #0f766e; --_fg: #fff; --_bg-hover: #115e59; }
 .ctc-main :is(.ctc-toolbar, .ctc-page-header__actions, .ctc-panel__actions) :is(.ctc-btn--success, .fd-btn--verde):not(.ctc-btn--icon) {
   --_bg: #15803d; --_fg: #fff; --_bd: transparent; --_bg-hover: #166534;
@@ -9738,7 +9774,7 @@ function abrirModalInsumo(ins = null) {
 
 /* v1.126: a lista de insumos saiu (duplicava a Visao geral do Dashboard). A tela fica com o
    botao Novo insumo (no topo) e a Projecao por BM. Editar/excluir: clique no nome do insumo na Visao geral. */
-function paginaInsumos() {
+function paginaMedicao() {
   return [
     alertaFicticio(),
     alertaSemObra(),
@@ -9746,17 +9782,354 @@ function paginaInsumos() {
       alertaDistribuicao(),
       painelProjecaoBM(),
       h('div', { class: 'ctc-text-xs ctc-text-subtle' },
-        'Valores, quantidades, pedidos, consumo e avanço de cada insumo estão no Dashboard, na Visão geral. Para editar ou excluir um insumo, clique no nome dele na Visão geral.')),
+        'Os produtos e quantidades de cada insumo estão na tela Insumos; valores, pedidos e consumo, no Dashboard (Visão geral).')),
   ];
 }
 
+
+/* =============================================================================
+   v1.142: tela INSUMOS — lista de todos os insumos com os produtos ja faturados (NFs),
+   quantidades e especificacoes. Produtos com descricoes parecidas (ex.: "VERG CA50 10MM" e
+   "Vergalhão CA-50 10 mm") sao juntados num grupo so; a coluna "Curva ABC" ja classifica os
+   grupos pelo valor faturado (A = ate 80% do valor, B = ate 95%, C = resto).
+   Tambem: padronizacao dos nomes (insumos e produtos) com previa antes de aplicar.
+   ========================================================================== */
+
+/** Siglas que ficam sempre em maiusculas na padronizacao. */
+const SIGLAS_NOME_FD = new Set(['ca', 'pead', 'pebd', 'hdpe', 'pvc', 'pp', 'pe', 'dn', 'pn', 'nbr', 'abnt', 'epi', 'epc', 'cbuq', 'cap', 'gnv', 'glp', 'arla',
+  'cp', 'ii', 'iii', 'iv', 'vi', 'mdf', 'osb', 'led', 'eps', 'pu', 'epdm', 'sae', 'astm', 'iso', 'uv', 'art', 'bm', 'nf', 'grd', 'cnpj', 'ltda', 'sa', 'me',
+  'epp', 'rt', 'ch', 'cpv', 'ari', 'rs', 'bsp', 'npt', 'ppr', 'pex', 'abs', 'inox', 'tp', 'tq', 'ac', 'dc', 'hp', 'cv', 'kva', 'sdr', 'cdi', 'ip']);
+/** Palavras que ficam minusculas no meio do nome. */
+const MINUSCULAS_NOME_FD = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'um', 'uma', 'pelo', 'pela', 'com', 'sem', 'para', 'por', 'a', 'o', 'as', 'os', 'ou', 'x', 'p/', 'c/', 's/', 'fck', 'fct']);
+/** Unidades na grafia certa (chave sem acento/minuscula). */
+const UNIDADES_NOME_FD = { mm: 'mm', cm: 'cm', m: 'm', km: 'km', kg: 'kg', g: 'g', t: 't', ton: 't', l: 'L', lt: 'L', ml: 'mL', m2: 'm²', 'm²': 'm²', m3: 'm³', 'm³': 'm³', mpa: 'MPa', kn: 'kN', kgf: 'kgf', pol: 'pol', w: 'W', kw: 'kW', v: 'V', kv: 'kV', kva: 'kVA', a: 'A', un: 'un', pc: 'pç', 'pç': 'pç', cx: 'cx', vb: 'vb', h: 'h', mes: 'mês', 'mês': 'mês' };
+
+/** Uma palavra do nome no padrao (sigla, unidade, numero com unidade ou Primeira maiuscula). */
+function palavraPadraoFD(palavra, primeira) {
+  const m = palavra.match(/^([("'[]*)(.*?)([)"'\].,;:]*)$/);
+  const [, ini, miolo, fim] = m || ['', '', palavra, ''];
+  if (!miolo) return palavra;
+  const baixo = miolo.toLowerCase();
+  const chave = normalizarTexto(miolo);
+  let r;
+  const numUn = miolo.match(/^(\d+(?:[.,]\d+)?)(mm|cm|km|kg|kgf|g|t|ton|l|lt|ml|m2|m²|m3|m³|m|mpa|kn|pol|w|kw|kv|kva|v|a|h)$/i);
+  if (numUn) r = numUn[1] + UNIDADES_NOME_FD[numUn[2].toLowerCase()];
+  else if (/^\d/.test(miolo) && /^[\d.,/x×-]+$/i.test(miolo)) r = baixo;                       /* 12x8, 3/4, 1.200 */
+  else if (UNIDADES_NOME_FD[chave] && !primeira && miolo.length <= 3) r = UNIDADES_NOME_FD[chave];
+  else if (/\d/.test(miolo) && /[a-z]/i.test(miolo)) r = miolo.toUpperCase().replace(/(\d)(MM|CM|M|KG|MPA)$/, (s, d, u) => d + UNIDADES_NOME_FD[u.toLowerCase()]); /* CA50, Q-138, DN300, S10 */
+  else if (SIGLAS_NOME_FD.has(chave)) r = miolo.toUpperCase();
+  else if (!primeira && MINUSCULAS_NOME_FD.has(baixo)) r = baixo;
+  else if (miolo === miolo.toUpperCase() && miolo.length >= 2 && miolo.length <= 4 && !/[aeiouáéíóúâêôãõ]/i.test(miolo)) r = miolo; /* RT, CPV, PC */
+  else r = baixo.replace(/^\p{L}/u, (c) => c.toUpperCase()).replace(/-(\p{L})/gu, (s, c) => `-${c.toUpperCase()}`);
+  return ini + r + fim;
+}
+
+/** Nome no padrao: espacos limpos, siglas em maiusculas, unidades certas e Primeira Maiuscula em cada palavra. */
+function padronizarNomeFD(texto) {
+  const limpo = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  if (!limpo) return limpo;
+  return limpo.split(' ').map((p, i) => palavraPadraoFD(p, i === 0)).join(' ');
+}
+
+/** Chave para juntar produtos iguais escritos de jeitos diferentes. */
+function chaveProdutoFD(descricao, unidade) {
+  let t = normalizarTexto(descricao)
+    .replace(/\((demo|ficticio|ficticia)\)/g, ' ')
+    .replace(/\bvergalhao\b|\bverg\b/g, 'vergalhao')
+    .replace(/\brt\b/g, 'barra reta').replace(/\bbr\b/g, 'barra')
+    .replace(/\b(ca|dn|pn|q|cp|s|sdr|fck)\s*-?\s*(\d)/g, '$1$2')
+    .replace(/(\d)\s*(mm|cm|kg|mpa|m2|m3|m²|m³|pol|t|m)\b/g, '$1$2')
+    .replace(/m²/g, 'm2').replace(/m³/g, 'm3')
+    .replace(/(\d),(\d)/g, '$1.$2');
+  const fora = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'com', 'para', 'p', 'c', 'tipo', 'fornecimento', 'material', 'ref', 'referencia']);
+  const toks = [...new Set(t.split(/[^a-z0-9.]+/).filter((x) => x && !fora.has(x)))].sort();
+  return `${toks.join(' ')}|${normalizarTexto(unidade).replace('³', '3').replace('²', '2')}`;
+}
+const tokensChaveFD = (chave) => new Set(String(chave).split('|')[0].split(' ').filter(Boolean));
+
+/**
+ * Grupos de produtos por insumo: junta os produtos dos pedidos (e os itens de NF sem produto)
+ * pela chave; produto.grupoProduto (juntado a mao) vence a chave automatica.
+ */
+function gruposProdutosFD() {
+  const porInsumo = new Map();
+  const grupoDe = (ins, chave) => {
+    const idIns = ins?.id || '_sem';
+    if (!porInsumo.has(idIns)) porInsumo.set(idIns, { ins, grupos: new Map() });
+    const gs = porInsumo.get(idIns).grupos;
+    if (!gs.has(chave)) gs.set(chave, { chave, ins, produtos: [], soltos: [], descricoes: new Map(), detalhes: new Set(), unidades: new Set(), pedidos: new Set(), terceiros: new Set(), precos: [], qtdContratada: 0, valorContratado: 0, qtdFaturada: 0, valorFaturado: 0, nfs: new Set(), manual: false });
+    return gs.get(chave);
+  };
+  const porProduto = new Map();
+  produtos.forEach((pr) => {
+    const ped = pedidoPorId(pr.pedidoId);
+    const ins = insumoDoPedido(ped);
+    const g = grupoDe(ins, pr.grupoProduto || chaveProdutoFD(pr.descricao, pr.unidade));
+    if (pr.grupoProduto) g.manual = true;
+    g.produtos.push(pr);
+    g.descricoes.set(pr.descricao, (g.descricoes.get(pr.descricao) || 0) + vn(pr.quantidade));
+    if (pr.detalhe) g.detalhes.add(String(pr.detalhe).trim());
+    if (pr.unidade) g.unidades.add(pr.unidade);
+    if (ped) g.pedidos.add(ped.numero);
+    const ter = terceiroDoPedido(ped);
+    if (ter) g.terceiros.add(ter.nome);
+    g.qtdContratada += vn(pr.quantidade);
+    g.valorContratado += vn(pr.quantidade) * unitComEfetivo(pr);
+    porProduto.set(pr.id, g);
+  });
+  notas.forEach((nf) => {
+    (nf.itens || []).forEach((it) => {
+      const g = porProduto.get(it.produtoId);
+      if (!g) return;
+      g.qtdFaturada += vn(it.quantidade);
+      g.valorFaturado += vn(it.quantidade) * vn(it.valorUnit);
+      if (vn(it.quantidade) > 0) g.precos.push(vn(it.valorUnit));
+      g.nfs.add(nf.id);
+    });
+    const ped = pedidoPorId(nf.pedidoId);
+    const ins = insumoDoPedido(ped);
+    (nf.itensSemVinculo || []).forEach((it) => {
+      const g = grupoDe(ins, chaveProdutoFD(it.descricao, it.unidade || ''));
+      g.soltos.push(it);
+      g.descricoes.set(it.descricao, (g.descricoes.get(it.descricao) || 0) + vn(it.quantidade));
+      if (it.unidade) g.unidades.add(it.unidade);
+      g.qtdFaturada += vn(it.quantidade);
+      g.valorFaturado += vn(it.valorTotal);
+      if (vn(it.quantidade) > 0) g.precos.push(vn(it.valorTotal) / vn(it.quantidade));
+      g.nfs.add(nf.id);
+      if (ped) g.pedidos.add(ped.numero);
+    });
+  });
+  /* nome do grupo = descricao com mais quantidade, ja no padrao; curva ABC pelo valor faturado */
+  const todos = [];
+  porInsumo.forEach((x) => x.grupos.forEach((g) => {
+    const [desc] = [...g.descricoes.entries()].sort((a, b) => b[1] - a[1])[0] || [''];
+    g.nome = padronizarNomeFD(String(desc).replace(/\s*\((DEMO|fictício|fictícia)\)/gi, '')) || '—';
+    g.unidade = [...g.unidades].join(' / ');
+    g.soSolto = !g.produtos.length;
+    todos.push(g);
+  }));
+  const totalFat = todos.reduce((t, g) => t + g.valorFaturado, 0);
+  let acum = 0;
+  todos.filter((g) => g.valorFaturado > 0.004).sort((a, b) => b.valorFaturado - a.valorFaturado).forEach((g) => {
+    g.pct = totalFat > 0 ? (g.valorFaturado / totalFat) * 100 : 0;
+    const antes = acum;
+    acum += g.pct;
+    g.pctAcum = acum;
+    g.abc = antes < 80 ? 'A' : antes < 95 ? 'B' : 'C';
+  });
+  /* sugestao de "parecido": mesmo insumo e unidade, mesmos numeros e metade das palavras em comum */
+  porInsumo.forEach((x) => {
+    const gs = [...x.grupos.values()];
+    gs.forEach((g) => {
+      const tg = tokensChaveFD(g.chave);
+      const numG = [...tg].filter((k) => /\d/.test(k)).sort().join(' ');
+      let melhor = null;
+      gs.forEach((o) => {
+        if (o === g || o.soSolto || g.soSolto) return;
+        if (normalizarTexto(o.unidade) !== normalizarTexto(g.unidade)) return;
+        const to = tokensChaveFD(o.chave);
+        if ([...to].filter((k) => /\d/.test(k)).sort().join(' ') !== numG) return;
+        const comum = [...tg].filter((k) => to.has(k)).length;
+        const jac = comum / new Set([...tg, ...to]).size;
+        if (jac >= 0.5 && (!melhor || jac > melhor.jac)) melhor = { g: o, jac };
+      });
+      g.parecido = melhor ? melhor.g : null;
+    });
+  });
+  const ordemIns = insumos.slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+  const lista = ordemIns.map((ins) => ({ ins, grupos: [...(porInsumo.get(ins.id)?.grupos.values() || [])] }));
+  if (porInsumo.has('_sem')) lista.push({ ins: null, grupos: [...porInsumo.get('_sem').grupos.values()] });
+  lista.forEach((x) => x.grupos.sort((a, b) => b.valorFaturado - a.valorFaturado || b.valorContratado - a.valorContratado || a.nome.localeCompare(b.nome, 'pt-BR')));
+  return { lista, todos, totalFat };
+}
+
+/** Junta (a mao) os produtos de um grupo em outro; desfaz com separarGrupoFD. */
+function juntarGruposFD(origem, destino) {
+  origem.produtos.forEach((pr) => { pr.grupoProduto = destino.chave; });
+  destino.produtos.forEach((pr) => { if (!pr.grupoProduto) pr.grupoProduto = destino.chave; });
+  registrarAlteracao();
+  toast.sucesso('Produtos juntados', `"${origem.nome}" agora conta junto com "${destino.nome}". Salve a base para gravar.`);
+}
+function separarGrupoFD(g) {
+  g.produtos.forEach((pr) => { delete pr.grupoProduto; });
+  registrarAlteracao();
+  toast.info('Grupo desfeito', 'Os produtos voltam a ser agrupados automaticamente pelo nome.');
+}
+
+let buscaInsumosFD = '';
+
+function paginaInsumosLista() {
+  const { lista, todos, totalFat } = gruposProdutosFD();
+  const vigente = insumos.reduce((t, i) => t + valorVigente(i), 0);
+  const nDesc = todos.reduce((t, g) => t + g.descricoes.size, 0);
+  const nA = todos.filter((g) => g.abc === 'A').length;
+  const kpis = h('div', { class: 'ctc-grid ctc-grid--4' },
+    criarKpi({ rotulo: 'Insumos', valor: String(insumos.length), sub: `valor vigente ${formatarMoeda(vigente)}` }).elemento,
+    criarKpi({ rotulo: 'Produtos', valor: String(todos.length), sub: nDesc > todos.length ? `${nDesc} descrições juntadas em ${todos.length} produtos` : 'nenhuma descrição repetida' }).elemento,
+    criarKpi({ rotulo: 'Faturado em produtos (NFs)', valor: formatarMoeda(totalFat), sub: `${todos.filter((g) => g.valorFaturado > 0.004).length} produto(s) com faturamento` }).elemento,
+    criarKpi({ rotulo: 'Curva ABC · classe A', valor: `${nA} produto(s)`, sub: 'somam até 80% do valor faturado', destaque: 'neutral' }).elemento);
+
+  const area = h('div', { class: 'ctc-stack' });
+  const busca = h('input', { type: 'search', class: 'ctc-input fd-ins-busca', placeholder: 'Buscar insumo ou produto…', value: buscaInsumosFD });
+  const pinta = () => {
+    const q = normalizarTexto(buscaInsumosFD);
+    area.replaceChildren(...lista.map((x) => blocoInsumoFD(x, q)).filter(Boolean));
+    if (!area.children.length) area.append(h('div', { class: 'ctc-panel ctc-panel__body ctc-text-muted' }, q ? 'Nada encontrado para essa busca.' : 'Nenhum insumo cadastrado ainda.'));
+  };
+  busca.addEventListener('input', () => { buscaInsumosFD = busca.value; pinta(); });
+  pinta();
+  const legenda = h('div', { class: 'ctc-text-xs ctc-text-subtle' },
+    'Qtd. contratada = soma dos produtos nos pedidos; qtd. faturada = soma dos itens das NFs. Descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. ',
+    'Curva ABC pelo valor faturado de todos os produtos: A = até 80% do valor, B = até 95%, C = o resto.');
+  const barra = h('div', { class: 'ctc-toolbar' },
+    botaoFD({ texto: 'Novo insumo', icone: 'mais', variante: 'primary', apenasEdicao: true, classe: 'fd-acao-destaque', onClick: () => abrirModalInsumo() }),
+    botaoFD({ texto: 'Padronizar nomes', icone: 'editar', variante: 'outline', apenasEdicao: true, titulo: 'Deixa os nomes de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
+    h('label', { class: 'fd-ins-barra' }, criarIcone('busca', 16), busca),
+    h('span', { class: 'ctc-spacer' }),
+    botaoFD({ texto: 'Importar', icone: 'upload', variante: 'ghost', apenasEdicao: true, titulo: 'Importar insumos (Excel/CSV)', onClick: importarInsumos }),
+    botaoFD({ texto: 'Exportar Excel', icone: 'download', variante: 'ghost', titulo: 'Insumos, produtos, quantidades e curva ABC', onClick: () => exportarInsumosProdutosFD() }));
+  return [alertaFicticio(), kpis, barra, area, legenda];
+}
+
+const qtdFD = (v) => formatarNumero(v, null, { vazio: '—' });
+
+function blocoInsumoFD({ ins, grupos }, q) {
+  const nomeIns = ins ? ins.nome : 'Sem insumo (pedido sem terceiro/insumo)';
+  const casaIns = !q || normalizarTexto(nomeIns).includes(q);
+  const gs = casaIns ? grupos : grupos.filter((g) => normalizarTexto([g.nome, ...g.descricoes.keys()].join(' ')).includes(q));
+  if (q && !gs.length) return null;
+  const vig = ins ? valorVigente(ins) : 0;
+  const fat = grupos.reduce((t, g) => t + g.valorFaturado, 0);
+  const pct = vig > 0 ? (fat / vig) * 100 : 0;
+  const det = h('details', { class: 'fd-ins' });
+  det.open = true;
+  const nome = ins && podeEditar()
+    ? h('button', { type: 'button', class: 'fd-ins__nome', title: 'Editar insumo', onClick: (e) => { e.preventDefault(); abrirModalInsumo(ins); } }, nomeIns)
+    : h('span', { class: 'fd-ins__nome' }, nomeIns);
+  det.append(h('summary', { class: 'fd-ins__cab' },
+    h('span', { class: 'fd-ins__seta' }, '▸'),
+    h('div', { class: 'fd-ins__tit' }, nome,
+      h('span', { class: 'fd-ins__sub' }, [
+        `${grupos.length} produto(s)`,
+        ins?.quantidade ? `previsto ${qtdFD(ins.quantidade)} ${ins.unidade || ''}`.trim() : null,
+        ins ? `vigente ${formatarMoeda(vig)}` : null,
+      ].filter(Boolean).join(' · '))),
+    h('div', { class: 'fd-ins__val' }, h('small', {}, 'Faturado'), h('strong', {}, formatarMoeda(fat))),
+    ins ? h('div', { class: 'fd-ins__barra', title: `${formatarPercentual(pct)} do valor vigente` },
+      h('span', { style: { width: `${Math.min(100, pct)}%` } }), h('em', {}, formatarPercentual(pct))) : h('div')));
+  if (!gs.length) {
+    det.append(h('div', { class: 'fd-ins__vazio' }, 'Nenhum produto em pedido para este insumo ainda.'));
+    return det;
+  }
+  const linhas = gs.map((g) => {
+    const variacoes = [...g.descricoes.keys()];
+    const pctFat = g.qtdContratada > 0 ? (g.qtdFaturada / g.qtdContratada) * 100 : 0;
+    const medio = g.qtdFaturada > 0 ? g.valorFaturado / g.qtdFaturada : null;
+    const pMin = g.precos.length ? Math.min(...g.precos) : null;
+    const pMax = g.precos.length ? Math.max(...g.precos) : null;
+    const espec = [
+      g.detalhes.size ? [...g.detalhes].join(' · ') : null,
+      g.terceiros.size ? `${[...g.terceiros].join(', ')}` : null,
+      g.pedidos.size ? `${g.pedidos.size} pedido(s)` : null,
+      pMin != null && pMax - pMin > 0.005 ? `preço de ${formatarMoeda(pMin)} a ${formatarMoeda(pMax)}` : null,
+    ].filter(Boolean).join(' · ');
+    const acao = !podeEditar() || g.soSolto ? null
+      : g.manual ? h('button', { type: 'button', class: 'fd-ins__acao', title: 'Desfaz a junção feita à mão', onClick: () => separarGrupoFD(g) }, 'Separar')
+        : g.parecido ? h('button', { type: 'button', class: 'fd-ins__acao fd-ins__acao--sug', title: `Parece ser o mesmo produto que "${g.parecido.nome}". Clique para contar junto.`, onClick: () => juntarGruposFD(g, g.parecido) }, `Juntar com “${g.parecido.nome.length > 26 ? `${g.parecido.nome.slice(0, 25)}…` : g.parecido.nome}”`)
+          : null;
+    return h('tr', {},
+      h('td', { class: 'fd-ins__prod' },
+        h('div', { class: 'fd-ins__pnome' }, g.nome,
+          variacoes.length > 1 ? h('span', { class: 'fd-ins__var', title: `Descrições juntadas:\n${variacoes.join('\n')}` }, `${variacoes.length} descrições`) : null,
+          g.manual ? h('span', { class: 'fd-ins__var fd-ins__var--man', title: 'Juntado à mão' }, 'juntado') : null,
+          g.soSolto ? h('span', { class: 'fd-ins__var fd-ins__var--solto', title: 'Item da NF sem produto no pedido' }, 'sem pedido') : null),
+        espec ? h('div', { class: 'fd-ins__esp' }, espec) : null),
+      h('td', { class: 'ctc-col--center' }, g.unidade || '—'),
+      h('td', { class: 'ctc-col--num' }, g.soSolto ? '—' : qtdFD(g.qtdContratada)),
+      h('td', { class: 'ctc-col--num fd-ins__forte' }, qtdFD(g.qtdFaturada)),
+      h('td', { class: classes('ctc-col--num', !g.soSolto && g.qtdContratada - g.qtdFaturada < -0.0005 && 'fd-ins__neg') }, g.soSolto ? '—' : qtdFD(g.qtdContratada - g.qtdFaturada)),
+      h('td', {}, g.soSolto ? '' : h('div', { class: 'fd-ins__mini' }, h('span', { style: { width: `${Math.min(100, pctFat)}%` } }), h('em', {}, formatarPercentual(pctFat)))),
+      h('td', { class: 'ctc-col--num' }, medio == null ? '—' : formatarMoeda(medio)),
+      h('td', { class: 'ctc-col--num fd-ins__forte' }, formatarMoeda(g.valorFaturado)),
+      h('td', { class: 'ctc-col--center' }, g.abc ? h('span', { class: `fd-abc fd-abc--${g.abc}`, title: `${formatarPercentual(g.pct)} do faturado · acumulado ${formatarPercentual(g.pctAcum)}` }, g.abc) : h('span', { class: 'ctc-text-subtle' }, '—')),
+      h('td', {}, acao));
+  });
+  det.append(h('div', { class: 'ctc-table-wrap ctc-table-wrap--auto' }, h('table', { class: 'ctc-table ctc-table--compact fd-ins__tab' },
+    h('thead', {}, h('tr', {},
+      h('th', {}, 'Produto e especificação'), h('th', { class: 'ctc-col--center' }, 'Un.'), h('th', { class: 'ctc-col--num' }, 'Qtd. contratada'),
+      h('th', { class: 'ctc-col--num' }, 'Qtd. faturada'), h('th', { class: 'ctc-col--num' }, 'Saldo'), h('th', {}, '% faturado'),
+      h('th', { class: 'ctc-col--num' }, 'Preço médio'), h('th', { class: 'ctc-col--num' }, 'Valor faturado'), h('th', { class: 'ctc-col--center', title: 'Curva ABC pelo valor faturado' }, 'ABC'), h('th', {}, ''))),
+    h('tbody', {}, linhas))));
+  return det;
+}
+
+/** Excel da tela Insumos: um produto (grupo) por linha, com % e acumulado da curva ABC. */
+async function exportarInsumosProdutosFD() {
+  const { lista } = gruposProdutosFD();
+  const linhas = [];
+  lista.forEach(({ ins, grupos }) => grupos.forEach((g) => linhas.push({
+    Insumo: ins ? ins.nome : '—', Produto: g.nome, Unidade: g.unidade || '', 'Descrições juntadas': [...g.descricoes.keys()].join(' | '),
+    Especificação: [...g.detalhes].join(' | '), Terceiros: [...g.terceiros].join(', '), Pedidos: [...g.pedidos].join(', '),
+    'Qtd. contratada': g.soSolto ? null : g.qtdContratada, 'Qtd. faturada': g.qtdFaturada, 'Saldo qtd.': g.soSolto ? null : g.qtdContratada - g.qtdFaturada,
+    'Preço médio (R$)': g.qtdFaturada > 0 ? g.valorFaturado / g.qtdFaturada : null, 'Valor contratado (R$)': g.valorContratado, 'Valor faturado (R$)': g.valorFaturado,
+    '% do faturado': g.pct ?? null, '% acumulado': g.pctAcum ?? null, 'Curva ABC': g.abc || '',
+  })));
+  const cabecalho = Object.keys(linhas[0] || { Insumo: '' });
+  await exportarPlanilha(`Insumos e produtos — ${obra.nome || 'obra'}`, [{
+    nome: 'Insumos e produtos', cabecalho, linhas: linhas.map((l) => cabecalho.map((c) => l[c])),
+    descricao: 'Produtos de cada insumo (descrições parecidas juntadas), quantidades contratadas e faturadas e curva ABC pelo valor faturado.',
+  }]);
+}
+
+/** Padronizar nomes: previa (antes -> depois) de insumos e produtos; aplica so os marcados. */
+function abrirPadronizarNomesFD() {
+  const mudancas = [
+    ...insumos.map((o) => ({ tipo: 'Insumo', obj: o, campo: 'nome' })),
+    ...produtos.map((o) => ({ tipo: 'Produto', obj: o, campo: 'descricao' })),
+  ].map((m) => ({ ...m, antes: m.obj[m.campo] || '', depois: padronizarNomeFD(m.obj[m.campo]), marcado: true }))
+    .filter((m) => m.antes && m.depois !== m.antes);
+  if (!mudancas.length) { toast.sucesso('Nomes já padronizados', 'Todos os insumos e produtos já estão no padrão.'); return; }
+  const contador = h('span', { class: 'ctc-text-sm ctc-text-muted' });
+  const atualizar = () => { contador.textContent = `${mudancas.filter((m) => m.marcado).length} de ${mudancas.length} nome(s) marcados`; };
+  const tabela = h('table', { class: 'ctc-table ctc-table--compact' },
+    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Tipo'), h('th', {}, 'Hoje'), h('th', {}, 'Fica'))),
+    h('tbody', {}, mudancas.map((m) => {
+      const cx = h('input', { type: 'checkbox', checked: true, onChange: (e) => { m.marcado = e.target.checked; atualizar(); } });
+      return h('tr', {}, h('td', {}, cx), h('td', {}, m.tipo), h('td', { class: 'ctc-text-muted' }, m.antes), h('td', { class: 'ctc-text-strong' }, m.depois));
+    })));
+  atualizar();
+  const modal = criarModal({
+    titulo: 'Padronizar nomes', tamanho: 'lg', destruirAoFechar: true,
+    conteudo: h('div', { class: 'ctc-stack' },
+      criarAlerta({ tipo: 'info', mensagem: 'Padrão: Primeira Letra Maiúscula em cada palavra; de/da/do/com/para em minúsculas; siglas (CA, PEAD, DN, NBR…) e códigos com número (CA50, Q-138) em maiúsculas; unidades na grafia certa (mm, kg, m³, MPa). Desmarque o que não quiser mudar.' }),
+      contador, h('div', { class: 'ctc-table-wrap ctc-table-wrap--auto', style: { maxHeight: '55vh' } }, tabela)),
+    acoes: [
+      { texto: 'Cancelar', variante: 'outline' },
+      {
+        texto: 'Aplicar', variante: 'primary', onClick: () => {
+          const ok = mudancas.filter((m) => m.marcado);
+          if (!ok.length) return false;
+          ok.forEach((m) => {
+            if (m.tipo === 'Insumo' && filtroBase.insumo === m.antes) filtroBase.insumo = m.depois;
+            m.obj[m.campo] = m.depois;
+          });
+          registrarAlteracao();
+          toast.sucesso('Nomes padronizados', `${ok.length} nome(s) ajustado(s). Salve a base para gravar.`);
+          return true;
+        },
+      },
+    ],
+  });
+  modal.abrir();
+}
 /* ---- Projecao por BM (insumos x BMs) ---- */
 
 let abaInsumos = 'lista';
 
 function irParaProjecao() {
   abaInsumos = 'projecao';
-  if (appAtual) appAtual.navegar('insumos');
+  if (appAtual) appAtual.navegar('medicao');
 }
 
 /**
@@ -19206,7 +19579,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.141.0';
+const VERSAO_FD = '1.142.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -19375,7 +19748,9 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
             { id: 'visao', texto: 'Visão gerencial', emoji: '📊' },
             { id: 'pedidos', texto: 'Pedidos e produtos', emoji: '🧾' },
             { id: 'base', texto: 'Lançamento de notas', emoji: '🗂️' },
-            { id: 'insumos', texto: 'Insumos', emoji: '💰' },
+            { id: 'insumos', texto: 'Insumos', emoji: '📦' },
+            /* v1.142: a antiga tela Insumos (painel do mês + Projeção por BM) virou Boletim de medição */
+            { id: 'medicao', texto: 'Boletim de medição', emoji: '📅' },
           ],
         },
         {
@@ -19410,13 +19785,9 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
     paginas: {
       obra: { titulo: 'Obra e aditivos', caminho: ['Configurações'], render: paginaObra },
       insumos: {
-        titulo: 'Insumos', caminho: ['Principal'], render: paginaInsumos,
-        acoes: [
-          { texto: 'Importar', icone: 'upload', variante: 'ghost', tamanho: 'sm', apenasEdicao: true, titulo: 'Importar insumos (Excel/CSV)', onClick: importarInsumos },
-          { texto: 'Exportar', icone: 'download', variante: 'ghost', tamanho: 'sm', titulo: 'Exportar insumos (Excel)', onClick: () => exportarInsumos() },
-          { texto: 'Novo insumo', icone: 'mais', variante: 'primary', apenasEdicao: true, onClick: () => abrirModalInsumo() },
-        ],
+        titulo: 'Insumos — produtos e quantidades', caminho: ['Principal'], render: paginaInsumosLista,
       },
+      medicao: { titulo: 'Boletim de medição — previsto x realizado por BM', caminho: ['Principal'], render: paginaMedicao },
       /* v1.82: sem titulo/caminho no topo (o nome da pagina ja aparece no cabecalho) */
       /* v1.84: a antiga Visao geral passa a ser o Dashboard (tela principal); o Dashboard FD antigo saiu */
       visao: { titulo: '', nomeCurto: 'Visão gerencial', render: paginaVisaoGeral },
@@ -19450,7 +19821,7 @@ function abrirAplicativo({ perfil, usuario, base, nomeArquivo }) {
 
   /* v1.75: nome da pagina aberta ao lado do titulo, como no Controle de Custos */
   const NOME_PAGINA = {
-    visao: 'Visão gerencial', pedidos: 'Pedidos e produtos', base: 'Lançamento de notas', insumos: 'Insumos',
+    visao: 'Visão gerencial', pedidos: 'Pedidos e produtos', base: 'Lançamento de notas', insumos: 'Insumos', medicao: 'Boletim de medição',
     importar: 'Importar / Exportar', obra: 'Obra e aditivos', aliquotas: 'Tabela ICMS / DIFAL',
   };
   const chipPagina = h('span', { class: 'fd-hdr-pagina' });
@@ -20002,7 +20373,7 @@ function assistMsgFD(html, quem) {
   box.scrollTop = box.scrollHeight;
   return m;
 }
-const NOME_TELA_FD = { visao: 'Visão gerencial', pedidos: 'Pedidos e produtos', base: 'Lançamento de notas', insumos: 'Insumos', importar: 'Importar / Exportar', obra: 'Obra e aditivos', aliquotas: 'Tabela ICMS / DIFAL' };
+const NOME_TELA_FD = { visao: 'Visão gerencial', pedidos: 'Pedidos e produtos', base: 'Lançamento de notas', insumos: 'Insumos', medicao: 'Boletim de medição', importar: 'Importar / Exportar', obra: 'Obra e aditivos', aliquotas: 'Tabela ICMS / DIFAL' };
 /** ha passo a passo pronto, ou o botao tem como ser localizado na tela */
 function temMostrarNaTela(tour) {
   if (!tour) return false;
@@ -20266,16 +20637,16 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', janela: true, antes: J_INSUMO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o insumo. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.' },
   ] },
   insumos: { t: 'Tela Insumos', passos: [
-    { pagina: 'insumos', sel: SEL('.ctc-main .ctc-table-wrap'), tit: 'Projeção por BM', txt: 'A tela Insumos mostra a grade do previsto de cada insumo por BM (base da Tendência). Valores, pedidos e consumo de cada insumo ficam no Dashboard, na Visão geral; para editar ou excluir um insumo, clique no nome dele lá.' },
-    { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total).' },
-    { pagina: 'insumos', sel: BT('Importar', ACOES_PAG), edicao: true, tit: '⬆ Importar', txt: 'Importa os insumos de uma planilha Excel/CSV.' },
-    { pagina: 'insumos', sel: BT('Exportar', ACOES_PAG), tit: '⬇ Exportar', txt: 'Baixa a lista de insumos em Excel.' },
+    { pagina: 'insumos', sel: SEL('.ctc-main .fd-ins'), tit: 'Insumos e produtos', txt: 'Cada insumo mostra os produtos já contratados e faturados, com quantidades, preço médio e a <b>curva ABC</b>. Descrições parecidas (maiúsculas, abreviações) contam como um produto só; passe o mouse em "descrições" para ver quais foram juntadas.' },
+    { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total). Para editar ou excluir, clique no nome do insumo.' },
+    { pagina: 'insumos', sel: BT('Padronizar nomes'), edicao: true, tit: 'Padronizar nomes', txt: 'Deixa os nomes de insumos e produtos no mesmo padrão. Mostra a prévia (hoje → fica) antes de aplicar.' },
+    { pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main'), tit: '⬇ Exportar Excel', txt: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.' },
   ] },
   projecao: { t: 'Projeção por BM', passos: [
-    { pagina: 'insumos', sel: SEL(`.ctc-main .ctc-table-wrap`), tit: 'Grade de previsto', txt: 'Uma linha por insumo e uma coluna por BM. Digite o previsto de cada BM; o total deve fechar com o valor do insumo.' },
-    { pagina: 'insumos', sel: BT('Redistribuir diferenças', '.ctc-main'), edicao: true, tit: 'Redistribuir diferenças', txt: 'Nos BMs já fechados o previsto passa a ser o real; a diferença é espalhada nos BMs seguintes (você escolhe como e vê a prévia antes de aplicar).' },
-    { pagina: 'insumos', sel: BT('Importar', '.ctc-main'), edicao: true, tit: 'Importar grade', txt: 'Importa a projeção de uma planilha Excel/CSV.' },
-    { pagina: 'insumos', sel: BT('Exportar', '.ctc-main'), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
+    { pagina: 'medicao', sel: SEL(`.ctc-main .ctc-table-wrap`), tit: 'Grade de previsto', txt: 'Uma linha por insumo e uma coluna por BM. Digite o previsto de cada BM; o total deve fechar com o valor do insumo.' },
+    { pagina: 'medicao', sel: BT('Redistribuir diferenças', '.ctc-main'), edicao: true, tit: 'Redistribuir diferenças', txt: 'Nos BMs já fechados o previsto passa a ser o real; a diferença é espalhada nos BMs seguintes (você escolhe como e vê a prévia antes de aplicar).' },
+    { pagina: 'medicao', sel: BT('Importar', '.ctc-main'), edicao: true, tit: 'Importar grade', txt: 'Importa a projeção de uma planilha Excel/CSV.' },
+    { pagina: 'medicao', sel: BT('Exportar', '.ctc-main'), tit: 'Exportar grade', txt: 'Baixa a grade em Excel.' },
   ] },
   terceiro_novo: { t: 'Cadastrar um terceiro (fornecedor)', passos: [
     { pagina: 'base', sel: BT('Novo lançamento'), edicao: true, tit: '➕ Novo lançamento › Novo terceiro', txt: 'No <b>Lançamento de notas</b>, clique em <b>Novo lançamento</b> e escolha <b>Novo terceiro</b>.' },
@@ -20434,11 +20805,13 @@ const AJUDA_FD = {
   exportar_tudo: { grupo: 'Importar / Exportar', t: 'Exportar tudo', p: 'exportar tudo planilha completa excel', f: 'Gera a planilha completa: obra, aditivos, insumos, terceiros, pedidos, NFs e boletos (no mesmo formato aceito pela importação).', onde: 'Controlador › Exportar.', janela: true, antes: [J_CONTROLADOR, AC.aba('Exportar', 'modal')], sel: BT('Exportar tudo', 'modal') },
   /* Tendencia */
   /* Insumos */
-  novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, no topo.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
-  importar_insumos: { grupo: 'Insumos', t: 'Importar (Insumos)', p: 'importar insumos planilha excel csv', f: 'Importa os insumos de uma planilha Excel/CSV (nada é gravado antes da confirmação).', onde: 'Insumos, no topo.', edicao: true, pagina: 'insumos', sel: BT('Importar', ACOES_PAG) },
-  exportar_insumos: { grupo: 'Insumos', t: 'Exportar (Insumos)', p: 'exportar insumos excel', f: 'Baixa a lista de insumos em Excel.', onde: 'Insumos, no topo.', pagina: 'insumos', sel: BT('Exportar', ACOES_PAG) },
-  projecao_bm: { grupo: 'Insumos', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .ctc-table-wrap'), tour: 'projecao' },
-  redistribuir: { grupo: 'Insumos', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Insumos › Projeção por BM.', edicao: true, pagina: 'insumos', sel: BT('Redistribuir diferenças', '.ctc-main') },
+  novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
+  importar_insumos: { grupo: 'Insumos', t: 'Importar (Insumos)', p: 'importar insumos planilha excel csv', f: 'Importa os insumos de uma planilha Excel/CSV (nada é gravado antes da confirmação).', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Importar', '.ctc-main') },
+  exportar_insumos: { grupo: 'Insumos', t: 'Exportar Excel (Insumos)', p: 'exportar insumos produtos excel curva abc', f: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.', onde: 'Insumos, na barra de botões.', pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main') },
+  padronizar_nomes: { grupo: 'Insumos', t: 'Padronizar nomes', p: 'padronizar nomes maiusculas minusculas padrao insumos produtos', f: 'Deixa os nomes de insumos e produtos no mesmo padrão: Primeira Letra Maiúscula, siglas (CA, PEAD, DN) e códigos com número (CA50) em maiúsculas e unidades na grafia certa (mm, kg, m³). Mostra a prévia antes; você desmarca o que não quiser mudar.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Padronizar nomes') },
+  curva_abc: { grupo: 'Insumos', t: 'Produtos juntados e curva ABC', p: 'curva abc produtos iguais parecidos juntar separar quantidade faturada', f: 'Na tela Insumos, descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. Quando dois produtos parecem iguais mas têm nomes diferentes, aparece o botão <b>Juntar com…</b>; <b>Separar</b> desfaz. A coluna ABC classifica os produtos pelo valor faturado: A = até 80% do valor, B = até 95%, C = o resto.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .fd-ins') },
+  projecao_bm: { grupo: 'Boletim de medição', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Tela Boletim de medição.', pagina: 'medicao', sel: SEL('.ctc-main .ctc-table-wrap'), tour: 'projecao' },
+  redistribuir: { grupo: 'Boletim de medição', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Boletim de medição › Projeção por BM.', edicao: true, pagina: 'medicao', sel: BT('Redistribuir diferenças', '.ctc-main') },
   /* Pedidos e produtos */
   mostrar_produtos: { grupo: 'Pedidos e produtos', t: 'Mostrar produtos', p: 'mostrar produtos abrir todos', f: 'Abre os produtos de todos os pedidos.', onde: 'Pedidos e produtos, barra de cima.', pagina: 'pedidos', sel: BT('Mostrar produtos') },
   so_pedidos: { grupo: 'Pedidos e produtos', t: 'Só pedidos', p: 'so pedidos recolher produtos', f: 'Recolhe os produtos, mostrando só os pedidos.', onde: 'Pedidos e produtos, barra de cima.', pagina: 'pedidos', sel: BT('Só pedidos') },
@@ -20505,8 +20878,8 @@ const ASSIST_TAREFAS_FD = [
   { t: 'Como ler o Dashboard', p: 'dashboard ler entender graficos pizza arvore tela principal', passos: ['A pizza da esquerda mostra o <b>total dos insumos</b>: consumido (NFs) e saldo.', 'A da direita mostra os <b>pedidos</b>: consumido e saldo a faturar.', 'Embaixo, a <b>árvore</b> começa fechada no insumo: clique para ver os fornecedores e depois os pedidos.', 'Cada nível mostra total, consumido, saldo e a barra de avanço.'], pagina: 'visao', tour: 'dashboard', aj: 'arvore' },
   { t: 'Ver os itens e as NFs de um pedido (Composição)', p: 'ver itens nfs pedido composicao detalhe aco bitola quantidade', passos: ['No <b>Dashboard</b>, abra o insumo e o fornecedor.', 'Na linha do pedido, clique em <b>📄 Composição</b>.', 'Aba <b>Itens do pedido</b>: quantidade e valor total, consumido e saldo de cada item.', 'Aba <b>Notas fiscais</b>: as NFs do pedido.'], pagina: 'visao', tour: 'composicao', aj: 'composicao' },
   { t: 'Cadastrar um insumo', p: 'cadastrar incluir novo insumo atividade valor total', passos: ['Abra <b>☰ Menu › Insumos</b>.', 'Clique em <b>➕ Novo insumo</b>.', 'Informe o <b>nome</b> e o <b>valor total</b>.', 'Clique em <b>Salvar</b>.'], pagina: 'insumos', tour: 'insumo_novo', aj: 'novo_insumo' },
-  { t: 'Editar ou excluir um insumo', p: 'editar alterar excluir insumo valor nome', passos: ['No <b>Dashboard</b>, na Visão geral, clique no <b>nome do insumo</b>.', 'Altere e clique em <b>Salvar</b>, ou use <b>Excluir</b>.', 'Um insumo com terceiros ligados não pode ser excluído.'], pagina: 'insumos', tour: 'insumos' },
-  { t: 'Montar ou ajustar a Projeção por BM', p: 'projecao bm previsto grade boletim medicao ajustar distribuir', passos: ['Abra <b>Insumos › Projeção por BM</b>.', 'Digite o previsto de cada BM em cada insumo (o total deve fechar com o valor do insumo).', 'Nos BMs já fechados, use <b>Redistribuir diferenças</b> para igualar ao real e espalhar a diferença.', 'Também dá para <b>Importar</b> e <b>Exportar</b> a grade.'], pagina: 'insumos', tour: 'projecao', aj: 'projecao_bm' },
+  { t: 'Editar ou excluir um insumo', p: 'editar alterar excluir insumo valor nome', passos: ['Na tela <b>Insumos</b> (ou no Dashboard, na Visão geral), clique no <b>nome do insumo</b>.', 'Altere e clique em <b>Salvar</b>, ou use <b>Excluir</b>.', 'Um insumo com terceiros ligados não pode ser excluído.'], pagina: 'insumos', tour: 'insumos' },
+  { t: 'Montar ou ajustar a Projeção por BM', p: 'projecao bm previsto grade boletim medicao ajustar distribuir', passos: ['Abra <b>☰ Menu › Boletim de medição</b>.', 'Digite o previsto de cada BM em cada insumo (o total deve fechar com o valor do insumo).', 'Nos BMs já fechados, use <b>Redistribuir diferenças</b> para igualar ao real e espalhar a diferença.', 'Também dá para <b>Importar</b> e <b>Exportar</b> a grade.'], pagina: 'medicao', tour: 'projecao', aj: 'projecao_bm' },
   { t: 'Cadastrar um terceiro (fornecedor)', p: 'cadastrar incluir novo terceiro fornecedor empresa cnpj', passos: ['Abra o <b>Lançamento de notas</b> e clique em <b>➕ Novo terceiro</b>.', 'Escolha o <b>insumo</b> e informe o <b>nome</b>, o <b>CNPJ</b> e a <b>UF do emissor</b> (ou use <b>Preencher de arquivo</b>).', 'Clique em <b>Salvar</b>.'], pagina: 'base', tour: 'terceiro_novo', aj: 'novo_terceiro' },
   { t: 'Editar um terceiro', p: 'editar alterar terceiro fornecedor cnpj uf', passos: ['No <b>Dashboard</b>, abra o insumo e clique no <b>nome do fornecedor</b>.', 'Altere os dados e clique em <b>Salvar</b>.'], pagina: 'visao' },
   { t: 'Cadastrar um pedido de compra', p: 'cadastrar incluir novo pedido compra oc numero', passos: ['No <b>Lançamento de notas</b>, clique em <b>➕ Novo pedido</b> (ou no <b>+ Pedido</b> do terceiro em Pedidos e produtos).', 'Escolha o <b>terceiro</b>, informe o <b>número</b> e a <b>data</b>.', 'Escolha o <b>REIDI</b> e confira as <b>UFs</b> e o <b>DIFAL</b>.', 'Clique em <b>Cadastrar e lançar produtos</b> e inclua os <b>produtos</b>.'], pagina: 'base', tour: 'pedido_novo', aj: 'novo_pedido' },
