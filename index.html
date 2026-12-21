@@ -9276,7 +9276,15 @@ function sincronizarReidiNotas() {
   });
 }
 
+/** v1.143: unidades sempre no padrao (t, TO, ton -> t; M3 -> m³; und -> un...) a cada alteracao feita no app. */
+function padronizarUnidadesBaseFD() {
+  const aj = (o) => { if (o && o.unidade) { const u = padronizarUnidadeFD(o.unidade); if (u !== o.unidade) o.unidade = u; } };
+  insumos.forEach(aj);
+  produtos.forEach(aj);
+  notas.forEach((nf) => (nf.itensSemVinculo || []).forEach(aj));
+}
 function registrarAlteracao() {
+  padronizarUnidadesBaseFD();
   sincronizarValoresPedidos();
   normalizarProjecoes();
   sessao.marcarAlteracao();
@@ -9801,22 +9809,57 @@ const SIGLAS_NOME_FD = new Set(['ca', 'pead', 'pebd', 'hdpe', 'pvc', 'pp', 'pe',
   'epp', 'rt', 'ch', 'cpv', 'ari', 'rs', 'bsp', 'npt', 'ppr', 'pex', 'abs', 'inox', 'tp', 'tq', 'ac', 'dc', 'hp', 'cv', 'kva', 'sdr', 'cdi', 'ip']);
 /** Palavras que ficam minusculas no meio do nome. */
 const MINUSCULAS_NOME_FD = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'um', 'uma', 'pelo', 'pela', 'com', 'sem', 'para', 'por', 'a', 'o', 'as', 'os', 'ou', 'x', 'p/', 'c/', 's/', 'fck', 'fct']);
-/** Unidades na grafia certa (chave sem acento/minuscula). */
-const UNIDADES_NOME_FD = { mm: 'mm', cm: 'cm', m: 'm', km: 'km', kg: 'kg', g: 'g', t: 't', ton: 't', l: 'L', lt: 'L', ml: 'mL', m2: 'm²', 'm²': 'm²', m3: 'm³', 'm³': 'm³', mpa: 'MPa', kn: 'kN', kgf: 'kgf', pol: 'pol', w: 'W', kw: 'kW', v: 'V', kv: 'kV', kva: 'kVA', a: 'A', un: 'un', pc: 'pç', 'pç': 'pç', cx: 'cx', vb: 'vb', h: 'h', mes: 'mês', 'mês': 'mês' };
+/** Unidades na grafia certa (chave sem acento/minuscula), usadas logo depois de um numero no nome. */
+const UNIDADES_NOME_FD = { mm: 'mm', cm: 'cm', m: 'm', km: 'km', kg: 'kg', kgs: 'kg', g: 'g', t: 't', to: 't', ton: 't', tons: 't', tn: 't', l: 'L', lt: 'L', lts: 'L', ml: 'mL', m2: 'm²', 'm²': 'm²', m3: 'm³', 'm³': 'm³', mpa: 'MPa', kn: 'kN', kgf: 'kgf', pol: 'pol', w: 'W', kw: 'kW', v: 'V', kv: 'kV', kva: 'kVA' };
+const RE_NUM_UNIDADE_FD = /(\d)\s*(mm|cm|km|kgf|kgs|kg|g|tons|ton|tn|to|t|lts|lt|l|ml|m2|m²|m3|m³|mpa|kn|pol|kva|kv|kw|w|v|m)(?![a-z\d²³])/gi;
 
-/** Uma palavra do nome no padrao (sigla, unidade, numero com unidade ou Primeira maiuscula). */
-function palavraPadraoFD(palavra, primeira) {
+/**
+ * v1.143: unidade padronizada (t, TO, ton, tonelada -> t; m3, M3, mt3 -> m³; und, unid -> un...).
+ * Desconhecida: fica como esta, so sem espacos sobrando.
+ */
+const SINONIMOS_UNIDADE_FD = {
+  t: ['t', 'to', 'ton', 'tons', 'tn', 'tonelada', 'toneladas', 'tonelada(s)', 'ton.'],
+  kg: ['kg', 'kgs', 'kg.', 'quilo', 'quilos', 'quilograma', 'quilogramas'],
+  g: ['g', 'gr', 'grs', 'grama', 'gramas'],
+  'm³': ['m3', 'm³', 'mt3', 'mts3', 'm^3', 'm 3', 'metro cubico', 'metros cubicos'],
+  'm²': ['m2', 'm²', 'mt2', 'mts2', 'm^2', 'm 2', 'metro quadrado', 'metros quadrados'],
+  m: ['m', 'mt', 'mts', 'metro', 'metros', 'm.'],
+  km: ['km', 'quilometro', 'quilometros'],
+  un: ['un', 'und', 'unid', 'unid.', 'un.', 'unidade', 'unidades', 'u', 'ud'],
+  'pç': ['pc', 'pç', 'pc.', 'pç.', 'pca', 'peca', 'peça', 'pecas', 'peças', 'pcs'],
+  L: ['l', 'lt', 'lts', 'litro', 'litros'],
+  cx: ['cx', 'cx.', 'caixa', 'caixas'],
+  sc: ['sc', 'sc.', 'saco', 'sacos'],
+  gl: ['gl', 'galao', 'galão', 'galoes', 'galões'],
+  rl: ['rl', 'rolo', 'rolos'],
+  br: ['br', 'barra', 'barras'],
+  vb: ['vb', 'verba', 'verbas'],
+  h: ['h', 'hr', 'hrs', 'hs', 'hora', 'horas'],
+  'mês': ['mes', 'mês', 'meses'],
+  dia: ['dia', 'dias', 'd'],
+  jg: ['jg', 'jogo', 'jogos'],
+  cj: ['cj', 'conj', 'conj.', 'conjunto', 'conjuntos'],
+  par: ['par', 'pares'],
+  kit: ['kit', 'kits'],
+};
+const MAPA_UNIDADE_FD = new Map(Object.entries(SINONIMOS_UNIDADE_FD).flatMap(([c, l]) => l.map((s) => [normalizarTexto(s), c])));
+function padronizarUnidadeFD(u) {
+  const limpo = String(u ?? '').replace(/\s+/g, ' ').trim();
+  if (!limpo) return limpo;
+  return MAPA_UNIDADE_FD.get(normalizarTexto(limpo)) || limpo;
+}
+
+/** Uma palavra do nome no padrao (sigla, unidade apos numero, codigo com numero ou Primeira maiuscula). */
+function palavraPadraoFD(palavra, primeira, anterior) {
   const m = palavra.match(/^([("'[]*)(.*?)([)"'\].,;:]*)$/);
   const [, ini, miolo, fim] = m || ['', '', palavra, ''];
   if (!miolo) return palavra;
   const baixo = miolo.toLowerCase();
   const chave = normalizarTexto(miolo);
   let r;
-  const numUn = miolo.match(/^(\d+(?:[.,]\d+)?)(mm|cm|km|kg|kgf|g|t|ton|l|lt|ml|m2|m²|m3|m³|m|mpa|kn|pol|w|kw|kv|kva|v|a|h)$/i);
-  if (numUn) r = numUn[1] + UNIDADES_NOME_FD[numUn[2].toLowerCase()];
-  else if (/^\d/.test(miolo) && /^[\d.,/x×-]+$/i.test(miolo)) r = baixo;                       /* 12x8, 3/4, 1.200 */
-  else if (UNIDADES_NOME_FD[chave] && !primeira && miolo.length <= 3) r = UNIDADES_NOME_FD[chave];
-  else if (/\d/.test(miolo) && /[a-z]/i.test(miolo)) r = miolo.toUpperCase().replace(/(\d)(MM|CM|M|KG|MPA)$/, (s, d, u) => d + UNIDADES_NOME_FD[u.toLowerCase()]); /* CA50, Q-138, DN300, S10 */
+  if (/^\d/.test(miolo) && /^[\d.,/x×-]+$/i.test(miolo)) r = baixo;                                  /* 12, 12x8, 3/4, 1.200 */
+  else if (!primeira && /\d$/.test(anterior || '') && UNIDADES_NOME_FD[baixo]) r = UNIDADES_NOME_FD[baixo];  /* 10 mm, 30 MPa, 2 t */
+  else if (/\d/.test(miolo) && /[a-z]/i.test(miolo)) r = miolo.toUpperCase();                        /* CA-50, Q-138, S10 */
   else if (SIGLAS_NOME_FD.has(chave)) r = miolo.toUpperCase();
   else if (!primeira && MINUSCULAS_NOME_FD.has(baixo)) r = baixo;
   else if (miolo === miolo.toUpperCase() && miolo.length >= 2 && miolo.length <= 4 && !/[aeiouáéíóúâêôãõ]/i.test(miolo)) r = miolo; /* RT, CPV, PC */
@@ -9824,26 +9867,36 @@ function palavraPadraoFD(palavra, primeira) {
   return ini + r + fim;
 }
 
-/** Nome no padrao: espacos limpos, siglas em maiusculas, unidades certas e Primeira Maiuscula em cada palavra. */
+/**
+ * Nome no padrao: espacos limpos; codigos sempre do mesmo jeito (CA50/CA 50 -> CA-50, DN300 -> DN 300,
+ * fck30 -> fck 30, Q138 -> Q-138); numero e unidade separados por espaco (10mm -> 10 mm, 12 TO -> 12 t);
+ * siglas em maiusculas e Primeira Maiuscula nas demais palavras.
+ */
 function padronizarNomeFD(texto) {
-  const limpo = String(texto ?? '').replace(/\s+/g, ' ').trim();
-  if (!limpo) return limpo;
-  return limpo.split(' ').map((p, i) => palavraPadraoFD(p, i === 0)).join(' ');
+  let s = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  if (!s) return s;
+  s = s.replace(/\bCA\s*-?\s*(\d{2})\b/gi, 'CA-$1')
+    .replace(/\b(DN|PN|SDR)\s*-?\s*(\d)/gi, (x, c, d) => `${c.toUpperCase()} ${d}`)
+    .replace(/\bfck\s*[=:]?\s*(\d)/gi, 'fck $1')
+    .replace(/\bQ\s*-?\s*(\d{2,3})\b/gi, 'Q-$1')
+    .replace(/\bCP\s*-?\s*(II|III|IV|V)\b/gi, (x, r) => `CP ${r.toUpperCase()}`)
+    .replace(RE_NUM_UNIDADE_FD, (x, d, u) => `${d} ${UNIDADES_NOME_FD[u.toLowerCase()] || u}`)
+    .replace(/\s+/g, ' ').trim();
+  const partes = s.split(' ');
+  return partes.map((p, i) => palavraPadraoFD(p, i === 0, partes[i - 1])).join(' ');
 }
 
-/** Chave para juntar produtos iguais escritos de jeitos diferentes. */
+/** Chave para juntar produtos iguais escritos de jeitos diferentes (mesmo padrao de nome e de unidade). */
 function chaveProdutoFD(descricao, unidade) {
-  let t = normalizarTexto(descricao)
+  const t = normalizarTexto(padronizarNomeFD(descricao))
     .replace(/\((demo|ficticio|ficticia)\)/g, ' ')
     .replace(/\bvergalhao\b|\bverg\b/g, 'vergalhao')
     .replace(/\brt\b/g, 'barra reta').replace(/\bbr\b/g, 'barra')
-    .replace(/\b(ca|dn|pn|q|cp|s|sdr|fck)\s*-?\s*(\d)/g, '$1$2')
-    .replace(/(\d)\s*(mm|cm|kg|mpa|m2|m3|m²|m³|pol|t|m)\b/g, '$1$2')
     .replace(/m²/g, 'm2').replace(/m³/g, 'm3')
     .replace(/(\d),(\d)/g, '$1.$2');
   const fora = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'com', 'para', 'p', 'c', 'tipo', 'fornecimento', 'material', 'ref', 'referencia']);
   const toks = [...new Set(t.split(/[^a-z0-9.]+/).filter((x) => x && !fora.has(x)))].sort();
-  return `${toks.join(' ')}|${normalizarTexto(unidade).replace('³', '3').replace('²', '2')}`;
+  return `${toks.join(' ')}|${normalizarTexto(padronizarUnidadeFD(unidade))}`;
 }
 const tokensChaveFD = (chave) => new Set(String(chave).split('|')[0].split(' ').filter(Boolean));
 
@@ -9869,7 +9922,7 @@ function gruposProdutosFD() {
     g.produtos.push(pr);
     g.descricoes.set(pr.descricao, (g.descricoes.get(pr.descricao) || 0) + vn(pr.quantidade));
     if (pr.detalhe) g.detalhes.add(String(pr.detalhe).trim());
-    if (pr.unidade) g.unidades.add(pr.unidade);
+    if (pr.unidade) g.unidades.add(padronizarUnidadeFD(pr.unidade));
     if (ped) g.pedidos.add(ped.numero);
     const ter = terceiroDoPedido(ped);
     if (ter) g.terceiros.add(ter.nome);
@@ -9892,7 +9945,7 @@ function gruposProdutosFD() {
       const g = grupoDe(ins, chaveProdutoFD(it.descricao, it.unidade || ''));
       g.soltos.push(it);
       g.descricoes.set(it.descricao, (g.descricoes.get(it.descricao) || 0) + vn(it.quantidade));
-      if (it.unidade) g.unidades.add(it.unidade);
+      if (it.unidade) g.unidades.add(padronizarUnidadeFD(it.unidade));
       g.qtdFaturada += vn(it.quantidade);
       g.valorFaturado += vn(it.valorTotal);
       if (vn(it.quantidade) > 0) g.precos.push(vn(it.valorTotal) / vn(it.quantidade));
@@ -9984,7 +10037,7 @@ function paginaInsumosLista() {
     'Curva ABC pelo valor faturado de todos os produtos: A = até 80% do valor, B = até 95%, C = o resto.');
   const barra = h('div', { class: 'ctc-toolbar' },
     botaoFD({ texto: 'Novo insumo', icone: 'mais', variante: 'primary', apenasEdicao: true, classe: 'fd-acao-destaque', onClick: () => abrirModalInsumo() }),
-    botaoFD({ texto: 'Padronizar nomes', icone: 'editar', variante: 'outline', apenasEdicao: true, titulo: 'Deixa os nomes de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
+    botaoFD({ texto: 'Padronizar nomes e medidas', icone: 'editar', variante: 'outline', apenasEdicao: true, titulo: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
     h('label', { class: 'fd-ins-barra' }, criarIcone('busca', 16), busca),
     h('span', { class: 'ctc-spacer' }),
     botaoFD({ texto: 'Importar', icone: 'upload', variante: 'ghost', apenasEdicao: true, titulo: 'Importar insumos (Excel/CSV)', onClick: importarInsumos }),
@@ -10084,25 +10137,37 @@ async function exportarInsumosProdutosFD() {
 
 /** Padronizar nomes: previa (antes -> depois) de insumos e produtos; aplica so os marcados. */
 function abrirPadronizarNomesFD() {
+  /* v1.143: tambem as unidades (t/TO/ton -> t, m3 -> m³, und -> un...) e os itens de NF sem produto no pedido */
+  const N = padronizarNomeFD;
+  const U = padronizarUnidadeFD;
+  const soltos = notas.flatMap((nf) => (nf.itensSemVinculo || []).map((it) => ({ it, nf })));
   const mudancas = [
-    ...insumos.map((o) => ({ tipo: 'Insumo', obj: o, campo: 'nome' })),
-    ...produtos.map((o) => ({ tipo: 'Produto', obj: o, campo: 'descricao' })),
-  ].map((m) => ({ ...m, antes: m.obj[m.campo] || '', depois: padronizarNomeFD(m.obj[m.campo]), marcado: true }))
+    ...insumos.flatMap((o) => [
+      { tipo: 'Insumo', obj: o, campo: 'nome', fn: N, onde: '' },
+      { tipo: 'Unidade', obj: o, campo: 'unidade', fn: U, onde: `insumo ${o.nome}` }]),
+    ...produtos.flatMap((o) => [
+      { tipo: 'Produto', obj: o, campo: 'descricao', fn: N, onde: pedidoPorId(o.pedidoId)?.numero ? `pedido ${pedidoPorId(o.pedidoId).numero}` : '' },
+      { tipo: 'Unidade', obj: o, campo: 'unidade', fn: U, onde: o.descricao }]),
+    ...soltos.flatMap(({ it, nf }) => [
+      { tipo: 'Item de NF', obj: it, campo: 'descricao', fn: N, onde: `NF ${nf.numero} (sem produto no pedido)` },
+      { tipo: 'Unidade', obj: it, campo: 'unidade', fn: U, onde: `NF ${nf.numero} · ${it.descricao}` }]),
+  ].map((m) => ({ ...m, antes: m.obj[m.campo] || '', depois: m.fn(m.obj[m.campo]), marcado: true }))
     .filter((m) => m.antes && m.depois !== m.antes);
-  if (!mudancas.length) { toast.sucesso('Nomes já padronizados', 'Todos os insumos e produtos já estão no padrão.'); return; }
+  if (!mudancas.length) { toast.sucesso('Tudo padronizado', 'Nomes e unidades de insumos e produtos já estão no padrão.'); return; }
   const contador = h('span', { class: 'ctc-text-sm ctc-text-muted' });
-  const atualizar = () => { contador.textContent = `${mudancas.filter((m) => m.marcado).length} de ${mudancas.length} nome(s) marcados`; };
+  const atualizar = () => { contador.textContent = `${mudancas.filter((m) => m.marcado).length} de ${mudancas.length} item(ns) marcados`; };
   const tabela = h('table', { class: 'ctc-table ctc-table--compact' },
-    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Tipo'), h('th', {}, 'Hoje'), h('th', {}, 'Fica'))),
+    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Tipo'), h('th', {}, 'Hoje'), h('th', {}, 'Fica'), h('th', {}, 'Onde'))),
     h('tbody', {}, mudancas.map((m) => {
       const cx = h('input', { type: 'checkbox', checked: true, onChange: (e) => { m.marcado = e.target.checked; atualizar(); } });
-      return h('tr', {}, h('td', {}, cx), h('td', {}, m.tipo), h('td', { class: 'ctc-text-muted' }, m.antes), h('td', { class: 'ctc-text-strong' }, m.depois));
+      return h('tr', {}, h('td', {}, cx), h('td', {}, m.tipo), h('td', { class: 'ctc-text-muted' }, m.antes), h('td', { class: 'ctc-text-strong' }, m.depois),
+        h('td', { class: 'ctc-text-xs ctc-text-muted', style: { whiteSpace: 'normal' } }, m.onde));
     })));
   atualizar();
   const modal = criarModal({
-    titulo: 'Padronizar nomes', tamanho: 'lg', destruirAoFechar: true,
+    titulo: 'Padronizar nomes e medidas', tamanho: 'lg', destruirAoFechar: true,
     conteudo: h('div', { class: 'ctc-stack' },
-      criarAlerta({ tipo: 'info', mensagem: 'Padrão: Primeira Letra Maiúscula em cada palavra; de/da/do/com/para em minúsculas; siglas (CA, PEAD, DN, NBR…) e códigos com número (CA50, Q-138) em maiúsculas; unidades na grafia certa (mm, kg, m³, MPa). Desmarque o que não quiser mudar.' }),
+      criarAlerta({ tipo: 'info', mensagem: 'Nomes: Primeira Letra Maiúscula; de/da/do/com/para em minúsculas; siglas (PEAD, DN, NBR…) em maiúsculas; códigos sempre iguais (CA50 / CA 50 → CA-50, DN300 → DN 300, fck30 → fck 30); número e medida separados (10mm → 10 mm, 12 TO → 12 t). Unidades: t, TO, ton, tonelada → t; M3, mt3 → m³; und, unid → un; pc, peça → pç; lt, litro → L. Desmarque o que não quiser mudar.' }),
       contador, h('div', { class: 'ctc-table-wrap ctc-table-wrap--auto', style: { maxHeight: '55vh' } }, tabela)),
     acoes: [
       { texto: 'Cancelar', variante: 'outline' },
@@ -10115,7 +10180,7 @@ function abrirPadronizarNomesFD() {
             m.obj[m.campo] = m.depois;
           });
           registrarAlteracao();
-          toast.sucesso('Nomes padronizados', `${ok.length} nome(s) ajustado(s). Salve a base para gravar.`);
+          toast.sucesso('Nomes e medidas padronizados', `${ok.length} item(ns) ajustado(s). Salve a base para gravar.`);
           return true;
         },
       },
@@ -19579,7 +19644,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.142.0';
+const VERSAO_FD = '1.143.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -20639,7 +20704,7 @@ Object.assign(TOURS_FD, {
   insumos: { t: 'Tela Insumos', passos: [
     { pagina: 'insumos', sel: SEL('.ctc-main .fd-ins'), tit: 'Insumos e produtos', txt: 'Cada insumo mostra os produtos já contratados e faturados, com quantidades, preço médio e a <b>curva ABC</b>. Descrições parecidas (maiúsculas, abreviações) contam como um produto só; passe o mouse em "descrições" para ver quais foram juntadas.' },
     { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total). Para editar ou excluir, clique no nome do insumo.' },
-    { pagina: 'insumos', sel: BT('Padronizar nomes'), edicao: true, tit: 'Padronizar nomes', txt: 'Deixa os nomes de insumos e produtos no mesmo padrão. Mostra a prévia (hoje → fica) antes de aplicar.' },
+    { pagina: 'insumos', sel: BT('Padronizar nomes'), edicao: true, tit: 'Padronizar nomes e medidas', txt: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (ex.: CA50 → CA-50, TO → t). Mostra a prévia (hoje → fica) antes de aplicar.' },
     { pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main'), tit: '⬇ Exportar Excel', txt: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.' },
   ] },
   projecao: { t: 'Projeção por BM', passos: [
@@ -20808,7 +20873,7 @@ const AJUDA_FD = {
   novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
   importar_insumos: { grupo: 'Insumos', t: 'Importar (Insumos)', p: 'importar insumos planilha excel csv', f: 'Importa os insumos de uma planilha Excel/CSV (nada é gravado antes da confirmação).', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Importar', '.ctc-main') },
   exportar_insumos: { grupo: 'Insumos', t: 'Exportar Excel (Insumos)', p: 'exportar insumos produtos excel curva abc', f: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.', onde: 'Insumos, na barra de botões.', pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main') },
-  padronizar_nomes: { grupo: 'Insumos', t: 'Padronizar nomes', p: 'padronizar nomes maiusculas minusculas padrao insumos produtos', f: 'Deixa os nomes de insumos e produtos no mesmo padrão: Primeira Letra Maiúscula, siglas (CA, PEAD, DN) e códigos com número (CA50) em maiúsculas e unidades na grafia certa (mm, kg, m³). Mostra a prévia antes; você desmarca o que não quiser mudar.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Padronizar nomes') },
+  padronizar_nomes: { grupo: 'Insumos', t: 'Padronizar nomes e medidas', p: 'padronizar nomes maiusculas minusculas padrao insumos produtos unidade medida tonelada to ton m3 ca50 ca-50', f: 'Deixa nomes e unidades no mesmo padrão: Primeira Letra Maiúscula; códigos sempre iguais (CA50 / CA 50 → CA-50, DN300 → DN 300); número e medida separados (10mm → 10 mm); unidades iguais (t, TO, ton, tonelada → t; M3 → m³; und → un). Mostra a prévia antes; você desmarca o que não quiser mudar. Depois disso, as unidades de tudo que for lançado ou editado já entram no padrão.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Padronizar nomes') },
   curva_abc: { grupo: 'Insumos', t: 'Produtos juntados e curva ABC', p: 'curva abc produtos iguais parecidos juntar separar quantidade faturada', f: 'Na tela Insumos, descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. Quando dois produtos parecem iguais mas têm nomes diferentes, aparece o botão <b>Juntar com…</b>; <b>Separar</b> desfaz. A coluna ABC classifica os produtos pelo valor faturado: A = até 80% do valor, B = até 95%, C = o resto.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .fd-ins') },
   projecao_bm: { grupo: 'Boletim de medição', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Tela Boletim de medição.', pagina: 'medicao', sel: SEL('.ctc-main .ctc-table-wrap'), tour: 'projecao' },
   redistribuir: { grupo: 'Boletim de medição', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Boletim de medição › Projeção por BM.', edicao: true, pagina: 'medicao', sel: BT('Redistribuir diferenças', '.ctc-main') },
