@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>/* v1.142.0: aberto pelo Portal KZ com versao da nuvem -> a primeira tela e o carregamento (a entrada fica escondida ate a base ficar pronta) */
+if (/[?&]versao=(?!nova\b)[^&]/.test(location.search)) document.documentElement.classList.add('csd-abrindo');</script>
+<style>html.csd-abrindo, html.csd-abrindo body { background: #fff !important; }
+html.csd-abrindo body > :not(#fd-car) { visibility: hidden !important; }
+html.csd-abrindo #fd-car.on { animation: none; }</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Faturamento Direto — KZ Planejamento</title>
@@ -2814,6 +2819,54 @@ button.fd-ins__nome:hover { color: #1d4ed8; text-decoration: underline; }
   .ctc-table-wrap { max-height: none; overflow: visible; }
   .ctc-table thead th { position: static; }
 }
+
+/* =============================================================================
+   v1.142.0 — TELA DE ENTRADA NO PADRAO DO CONTROLE DE EFETIVO (v1.39 a v1.45.1)
+   Cartao enxuto: logo, titulo, status da base, "Nivel de acesso" e "Deslize para entrar".
+   ========================================================================== */
+.ctc-landing__card--enxuto { max-width: 400px; padding: 28px 28px 24px; }
+.ctc-landing__card--enxuto > * + * { margin-top: 14px; }
+.ctc-landing__card--enxuto .ctc-landing__brand { margin-bottom: 2px; }
+.ctc-landing__card--enxuto .ctc-landing__status { text-align: center; }
+.ctc-landing__status.is-loaded { color: var(--ctc-success-strong, #15803d); font-weight: var(--ctc-fw-semibold, 600); }
+.ctc-landing__status[hidden] { display: none; }
+.ctc-landing { background: linear-gradient(160deg, var(--ctc-brand-900) 0%, var(--ctc-brand-950) 100%); }
+.ctc-landing__card { border-radius: 20px; box-shadow: 0 24px 60px rgba(15, 23, 42, .40); }
+.ctc-landing__logo { background: transparent; }
+/* Deslizar para confirmar (modelo Azul CTC): trilho marinho, bolinha amarela, mola ao soltar antes do fim */
+.csd-dz { --csd-dz-h: 54px; --csd-dz-pad: 5px; position: relative; height: var(--csd-dz-h); overflow: hidden; border-radius: 999px; background: #1e3a5f; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .35); user-select: none; touch-action: none; }
+.csd-dz__fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; background: linear-gradient(90deg, #2c5282, #3b6aa8); }
+.csd-dz__txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding-left: var(--csd-dz-h); font-weight: 600; font-size: 15px; pointer-events: none; background-image: linear-gradient(90deg, #cbd5e1 0%, #cbd5e1 40%, #fbbf24 50%, #cbd5e1 60%, #cbd5e1 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: csd-dz-brilho 2.2s linear infinite; }
+@keyframes csd-dz-brilho { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.csd-dz__knob { position: absolute; top: var(--csd-dz-pad); left: var(--csd-dz-pad); display: grid; place-items: center; width: calc(var(--csd-dz-h) - 2 * var(--csd-dz-pad)); height: calc(var(--csd-dz-h) - 2 * var(--csd-dz-pad)); padding: 0; border: 0; border-radius: 50%; background: #fbbf24; color: #1e3a5f; box-shadow: 0 3px 12px rgba(0, 0, 0, .35); cursor: grab; outline-offset: 3px; }
+.csd-dz__knob:active { cursor: grabbing; }
+.csd-dz.is-mola .csd-dz__knob, .csd-dz.is-mola .csd-dz__fill { transition: transform .55s cubic-bezier(.34, 1.56, .64, 1), width .55s cubic-bezier(.34, 1.56, .64, 1); }
+.csd-dz.is-ok .csd-dz__fill { width: 100% !important; background: #16a34a; }
+.csd-dz.is-ok .csd-dz__txt { color: #fff; background: none; animation: none; }
+.csd-dz.is-off { opacity: .45; }
+.csd-dz.is-off .csd-dz__knob { cursor: not-allowed; }
+@media (max-width: 480px) { .csd-dz__txt { font-size: 13px; padding-left: calc(var(--csd-dz-h) - 4px); } }
+.csd-entrar { margin-top: var(--ctc-sp-2); }
+/* "Nivel de acesso": 3 cartoes com icone na tela de entrada (antes do deslize) */
+.csd-nivel { margin-top: var(--ctc-sp-2); }
+.csd-nivel__rotulo { margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ctc-color-text-muted); }
+.csd-nivel__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.csd-nivel__op { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px; border: 1.5px solid var(--ctc-color-border); border-radius: 14px; background: #fff; font: inherit; text-align: center; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s, transform .15s; }
+.csd-nivel__op:hover:not(:disabled) { border-color: #94a3b8; transform: translateY(-1px); }
+.csd-nivel__op:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.csd-nivel__op b { font-size: 12.5px; color: var(--ctc-color-text-strong); }
+.csd-nivel__op small { font-size: 10.5px; line-height: 1.2; color: var(--ctc-color-text-muted); }
+.csd-nivel__op.is-sel { border-color: #1e3a5f; background: #f8fbff; box-shadow: 0 0 0 3px rgba(30, 58, 95, .12); }
+.csd-nivel__op:disabled { opacity: .4; cursor: not-allowed; }
+.csd-nivel__ok { position: absolute; top: 5px; right: 5px; display: none; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #16a34a; color: #fff; }
+.csd-nivel__op.is-sel .csd-nivel__ok { display: grid; }
+.csd-nivel.is-vazio .csd-nivel__op:not(:disabled) { border-style: dashed; }
+.csd-acesso__ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; flex: none; }
+.csd-acesso__ico--azul { background: #E6F1FB; color: #185FA5; }
+.csd-acesso__ico--ambar { background: #FAEEDA; color: #854F0B; }
+.csd-acesso__ico--roxo { background: #EEEDFE; color: #534AB7; }
+@media (prefers-reduced-motion: reduce) { .csd-nivel__op { transition: none; } .csd-nivel__op:hover:not(:disabled) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .csd-dz__txt { animation: none; } .csd-dz.is-mola .csd-dz__knob, .csd-dz.is-mola .csd-dz__fill { transition: none; } }
 
 </style>
 </head>
@@ -5952,6 +6005,68 @@ function ligarLoginASenha(formulario) {
 }
 const ROTULO_PERFIL = { administrador: 'Administrador', controlador: 'Controlador', visualizador: 'Visualizador' };
 
+/**
+ * v1.142.0 (Efetivo v1.38.0) — Deslizar para confirmar, modelo Azul CTC: trilho azul-marinho, bolinha amarela;
+ * soltar antes do fim faz a bolinha voltar (mola) e nada acontece. Teclado: Tab ate a bolinha e seta para a direita / Enter.
+ * criarDeslizar({ texto, textoOk, onConfirmar }) -> { elemento, bloquear(sim) }
+ */
+function criarDeslizar({ texto, textoOk = 'Confirmado', onConfirmar }) {
+  const fill = h('div', { class: 'csd-dz__fill' });
+  const txt = h('div', { class: 'csd-dz__txt' }, texto);
+  const knob = h('button', { type: 'button', class: 'csd-dz__knob', 'aria-label': `${texto} (seta para a direita ou Enter)` }, criarIcone('seta-direita', 22));
+  const trilho = h('div', { class: 'csd-dz', role: 'group', 'aria-label': texto }, fill, txt, knob);
+  let x = 0;
+  let inicio = 0;
+  let arrastando = false;
+  let feito = false;
+  let bloqueado = false;
+  const maximo = () => trilho.clientWidth - knob.offsetWidth - 10;
+  const posicionar = (v) => {
+    x = Math.max(0, Math.min(v, maximo()));
+    knob.style.transform = `translateX(${x}px)`;
+    fill.style.width = `${x + knob.offsetWidth / 2 + 5}px`;
+    txt.style.opacity = String(1 - Math.min(1, x / (maximo() * 0.6)));
+  };
+  const voltar = () => { trilho.classList.add('is-mola'); posicionar(0); txt.style.opacity = '1'; fill.style.width = '0'; };
+  const concluir = () => {
+    if (feito || bloqueado) return;
+    feito = true;
+    trilho.classList.add('is-mola', 'is-ok');
+    posicionar(maximo());
+    txt.style.opacity = '1';
+    txt.replaceChildren(criarIcone('check', 18), ' ', textoOk);
+    knob.replaceChildren(criarIcone('check', 22));
+    setTimeout(() => onConfirmar?.(), 700);
+  };
+  knob.addEventListener('pointerdown', (e) => {
+    if (feito || bloqueado) return;
+    arrastando = true;
+    inicio = e.clientX - x;
+    trilho.classList.remove('is-mola');
+    knob.setPointerCapture(e.pointerId);
+  });
+  knob.addEventListener('pointermove', (e) => { if (arrastando) posicionar(e.clientX - inicio); });
+  const soltar = () => {
+    if (!arrastando) return;
+    arrastando = false;
+    if (x >= maximo() * 0.92) concluir(); else voltar();
+  };
+  knob.addEventListener('pointerup', soltar);
+  knob.addEventListener('pointercancel', soltar);
+  knob.addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'Enter', ' '].includes(e.key)) { e.preventDefault(); concluir(); }
+  });
+  return {
+    elemento: trilho,
+    bloquear: (sim) => {
+      bloqueado = Boolean(sim);
+      trilho.classList.toggle('is-off', bloqueado);
+      knob.disabled = bloqueado;
+      if (bloqueado && !feito) voltar();
+    },
+  };
+}
+
 function descreverBase(base, nomeArquivo) {
   const n = base.controladores.length;
   const partes = [nomeArquivo ? `Base carregada: ${nomeArquivo}` : 'Base carregada'];
@@ -5983,6 +6098,9 @@ function criarTelaEntrada({
   /* v1.120: garantirPortal() faz o login do Portal KZ (rejeita se cancelado ou sem acesso);
      privacidade() mostra o aceite e resolve true/false */
   garantirPortal, privacidade,
+  /* v1.142.0: onNovoProjeto(preenchido) devolve a base nova do "Iniciar controle nesta obra" (?versao=nova);
+     onDepoisDoLogin() roda depois do login do Entrar (abre a versao pedida pelo Portal, se ainda pendente) */
+  onNovoProjeto, onDepoisDoLogin,
 } = {}) {
   let base = baseInicial ? validarBase(JSON.parse(JSON.stringify(baseInicial)), { formato }).base : null;
   /*
@@ -6000,7 +6118,7 @@ function criarTelaEntrada({
   let pendenteExportar = false;
 
   const entrada = h('input', { type: 'file', accept: '.json,application/json', class: 'ctc-hidden', 'aria-hidden': 'true', tabindex: '-1' });
-  const status = h('div', { class: 'fd-entrada__status', role: 'status' });
+  const status = h('div', { class: 'ctc-landing__status', role: 'status' });
   const linkRemover = h('button', {
     type: 'button',
     class: 'fd-entrada__remover',
@@ -6014,16 +6132,13 @@ function criarTelaEntrada({
     },
   }, '🗑 Remover JSON carregado');
 
-  const elLogoEntrada = h('div', {});
-  const elTituloEntrada = h('h1', { class: 'fd-entrada__titulo' }, titulo);
+  const elLogoEntrada = h('div', { class: 'ctc-landing__logo' });
+  const elTituloEntrada = h('h1', { class: 'ctc-landing__title' }, titulo);
   function atualizarMarca() {
     const identidade = base?.identidade || {};
-    /* v1.122: a entrada mostra sempre a logo padrao CSD (igual no Custos e no Campo) */
-    const logoAtual = LOGO_PADRAO_CSD;
-    const conteudo = conteudoLogo(logoAtual);
-    /* imagem aparece solta (como o logo CSD do modelo); texto curto vira um selo */
-    elLogoEntrada.className = conteudo instanceof Node && conteudo.nodeName !== 'IMG' && conteudo.nodeType === 3 ? 'fd-entrada__logo-texto' : '';
-    elLogoEntrada.replaceChildren(conteudo);
+    /* v1.142.0: como no Efetivo: logo completa da CSD, salvo a logo da base aberta */
+    const logoAtual = identidade.logo || LOGO_PADRAO_CSD;
+    elLogoEntrada.replaceChildren(conteudoLogo(logoAtual));
     elLogoEntrada.classList.toggle('ctc-hidden', !logoAtual);
     elTituloEntrada.textContent = identidade.titulo || titulo;
   }
@@ -6036,9 +6151,11 @@ function criarTelaEntrada({
     else if (base) texto = `${textoBaseInicial} ${base.controladores.length ? `(${base.controladores.length} controlador${base.controladores.length === 1 ? '' : 'es'})` : ''}`.trim();
     else texto = textoBaseInicial;
     if (pendenteExportar) texto += ' — alterações de controladores ainda não exportadas';
-    status.textContent = texto;
+    status.textContent = importada && base ? `✅ ${texto}` : texto;
     status.classList.toggle('is-loaded', importada);
-    linkRemover.classList.toggle('ctc-hidden', !importada && !pendenteExportar);
+    /* v1.142.0 (como no Efetivo): sem base aberta a linha de status some; com a base fica verde */
+    status.hidden = !importada && !pendenteExportar;
+    linkRemover.classList.toggle('ctc-hidden', !pendenteExportar);
     if (typeof atualizarBotaoBase === 'function') atualizarBotaoBase();
   }
 
@@ -6123,7 +6240,7 @@ function criarTelaEntrada({
   function exigirBase() {
     /* v1.120: com o login do Portal (garantirPortal), so entra com a base da obra aberta */
     if (base && (importada || (!acessoPortal && !garantirPortal))) return true;
-    toast.aviso('Abra a base da obra', 'Use "Base de dados" (base na nuvem ou arquivo JSON) antes de entrar.');
+    toast.aviso('Nenhuma base aberta', 'Abra o controle pelo Portal KZ (botão do controle ou engrenagem).');
     return false;
   }
 
@@ -6481,11 +6598,93 @@ function criarTelaEntrada({
     modal.abrir();
   }
 
-  async function clicarEntrar() {
-    if (!(await confirmarPortal())) return;
-    if (!exigirBase()) return;
-    abrirJanelaPerfil();
+  /* v1.142.0 (Efetivo v1.42.0): "Nivel de acesso" (3 cartoes com icone) na tela de entrada, antes do deslize,
+     sem a janela "Como voce vai acessar?". Na primeira vez nenhum fica marcado e o deslize fica travado; depois de
+     escolher, a escolha fica lembrada neste navegador. Niveis que o acesso do Portal KZ nao libera ficam apagados. */
+  const PERFIS_POR_PAPEL_FD = { leitor: ['visualizador'], editor: ['visualizador', 'controlador'], admin: ['visualizador', 'controlador', 'administrador'] };
+  const perfisLiberados = () => (acessoPortal ? (PERFIS_POR_PAPEL_FD[acessoPortal.papel] || []) : ['visualizador', 'controlador', 'administrador']);
+  const ENTRAR_POR_PERFIL = {
+    visualizador: () => comAceite(entrarVisualizador),
+    controlador: () => comAceite(entrarControlador),
+    administrador: entrarAdministrador,
+  };
+  const ESCOLHAS_PERFIL = [
+    { perfil: 'visualizador', icone: 'olho', cor: 'azul', sub: 'Só leitura' },
+    { perfil: 'controlador', icone: 'editar', cor: 'ambar', sub: 'Edição completa' },
+    { perfil: 'administrador', icone: 'escudo', cor: 'roxo', sub: 'Gerenciar acessos' },
+  ];
+  const CHAVE_NIVEL_ACESSO = 'csd-fd:nivel-acesso';
+  let perfilEscolhido = '';
+  try { perfilEscolhido = localStorage.getItem(CHAVE_NIVEL_ACESSO) || ''; } catch (erro) { /* sem armazenamento local */ }
+  if (!ENTRAR_POR_PERFIL[perfilEscolhido]) perfilEscolhido = '';
+  let deslizarEntrar = null;
+  const opcoesAcesso = ESCOLHAS_PERFIL.map((e) => {
+    const botao = h('button', {
+      type: 'button', role: 'radio', class: 'csd-nivel__op', 'data-perfil': e.perfil,
+      onClick: () => {
+        if (botao.disabled) return;
+        perfilEscolhido = e.perfil;
+        try { localStorage.setItem(CHAVE_NIVEL_ACESSO, e.perfil); } catch (erro) { /* sem armazenamento local */ }
+        desenharAcesso();
+      },
+    },
+    h('span', { class: 'csd-nivel__ok', 'aria-hidden': 'true' }, criarIcone('check', 12)),
+    h('span', { class: `csd-acesso__ico csd-acesso__ico--${e.cor}`, 'aria-hidden': 'true' }, criarIcone(e.icone, 18)),
+    h('b', {}, ROTULO_PERFIL[e.perfil]),
+    h('small', {}, e.sub));
+    return { e, botao };
+  });
+  const caixaAcesso = h('div', { class: 'csd-nivel' },
+    h('div', { class: 'csd-nivel__rotulo', id: 'csd-nivel-rotulo' }, 'Nível de acesso'),
+    h('div', { class: 'csd-nivel__grade', role: 'radiogroup', 'aria-labelledby': 'csd-nivel-rotulo' }, opcoesAcesso.map((o) => o.botao)));
+
+  function desenharAcesso() {
+    const liberados = perfisLiberados();
+    if (perfilEscolhido && acessoPortal && !liberados.includes(perfilEscolhido)) perfilEscolhido = '';
+    opcoesAcesso.forEach(({ e, botao }) => {
+      const pode = liberados.includes(e.perfil);
+      const sel = e.perfil === perfilEscolhido;
+      botao.disabled = !pode;
+      botao.classList.toggle('is-sel', sel);
+      botao.setAttribute('aria-checked', String(sel));
+      botao.title = pode ? `${ROTULO_PERFIL[e.perfil]} — ${e.sub}` : 'Seu acesso no Portal KZ não libera este nível';
+    });
+    caixaAcesso.classList.toggle('is-vazio', !perfilEscolhido);
+    if (deslizarEntrar) deslizarEntrar.bloquear(!perfilEscolhido);
   }
+
+  async function aoClicarEntrar() {
+    if (!perfilEscolhido) { toast.aviso('Escolha o nível de acesso', 'Escolha Visualizador, Controlador ou Administrador antes de entrar.'); return; }
+    if (!(await confirmarPortal())) return;
+    if (typeof onDepoisDoLogin === 'function') {
+      try { await onDepoisDoLogin(); } catch (erro) { console.warn('[FD] Versão do Portal não aberta:', erro.message); }
+    }
+    if (!exigirBase()) return;
+    if (!perfisLiberados().includes(perfilEscolhido)) {
+      toast.aviso('Acesso não liberado', `Seu acesso no Portal KZ não libera o perfil ${ROTULO_PERFIL[perfilEscolhido]}. Escolha outro nível de acesso.`);
+      perfilEscolhido = '';
+      desenharAcesso();
+      return;
+    }
+    ENTRAR_POR_PERFIL[perfilEscolhido]();
+  }
+
+  /* v1.142.0 (Efetivo v1.41.0): Entrar virou "deslize para entrar" (mola ao soltar antes do fim). Se a entrada
+     nao seguir (sem login, sem base ou acesso nao liberado), a bolinha volta ao comeco para tentar de novo. */
+  const vagaEntrar = h('div', { class: 'csd-entrar', title: 'Entrar com o login do Portal KZ' });
+  function montarDeslizarEntrar() {
+    const d = criarDeslizar({
+      texto: 'Deslize para entrar',
+      textoOk: 'Entrando…',
+      onConfirmar: async () => {
+        try { await aoClicarEntrar(); } finally { setTimeout(montarDeslizarEntrar, 400); }
+      },
+    });
+    deslizarEntrar = d;
+    d.bloquear(!perfilEscolhido);
+    vagaEntrar.replaceChildren(d.elemento);
+  }
+  montarDeslizarEntrar();
 
   /* ---- v1.120/v1.121: janela "Base de dados" (base na nuvem | arquivo JSON), igual a do Controle de Custos ---- */
   function abrirJanelaBase() {
@@ -6553,9 +6752,8 @@ function criarTelaEntrada({
     elLogoBox.hidden = false;
     elBaseNome.textContent = nome.replace(/^(Nuvem|Rascunho): /, '').replace(/\.json$/i, '');
   }
-  const botaoEntrar = h('button', { type: 'button', class: 'fd-entrada__entrar', title: 'Entrar com o login do Portal KZ', onClick: clicarEntrar }, 'Entrar');
-
   function atualizarPortal() {
+    desenharAcesso();
     elPortal.hidden = !acessoPortal;
     if (acessoPortal) {
       elPortal.replaceChildren(
@@ -6570,17 +6768,17 @@ function criarTelaEntrada({
 
   /* v1.120: formato do Controle de Custos: logo, titulo, Base de dados, Novo projeto, base aberta e Entrar.
      O perfil (Visualizador / Controlador / Administrador) e a privacidade abrem em janelas depois do Entrar. */
-  const elementoNovo = h('div', { class: 'ctc-landing fd-entrada fd-entrada--v120' },
-    h('div', { class: 'ctc-landing__card' },
-      elLogoBox,
-      elSelo,
-      elTituloEntrada,
-      botaoBase,
-      botaoProjetoNovo,
-      elBaseOk,
+  /* v1.142.0: entrada no padrao do Controle de Efetivo (v1.45.1): so logo, titulo, status da base, Nivel de acesso
+     e o deslize. Sem "Base de dados" e sem "Novo projeto": a versao e o inicio do controle vem do Portal KZ
+     (botao do controle ou engrenagem); o arquivo JSON continua dentro do app (Importar / Exportar > Carregar .json). */
+  const elementoNovo = h('div', { class: 'ctc-landing' },
+    h('div', { class: 'ctc-landing__card ctc-landing__card--enxuto' },
+      h('div', { class: 'ctc-landing__brand' }, elLogoEntrada, elTituloEntrada),
+      status,
       linkRemover,
       entrada,
-      botaoEntrar));
+      caixaAcesso,
+      vagaEntrar));
 
   const elemento = garantirPortal ? elementoNovo : h('div', { class: 'ctc-landing fd-entrada' },
     h('div', { class: 'ctc-landing__card' },
@@ -6604,11 +6802,73 @@ function criarTelaEntrada({
           cartaoPerfil({ icone: 'escudo', cor: 'lilas', titulo: 'Administrador', sub: 'Acessos', onClick: entrarAdministrador })),
         rodape ? h('div', { class: 'fd-entrada__rodape' }, rodape) : null)));
 
+  atualizarPortal();
   atualizarStatus();
 
   return {
     elemento,
     mostrar: (alvo = document.body) => { atualizarStatus(); alvo.append(elemento); },
+    /** v1.142.0 (Efetivo v1.39.0): abre a versao pedida pelo Portal KZ (?versao=ultima | id da versao | nova). */
+    abrirVersaoPedida: async (pedido, carregamento = null) => {
+      if (!pedido) return false;
+      if (pedido === 'nova') {
+        /* "Iniciar controle nesta obra" (engrenagem do Portal, so gestor): base em branco do Projeto novo
+           (nome da obra vindo do Portal) gravada na hora como primeira versao na nuvem da obra. */
+        if (typeof onNovoProjeto !== 'function') return false;
+        if (!acessoPortal || !acessoPortal.gestor) { toast.aviso('Só o gestor da obra', 'Somente o gestor da obra pode iniciar um controle novo.'); return false; }
+        const nova = await onNovoProjeto({ obra: acessoPortal.nomeObra || '' });
+        if (!nova) return false;
+        const resultado = validarBase({ ...nova, formato }, { formato });
+        if (!resultado.valida) { toast.erro('Controle não iniciado', resultado.erros.join(' ')); return false; }
+        try {
+          const nomeVersao = `Início do controle ${formatarData(new Date())}`;
+          const versao = await armazenamento.salvar({ nome: nomeVersao, base: resultado.base, autor: acessoPortal.nome || acessoPortal.email || '' });
+          /* o vinculo faz o proximo "Salvar na nuvem" atualizar esta mesma versao */
+          base = { ...resultado.base, vinculoNuvem: { id: versao.id, nome: versao.nome } };
+          nomeArquivo = `Nuvem: ${versao.nome}`;
+          importada = true;
+          pendenteExportar = false;
+          atualizarStatus();
+          toast.sucesso('Controle iniciado', `Primeira versão salva na nuvem da obra: ${versao.nome}`);
+          return true;
+        } catch (erro) {
+          toast.erro('Não foi possível salvar na nuvem', erro.message);
+          return false;
+        }
+      }
+      /* a tela de carregamento ja vem aberta desde o inicio (antes da tela de entrada) */
+      let car = carregamento;
+      if (!armazenamento) { if (car) await car.fim(false, 'Nuvem da obra não encontrada'); return false; }
+      try {
+        let alvo = pedido;
+        if (pedido === 'ultima') {
+          const lista = await armazenamento.listar();
+          if (!lista.length) {
+            if (car) await car.fim(false, 'Nenhuma versão salva na nuvem');
+            toast.info('Nenhuma versão na nuvem', 'O gestor da obra inicia o controle pela engrenagem do Portal KZ.');
+            return false;
+          }
+          alvo = lista.slice().sort((x, y) => String(y.salvoEm).localeCompare(String(x.salvoEm)))[0].id;
+        }
+        if (!car) car = mostrarCarregamentoFD('nuvem', 'Versão da nuvem');
+        const registro = await armazenamento.abrir(alvo);
+        const resultado = validarBase(registro.base, { formato });
+        if (!resultado.valida) throw new Error(resultado.erros.join(' '));
+        if (car.trocarLogo) car.trocarLogo(resultado.base.identidade && resultado.base.identidade.logo);
+        car.fim(true);
+        base = resultado.base;
+        nomeArquivo = `Nuvem: ${registro.nome}`;
+        importada = true;
+        pendenteExportar = false;
+        atualizarStatus();
+        toast.sucesso('Versão aberta', registro.nome);
+        return true;
+      } catch (erro) {
+        if (car) await car.fim(false, 'Versão não aberta');
+        toast.erro('Versão não aberta', erro.message);
+        return false;
+      }
+    },
     remover: () => elemento.remove(),
     obterBase: () => base,
     /** Login do Portal KZ detectado: perfis sem senha conforme o papel na obra. */
@@ -7385,7 +7645,9 @@ function papelNaObra(obra, controle) {
     const nome = (cadastro.exists() && cadastro.data().nome) || u.displayName || u.email;
     if (!o.exists()) return { papel: '', obra: null, nome };
     const papel = gg.exists() ? 'admin' : (m.exists() ? papelNoControle(m.data(), controle) : '');
-    return { papel, obra: { id: obra, ...o.data() }, nome };
+    // v1.142.0 do FD: gestor = gestor geral ou gestor da obra (so ele inicia um controle novo na obra)
+    const gestor = gg.exists() || Boolean(m.exists() && m.data().gestor);
+    return { papel, gestor, obra: { id: obra, ...o.data() }, nome };
   });
 }
 
@@ -7775,7 +8037,11 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.122.0
+   Versao: 1.144.0
+   1.144.0: Mudancas do Controle de Efetivo (v1.39 a v1.45.1): tela de entrada no padrao dele (logo CSD, titulo,
+            status da base, "Nivel de acesso" em 3 cartoes e "Deslize para entrar"; sem Base de dados, Novo projeto
+            e Entrar); abre a versao da nuvem pedida pelo Portal KZ (?versao=ultima | id | nova); "Iniciar controle
+            nesta obra" so para o gestor, com a primeira versao salva na hora; pelo Portal o carregamento e a 1a tela.
    1.122.0: Logo padrao CSD (sem os parceiros) sempre na entrada, no carregamento e nas boas-vindas, e
             cartao da entrada com as medidas do Custos Rev149 (padding 28/28/22, sombra, sem contorno de foco).
             Menu na ordem Visao gerencial, Pedidos e produtos, Base de faturamento, Insumos. Visao gerencial
@@ -8240,7 +8506,7 @@ function garantirNuvemKZ() {
         const acesso = await KZ.papelNaObra(obraNuvem, CONTROLE_KZ);
         if (!acesso.obra) throw new Error(`A obra "${obraNuvem}" não existe. Confira o link recebido.`);
         if (!acesso.papel) throw new Error(`Sem acesso ao Faturamento Direto na ${acesso.obra.sigla || obraNuvem}. Fale com o gestor da obra.`);
-        usuarioKZ = { email: user.email, nome: acesso.nome, papel: acesso.papel, sigla: acesso.obra.sigla || obraNuvem };
+        usuarioKZ = { email: user.email, nome: acesso.nome, papel: acesso.papel, sigla: acesso.obra.sigla || obraNuvem, gestor: Boolean(acesso.gestor), nomeObra: acesso.obra.nome || '' };
         armazenamento = nuvemDoPortal({ obra: obraNuvem, controle: CONTROLE_KZ, dadosObra: acesso.obra });
         // login feito pela nuvem: os perfis da tela de entrada passam a valer sem senha da base
         if (telaEntradaPronta) telaEntrada.definirAcessoPortal({ ...usuarioKZ });
@@ -19646,7 +19912,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.143.1';
+const VERSAO_FD = '1.144.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -20100,6 +20366,7 @@ function mostrarCarregamentoFD(tipo, sub = '') {
         desenhar();
         await esperar(1400);
       }
+      document.documentElement.classList.remove('csd-abrindo');   // v1.142.0: libera a tela de entrada por baixo
       o.classList.add('saindo');
       await esperar(340);
       o.classList.remove('on', 'saindo', 'ok', 'erro', 'pronto');
@@ -21319,6 +21586,15 @@ const telaEntrada = criarTelaEntrada({
   /* v1.120: Entrar e Novo projeto pedem o login do Portal KZ e o aceite da privacidade */
   garantirPortal: garantirNuvemKZ,
   privacidade: exigirAceitePrivacidadeFD,
+  /* v1.142.0: "Iniciar controle nesta obra" (?versao=nova): base em branco do Projeto novo, com o nome da obra do Portal */
+  onNovoProjeto: (preenchido = {}) => {
+    vinculoNuvem = null;   // a primeira versao e um registro novo, nunca sobrescreve outro
+    const nova = { ...criarBaseVazia(FORMATO_BASE), dados: dadosVazios() };
+    if (preenchido.obra) nova.dados.obra.nome = String(preenchido.obra).trim();
+    return nova;
+  },
+  /* v1.142.0: sem login ao abrir, a versao pedida pelo Portal abre depois do login do Entrar */
+  onDepoisDoLogin: () => (versaoDoPortal ? abrirVersaoDoPortal() : null),
 });
 
 let telaEntradaPronta = true;
@@ -21328,7 +21604,43 @@ function mostrarEntrada() {
   setTimeout(oferecerRascunho, 600);
 }
 
-mostrarEntrada();
+/* v1.142.0 (Efetivo v1.39.0): versao escolhida no Portal KZ. O botao do controle manda ?versao=ultima (versao salva
+   mais recente), a engrenagem manda o id da versao ou "nova" (iniciar o controle, so gestor). Usada uma vez e tirada do link. */
+let versaoDoPortal = new URLSearchParams(window.location.search).get('versao') || '';
+/* v1.142.0 (Efetivo v1.44.0 a v1.45.1): com versao pedida pelo Portal, a tela de carregamento abre ANTES da tela de
+   entrada e so fecha quando a versao termina de carregar (ou se nao der: sem login, sem acesso, erro). */
+let carregamentoInicial = null;
+function soltarCarregamentoInicial(ok, texto) {
+  /* sem carregamento inicial pendente nao mexe na tela (se o login avisar de novo, nao libera a entrada antes da hora) */
+  if (!carregamentoInicial) return;
+  const car = carregamentoInicial;
+  carregamentoInicial = null;
+  car.fim(ok, texto);
+}
+async function abrirVersaoDoPortal() {
+  const pedido = versaoDoPortal;
+  versaoDoPortal = '';
+  if (!pedido) { soltarCarregamentoInicial(false, 'Versão não aberta'); return false; }
+  try { const url = new URL(window.location.href); url.searchParams.delete('versao'); history.replaceState(null, '', url); } catch (erro) { /* link fica como esta */ }
+  if (pedido === 'nova' && !(usuarioKZ && usuarioKZ.gestor)) {   // iniciar controle novo: so o gestor da obra
+    toast.aviso('Só o gestor da obra', 'Somente o gestor da obra pode iniciar um controle novo.');
+    return false;
+  }
+  const car = carregamentoInicial;
+  carregamentoInicial = null;
+  return telaEntrada.abrirVersaoPedida(pedido, car);
+}
+
+/* Inicio: [carregamento da versao do Portal] -> tela de entrada (Nivel de acesso + deslize) -> login do Portal -> aplicativo */
+function iniciarFD() {
+  if (obraNuvem && versaoDoPortal && versaoDoPortal !== 'nova') {
+    carregamentoInicial = mostrarCarregamentoFD('nuvem', 'Versão da nuvem da obra');
+  }
+  if (!carregamentoInicial) document.documentElement.classList.remove('csd-abrindo');
+  setTimeout(() => document.documentElement.classList.remove('csd-abrindo'), 60000);   // seguranca: nunca fica escondida
+  mostrarEntrada();
+  detectarAcessoPortal();
+}
 
 /*
  * v1.74: aberto pelo Portal KZ (mesmo site, mesmo Firebase) a pessoa ja esta logada.
@@ -21336,24 +21648,26 @@ mostrarEntrada();
  * Portal (ou aberto do computador), a tela segue como antes, com as senhas da base.
  */
 async function detectarAcessoPortal() {
-  if (!obraNuvem) return;
+  if (!obraNuvem) { soltarCarregamentoInicial(false, 'Obra não informada no link'); return; }
   try {
     await KZ.iniciarFirebase(FIREBASE_KZ);
     const user = await KZ.usuarioAtual();
-    // v1.120: sem login ainda, nao pede nada ao abrir: o login do Portal KZ e pedido
-    // ao abrir a base da nuvem, no Entrar ou no Novo projeto (como no Controle de Custos)
-    if (!user) return;
+    // v1.120: sem login ainda, nao pede nada ao abrir: o login do Portal KZ e pedido no Entrar
+    // (v1.142.0: a versao pedida pelo Portal fica pendente e abre depois desse login)
+    if (!user) { soltarCarregamentoInicial(false, 'Entre com o login do Portal KZ'); return; }
     const acesso = await KZ.papelNaObra(obraNuvem, CONTROLE_KZ);
-    if (!acesso.obra) { toast.aviso('Obra não encontrada', `A obra "${obraNuvem}" não existe. Confira o link recebido.`); return; }
-    if (!acesso.papel) { toast.aviso('Sem acesso', `Seu usuário não tem acesso ao Faturamento Direto na ${acesso.obra.sigla || obraNuvem}. Fale com o gestor da obra.`); return; }
-    usuarioKZ = { email: user.email, nome: acesso.nome, papel: acesso.papel, sigla: acesso.obra.sigla || obraNuvem };
+    if (!acesso.obra) { soltarCarregamentoInicial(false, 'Obra não encontrada'); toast.aviso('Obra não encontrada', `A obra "${obraNuvem}" não existe. Confira o link recebido.`); return; }
+    if (!acesso.papel) { soltarCarregamentoInicial(false, 'Sem acesso a esta obra'); toast.aviso('Sem acesso', `Seu usuário não tem acesso ao Faturamento Direto na ${acesso.obra.sigla || obraNuvem}. Fale com o gestor da obra.`); return; }
+    usuarioKZ = { email: user.email, nome: acesso.nome, papel: acesso.papel, sigla: acesso.obra.sigla || obraNuvem, gestor: Boolean(acesso.gestor), nomeObra: acesso.obra.nome || '' };
     armazenamento = nuvemDoPortal({ obra: obraNuvem, controle: CONTROLE_KZ, dadosObra: acesso.obra });
     telaEntrada.definirAcessoPortal({ ...usuarioKZ });
+    abrirVersaoDoPortal();
   } catch (erro) {
+    soltarCarregamentoInicial(false, 'Não foi possível conferir o acesso');
     console.warn('[FD] Login do Portal KZ não detectado:', erro.message);
   }
 }
-detectarAcessoPortal();
+iniciarFD();
 
 })();
 </script>
