@@ -1255,7 +1255,9 @@ button.fd-ins__nome:hover { color: #1d4ed8; text-decoration: underline; }
 .fd-ins__tab { table-layout: fixed; width: 100%; min-width: 1300px; }
 .fd-ins__tab td { vertical-align: middle; }
 .fd-ins__tab th:nth-child(2) { width: 56px; } .fd-ins__tab th:nth-child(3) { width: 118px; } .fd-ins__tab th:nth-child(4) { width: 108px; } .fd-ins__tab th:nth-child(5) { width: 90px; }
-.fd-ins__tab th:nth-child(6) { width: 150px; } .fd-ins__tab th:nth-child(7) { width: 110px; } .fd-ins__tab th:nth-child(8) { width: 130px; } .fd-ins__tab th:nth-child(9) { width: 52px; } .fd-ins__tab th:nth-child(10) { width: 190px; }
+.fd-ins__tab th:nth-child(6) { width: 150px; } .fd-ins__tab th:nth-child(7) { width: 110px; } .fd-ins__tab th:nth-child(8) { width: 130px; } .fd-ins__tab th:nth-child(9) { width: 190px; }
+.ctc-main .ctc-toolbar .fd-btn-pad { color: #94a3b8; background: transparent; border-color: transparent; box-shadow: none; }
+.ctc-main .ctc-toolbar .fd-btn-pad:hover { color: #475569; background: #f1f5f9; }
 .fd-ins__tab td.fd-ins__prod, .fd-ins__tab .fd-ins__esp { white-space: normal; overflow-wrap: anywhere; }
 .fd-ins__pnome { font-weight: 600; color: #1e293b; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fd-ins__esp { font-size: 11.5px; color: #64748b; margin-top: 2px; }
@@ -10284,12 +10286,11 @@ function paginaInsumosLista() {
   const { lista, todos, totalFat } = gruposProdutosFD();
   const vigente = insumos.reduce((t, i) => t + valorVigente(i), 0);
   const nDesc = todos.reduce((t, g) => t + g.descricoes.size, 0);
-  const nA = todos.filter((g) => g.abc === 'A').length;
-  const kpis = h('div', { class: 'ctc-grid ctc-grid--4' },
+  /* v1.145.1: sem curva ABC na tela (pedido da usuaria) */
+  const kpis = h('div', { class: 'ctc-grid ctc-grid--3' },
     criarKpi({ rotulo: 'Insumos', valor: String(insumos.length), sub: `valor vigente ${formatarMoeda(vigente)}` }).elemento,
     criarKpi({ rotulo: 'Produtos', valor: String(todos.length), sub: nDesc > todos.length ? `${nDesc} descrições juntadas em ${todos.length} produtos` : 'nenhuma descrição repetida' }).elemento,
-    criarKpi({ rotulo: 'Faturado em produtos (NFs)', valor: formatarMoeda(totalFat), sub: `${todos.filter((g) => g.valorFaturado > 0.004).length} produto(s) com faturamento` }).elemento,
-    criarKpi({ rotulo: 'Curva ABC · classe A', valor: `${nA} produto(s)`, sub: 'somam até 80% do valor faturado', destaque: 'neutral' }).elemento);
+    criarKpi({ rotulo: 'Faturado em produtos (NFs)', valor: formatarMoeda(totalFat), sub: `${todos.filter((g) => g.valorFaturado > 0.004).length} produto(s) com faturamento` }).elemento);
 
   const area = h('div', { class: 'ctc-stack' });
   const busca = h('input', { type: 'search', class: 'ctc-input fd-ins-busca', placeholder: 'Buscar insumo ou produto…', value: buscaInsumosFD });
@@ -10301,15 +10302,15 @@ function paginaInsumosLista() {
   busca.addEventListener('input', () => { buscaInsumosFD = busca.value; pinta(); });
   pinta();
   const legenda = h('div', { class: 'ctc-text-xs ctc-text-subtle' },
-    'Qtd. contratada = soma dos produtos nos pedidos; qtd. faturada = soma dos itens das NFs. Descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. ',
-    'Curva ABC pelo valor faturado de todos os produtos: A = até 80% do valor, B = até 95%, C = o resto.');
+    'Qtd. contratada = soma dos produtos nos pedidos; qtd. faturada = soma dos itens das NFs. Descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só.');
   const barra = h('div', { class: 'ctc-toolbar' },
     botaoFD({ texto: 'Novo insumo', icone: 'mais', variante: 'primary', apenasEdicao: true, classe: 'fd-acao-destaque', onClick: () => abrirModalInsumo() }),
-    botaoFD({ texto: 'Padronizar nomes e medidas', icone: 'editar', variante: 'outline', classe: 'fd-btn-discreto', apenasEdicao: true, titulo: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (com prévia)', onClick: abrirPadronizarNomesFD }),
     h('label', { class: 'fd-ins-barra' }, criarIcone('busca', 16), busca),
     h('span', { class: 'ctc-spacer' }),
     botaoFD({ texto: 'Importar', icone: 'upload', variante: 'ghost', apenasEdicao: true, titulo: 'Importar insumos (Excel/CSV)', onClick: importarInsumos }),
-    botaoFD({ texto: 'Exportar Excel', icone: 'download', variante: 'ghost', titulo: 'Insumos, produtos, quantidades e curva ABC', onClick: () => exportarInsumosProdutosFD() }));
+    botaoFD({ texto: 'Exportar Excel', icone: 'download', variante: 'ghost', titulo: 'Insumos, produtos e quantidades', onClick: () => exportarInsumosProdutosFD() }),
+    /* v1.145.1: so o lapis, discreto, ao lado da exportacao */
+    botaoFD({ icone: 'editar', variante: 'ghost', tamanho: 'sm', classe: 'fd-btn-pad', apenasEdicao: true, titulo: 'Padronizar nomes e medidas (com prévia)', onClick: abrirPadronizarNomesFD }));
   return [alertaFicticio(), kpis, barra, area, legenda];
 }
 
@@ -10373,14 +10374,13 @@ function blocoInsumoFD({ ins, grupos }, q) {
       h('td', {}, g.soSolto ? '' : h('div', { class: 'fd-ins__mini' }, h('span', { style: { width: `${Math.min(100, pctFat)}%` } }), h('em', {}, formatarPercentual(pctFat)))),
       h('td', { class: 'ctc-col--num' }, medio == null ? '—' : formatarMoeda(medio)),
       h('td', { class: 'ctc-col--num fd-ins__forte' }, formatarMoeda(g.valorFaturado)),
-      h('td', { class: 'ctc-col--center' }, g.abc ? h('span', { class: `fd-abc fd-abc--${g.abc}`, title: `${formatarPercentual(g.pct)} do faturado · acumulado ${formatarPercentual(g.pctAcum)}` }, g.abc) : h('span', { class: 'ctc-text-subtle' }, '—')),
       h('td', {}, acao));
   });
   det.append(h('div', { class: 'ctc-table-wrap ctc-table-wrap--auto' }, h('table', { class: 'ctc-table ctc-table--compact fd-ins__tab' },
     h('thead', {}, h('tr', {},
       h('th', {}, 'Produto e especificação'), h('th', { class: 'ctc-col--center' }, 'Un.'), h('th', { class: 'ctc-col--num' }, 'Qtd. contratada'),
       h('th', { class: 'ctc-col--num' }, 'Qtd. faturada'), h('th', { class: 'ctc-col--num' }, 'Saldo'), h('th', {}, '% faturado'),
-      h('th', { class: 'ctc-col--num' }, 'Preço médio'), h('th', { class: 'ctc-col--num' }, 'Valor faturado'), h('th', { class: 'ctc-col--center', title: 'Curva ABC pelo valor faturado' }, 'ABC'), h('th', {}, ''))),
+      h('th', { class: 'ctc-col--num' }, 'Preço médio'), h('th', { class: 'ctc-col--num' }, 'Valor faturado'), h('th', {}, ''))),
     h('tbody', {}, linhas))));
   return det;
 }
@@ -10394,12 +10394,12 @@ async function exportarInsumosProdutosFD() {
     Especificação: [...g.detalhes].join(' | '), Terceiros: [...g.terceiros].join(', '), Pedidos: [...g.pedidos].join(', '),
     'Qtd. contratada': g.soSolto ? null : g.qtdContratada, 'Qtd. faturada': g.qtdFaturada, 'Saldo qtd.': g.soSolto ? null : g.qtdContratada - g.qtdFaturada,
     'Preço médio (R$)': g.qtdFaturada > 0 ? g.valorFaturado / g.qtdFaturada : null, 'Valor contratado (R$)': g.valorContratado, 'Valor faturado (R$)': g.valorFaturado,
-    '% do faturado': g.pct ?? null, '% acumulado': g.pctAcum ?? null, 'Curva ABC': g.abc || '',
+    '% do faturado': g.pct ?? null,
   })));
   const cabecalho = Object.keys(linhas[0] || { Insumo: '' });
   await exportarPlanilha(`Insumos e produtos — ${obra.nome || 'obra'}`, [{
     nome: 'Insumos e produtos', cabecalho, linhas: linhas.map((l) => cabecalho.map((c) => l[c])),
-    descricao: 'Produtos de cada insumo (descrições parecidas juntadas), quantidades contratadas e faturadas e curva ABC pelo valor faturado.',
+    descricao: 'Produtos de cada insumo (descrições parecidas juntadas), quantidades contratadas e faturadas e valor faturado.',
   }]);
 }
 
@@ -20053,7 +20053,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.145.0';
+const VERSAO_FD = '1.145.1';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -21112,10 +21112,10 @@ Object.assign(TOURS_FD, {
     { pagina: 'insumos', janela: true, antes: J_INSUMO, sel: BT('Salvar', 'modal'), edicao: true, tit: 'Salvar', txt: 'Grava o insumo. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.' },
   ] },
   insumos: { t: 'Tela Insumos', passos: [
-    { pagina: 'insumos', sel: SEL('.ctc-main .fd-ins'), tit: 'Insumos e produtos', txt: 'Cada insumo mostra os produtos já contratados e faturados, com quantidades, preço médio e a <b>curva ABC</b>. Descrições parecidas (maiúsculas, abreviações) contam como um produto só; passe o mouse em "descrições" para ver quais foram juntadas.' },
+    { pagina: 'insumos', sel: SEL('.ctc-main .fd-ins'), tit: 'Insumos e produtos', txt: 'Cada insumo mostra os produtos já contratados e faturados, com quantidades, preço médio e valor faturado. Descrições parecidas (maiúsculas, abreviações) contam como um produto só; passe o mouse em "descrições" para ver quais foram juntadas.' },
     { pagina: 'insumos', sel: BT('Novo insumo'), edicao: true, tit: '➕ Novo insumo', txt: 'Cadastra um insumo (nome e valor total). Para editar ou excluir, clique no nome do insumo.' },
-    { pagina: 'insumos', sel: BT('Padronizar nomes'), edicao: true, tit: 'Padronizar nomes e medidas', txt: 'Deixa nomes e unidades de insumos e produtos no mesmo padrão (ex.: CA50 → CA-50, TO → t). Mostra a prévia (hoje → fica) antes de aplicar.' },
-    { pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main'), tit: '⬇ Exportar Excel', txt: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.' },
+    { pagina: 'insumos', sel: SEL('.ctc-main .fd-btn-pad'), edicao: true, tit: '✏ Padronizar nomes e medidas', txt: 'O lápis ao lado do Exportar Excel deixa nomes e unidades de insumos e produtos no mesmo padrão (ex.: CA50 → CA-50, TO → t). Mostra a prévia (hoje → fica) antes de aplicar.' },
+    { pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main'), tit: '⬇ Exportar Excel', txt: 'Baixa insumos, produtos e quantidades em Excel.' },
   ] },
   projecao: { t: 'Projeção por BM', passos: [
     { pagina: 'medicao', sel: SEL(`.ctc-main .ctc-table-wrap`), tit: 'Grade de previsto', txt: 'Uma linha por insumo e uma coluna por BM. Digite o previsto de cada BM; o total deve fechar com o valor do insumo.' },
@@ -21282,9 +21282,9 @@ const AJUDA_FD = {
   /* Insumos */
   novo_insumo: { grupo: 'Insumos', t: 'Novo insumo', p: 'novo insumo cadastrar incluir', f: 'Cadastra um insumo com nome e valor total. Ele passa a aparecer no Dashboard e pode receber terceiros e pedidos.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Novo insumo'), tour: 'insumo_novo' },
   importar_insumos: { grupo: 'Insumos', t: 'Importar (Insumos)', p: 'importar insumos planilha excel csv', f: 'Importa os insumos de uma planilha Excel/CSV (nada é gravado antes da confirmação).', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Importar', '.ctc-main') },
-  exportar_insumos: { grupo: 'Insumos', t: 'Exportar Excel (Insumos)', p: 'exportar insumos produtos excel curva abc', f: 'Baixa insumos, produtos, quantidades e a curva ABC em Excel.', onde: 'Insumos, na barra de botões.', pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main') },
-  padronizar_nomes: { grupo: 'Insumos', t: 'Padronizar nomes e medidas', p: 'padronizar nomes maiusculas minusculas padrao insumos produtos unidade medida tonelada to ton m3 ca50 ca-50', f: 'Deixa nomes e unidades no mesmo padrão: Primeira Letra Maiúscula; códigos sempre iguais (CA50 / CA 50 → CA-50, DN300 → DN 300); número e medida separados (10mm → 10 mm); unidades iguais (t, TO, ton, tonelada → t; M3 → m³; und → un). Mostra a prévia antes; você desmarca o que não quiser mudar. Depois disso, as unidades de tudo que for lançado ou editado já entram no padrão.', onde: 'Insumos, na barra de botões.', edicao: true, pagina: 'insumos', sel: BT('Padronizar nomes') },
-  curva_abc: { grupo: 'Insumos', t: 'Produtos juntados e curva ABC', p: 'curva abc produtos iguais parecidos juntar separar quantidade faturada', f: 'Na tela Insumos, descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. Quando dois produtos parecem iguais mas têm nomes diferentes, aparece o botão <b>Juntar com…</b>; <b>Separar</b> desfaz. A coluna ABC classifica os produtos pelo valor faturado: A = até 80% do valor, B = até 95%, C = o resto.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .fd-ins') },
+  exportar_insumos: { grupo: 'Insumos', t: 'Exportar Excel (Insumos)', p: 'exportar insumos produtos excel', f: 'Baixa insumos, produtos e quantidades em Excel.', onde: 'Insumos, na barra de botões.', pagina: 'insumos', sel: BT('Exportar Excel', '.ctc-main') },
+  padronizar_nomes: { grupo: 'Insumos', t: 'Padronizar nomes e medidas', p: 'padronizar nomes maiusculas minusculas padrao insumos produtos unidade medida tonelada to ton m3 ca50 ca-50', f: 'Deixa nomes e unidades no mesmo padrão: Primeira Letra Maiúscula; códigos sempre iguais (CA50 / CA 50 → CA-50, DN300 → DN 300); número e medida separados (10mm → 10 mm); unidades iguais (t, TO, ton, tonelada → t; M3 → m³; und → un). Mostra a prévia antes; você desmarca o que não quiser mudar. Depois disso, as unidades de tudo que for lançado ou editado já entram no padrão.', onde: 'Insumos: o lápis (✏) ao lado do Exportar Excel.', edicao: true, pagina: 'insumos', sel: BT('Padronizar nomes') },
+  curva_abc: { grupo: 'Insumos', t: 'Produtos juntados', p: 'produtos iguais parecidos juntar separar quantidade faturada', f: 'Na tela Insumos, descrições parecidas do mesmo insumo (maiúsculas, abreviações, "10 mm" x "10mm") contam como um produto só. Quando dois produtos parecem iguais mas têm nomes diferentes, aparece o botão <b>Juntar com…</b>; <b>Separar</b> desfaz.', onde: 'Tela Insumos.', pagina: 'insumos', sel: SEL('.ctc-main .fd-ins') },
   projecao_bm: { grupo: 'Boletim de medição', t: 'Projeção por BM', p: 'projecao bm previsto grade boletim medicao', f: 'Grade com o previsto de cada insumo por BM. É a base do previsto na Tendência.', onde: 'Tela Boletim de medição.', pagina: 'medicao', sel: SEL('.ctc-main .ctc-table-wrap'), tour: 'projecao' },
   redistribuir: { grupo: 'Boletim de medição', t: 'Redistribuir diferenças', p: 'redistribuir diferencas bm fechado previsto real', f: 'Nos BMs fechados o previsto passa a ser igual ao real e a diferença é espalhada nos BMs seguintes. Você escolhe como redistribuir e vê a prévia antes de aplicar.', onde: 'Boletim de medição › Projeção por BM.', edicao: true, pagina: 'medicao', sel: BT('Redistribuir diferenças', '.ctc-main') },
   /* Pedidos e produtos */
