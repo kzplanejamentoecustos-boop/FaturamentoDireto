@@ -12235,6 +12235,85 @@ function pedidosPosteriores(ped) {
     && String(p.dataEmissao || '') >= String(ped.dataEmissao || ''));
 }
 
+/* v1.145: itens citados no texto ("linhas 7 e 8", "itens 3, 4 e 5", "itens 2 a 4", "item nº 6") -> numeros 1..total
+   (a numeracao e a da coluna Nº da tabela "Saldo por produto", na ordem dos produtos do pedido). */
+function itensCitadosDistrato(texto, total) {
+  const t = normalizarTexto(texto).replace(/n[ºo°]\.?\s*(?=\d)/g, '');
+  const nums = new Set();
+  const re = /\b(?:linhas?|ite[mn]s?|produtos?|lin|it)\.?\s*(\d+(?:\s*(?:,|;|\/|e|a|ate|-)\s*\d+)*)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const resto = m[1].replace(/(\d+)\s*(?:a|ate|-)\s*(\d+)/g, (_, a, b) => {
+      for (let i = Number(a); i <= Number(b) && i - Number(a) < 300; i += 1) nums.add(i);
+      return ' ';
+    });
+    (resto.match(/\d+/g) || []).forEach((n) => nums.add(Number(n)));
+  }
+  return [...nums].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+}
+
+/** v1.145: paragrafo produto a produto do que esta sendo distratado (nums = numeros 1..n; vazio = todos com saldo). */
+function detalheItensDistrato(ret, nums = [], variante = 0) {
+  const itens = ret.itens || [];
+  let lista = (nums.length ? nums : itens.map((_, i) => i + 1).filter((n) => vn(itens[n - 1].saldoQtd) > 1e-9))
+    .map((n) => ({ n, x: itens[n - 1] })).filter((o) => o.x);
+  if (!lista.length) return '';
+  let resto = 0;
+  if (!nums.length && lista.length > 10) {
+    const ord = [...lista].sort((a, b) => vn(b.x.saldoCom) - vn(a.x.saldoCom));
+    resto = ord.length - 10;
+    const top = new Set(ord.slice(0, 10).map((o) => o.n));
+    lista = lista.filter((o) => top.has(o.n));
+  }
+  const q = (v, un) => `${numExato(v)}${un ? ` ${un}` : ''}`;
+  const frase = ({ n, x }) => {
+    const un = x.unidade || '';
+    const desc = `${x.descricao}${x.detalhe ? `, ${x.detalhe}` : ''}`;
+    if (vn(x.saldoQtd) <= 1e-9) return `item ${n} — ${desc}: contratados ${q(x.qtdContratada, un)} e faturados ${q(x.qtdFaturada, un)}, sem saldo a distratar`;
+    return `item ${n} — ${desc}: contratados ${q(x.qtdContratada, un)}, faturados ${q(x.qtdFaturada, un)}, distratando-se o saldo de ${q(x.saldoQtd, un)} a ${moedaRel(x.unitCom)}${un ? `/${un}` : ''}, no valor de ${moedaRel(x.saldoCom)}`;
+  };
+  const partes = lista.map(frase);
+  const junta = partes.length > 1 ? `${partes.slice(0, -1).join('; ')}; e ${partes[partes.length - 1]}` : partes[0];
+  const total = lista.reduce((t, o) => t + Math.max(0, vn(o.x.saldoCom)), 0);
+  const um = lista.length === 1;
+  const abre = [
+    um ? 'O distrato refere-se ao seguinte produto: ' : 'O distrato refere-se aos seguintes produtos: ',
+    um ? 'Especificamente, é distratado o ' : 'Especificamente, são distratados os produtos: ',
+    um ? 'Detalhamento do que é distratado: ' : 'Detalhamento, produto a produto, do que é distratado: ',
+  ][Math.abs(variante) % 3];
+  const somaTxt = lista.length > 1 ? `, somando ${moedaRel(total)}` : '';
+  const restoTxt = resto ? ` Os demais ${resto} produtos com saldo constam no item "Saldo por produto" deste anexo.` : '';
+  return `${abre}${junta}${somaTxt}.${restoTxt}`;
+}
+
+/* v1.145: pedidos escritos para o "Melhorar meu texto" (no campo proprio ou dentro da descricao):
+   especificar/detalhar linhas, deixar curto ou detalhado, tirar faturamento/novos pedidos, acrescentar "que ...". */
+const RE_INSTRUCAO_DIST = /^(?:por favor,?\s*|favor\s+|pf,?\s*)?(?:especifi|detalh|cit[ae]|citar|mencion|inclu|acrescent|coloqu|coloca|adicion|retir|tir[ae]\b|remov|exclu[ai]|resum|encurt|deix[ae]|fa[çc]a\b|escrev|reescrev|expliqu|explic|list[ae]|destaq|ressalt|seja\b|quero\b|preciso\b|gostaria|melhor[ae]|diga\b|fale\b|separ[ae]|mostr[ae]|apresent[ae])/i;
+function interpretarPedidoDistrato(textos, ret) {
+  const total = (ret.itens || []).length;
+  const op = { itens: [], todosItens: false, curto: false, detalhado: false, semFaturamento: false, semNovos: false, extras: [], entendidos: [], naoEntendidos: [] };
+  textos.map((s) => String(s || '').trim()).filter(Boolean).forEach((s) => {
+    const n = normalizarTexto(s);
+    let ok = false;
+    const nums = itensCitadosDistrato(s, total);
+    if (nums.length) { nums.forEach((x) => { if (!op.itens.includes(x)) op.itens.push(x); }); ok = true; }
+    if (!nums.length && /(produto a produto|cada produto|cada item|item a item|por produto|por item|os produtos|os itens|todos os (?:produtos|itens)|quais produtos|o que foi distratado|o que sera distratado|especifi|detalhe)/.test(n)) { op.todosItens = true; ok = true; }
+    if (/(resum|curt|enxut|breve|objetiv|menor|sucint|direto)/.test(n)) { op.curto = true; ok = true; }
+    if (/(detalhad|complet|mais informa|mais coisa|mais dado|mais especific|aprofund|maior|longo)/.test(n)) { op.detalhado = true; ok = true; }
+    if (/\b(retir|tir[ae]|remov|sem|exclu|nao (?:fale|cite|coloque|mencione))\w*\s.*(faturad|faturamento|nota)/.test(n)) { op.semFaturamento = true; ok = true; }
+    if (/\b(retir|tir[ae]|remov|sem|exclu|nao (?:fale|cite|coloque|mencione))\w*\s.*novos? pedidos?/.test(n)) { op.semNovos = true; ok = true; }
+    const ac = s.match(/(?:cit[ae]r?|mencion\w*|inclu\w*|acrescent\w*|coloqu\w*|coloca\w*|adicion\w*|inform\w*|destaq\w*|ressalt\w*|diga|fale|expli\w*)\s+(?:tamb[eé]m\s+)?(?:no texto\s+)?(?:que|o fato de que|sobre)\s+(.+)$/i);
+    if (ac) {
+      let x = limparTextoDistrato(ac[1]).replace(/[.;!\s]+$/, '');
+      x = x.charAt(0).toLowerCase() + x.slice(1);
+      if (x.length > 3) { op.extras.push(x); ok = true; }
+    }
+    (ok ? op.entendidos : op.naoEntendidos).push(s);
+  });
+  if (op.curto && op.detalhado) op.detalhado = false;
+  return op;
+}
+
 function descricaoAutomaticaDistrato(ped, motivo, ret = retratoDistrato(ped)) {
   const ter = terceiroDoPedido(ped);
   const ins = insumoDoPedido(ped);
@@ -12251,6 +12330,9 @@ function descricaoAutomaticaDistrato(ped, motivo, ret = retratoDistrato(ped)) {
     `Solicita-se o distrato do saldo remanescente de ${moedaRel(ret.valorSaldo)} do Pedido de Compra nº ${ped.numero}${ped.dataEmissao ? `, emitido em ${dataRel(ped.dataEmissao)}` : ''}, junto ao fornecedor ${ter?.nome || '—'}, referente à atividade ${ins?.nome || '—'}, uma vez que ${razao}.`,
     `Até a presente data foram faturados ${moedaRel(ret.faturado)} (${percRel(perc, 2)} do valor do pedido) em ${ret.qtdNotas} nota(s) fiscal(is), restando ${moedaRel(ret.valorSaldo)} (${percRel(100 - perc, 2)}), que deixam de ser necessários para o atendimento da demanda.`,
   ];
+  /* v1.145: o que e distratado, produto a produto */
+  const det = detalheItensDistrato(ret);
+  if (det) partes.push(det);
   if (novos.length) partes.push(`Ressalta-se que ${novos.length === 1 ? 'novo pedido já foi emitido' : 'novos pedidos já foram emitidos'} (${novos.map((p) => `nº ${p.numero}`).join(', ')}) a fim de garantir o suprimento das demandas futuras.`);
   partes.push('Com o distrato, o valor correspondente deixa de estar comprometido com este pedido e retorna ao saldo disponível da atividade contratual.');
   return partes.join(' ');
@@ -12291,16 +12373,28 @@ function motivosDoTextoDistrato(texto, ped) {
   const ter = terceiroDoPedido(ped);
   const ins = insumoDoPedido(ped);
   let t = limparTextoDistrato(texto);
+  /* v1.145: tira o detalhamento produto a produto gerado antes (e refeito a partir dos dados) */
+  t = t.replace(/(?:O distrato refere-se a(?:o|os) seguintes? produtos?|Especificamente, (?:é|são) distratad\w*(?: os produtos)?|Detalhamento(?:, produto a produto,)? do que é distratado):[\s\S]*?\.(?=\s+[A-ZÀ-Ú]|\s*$)/g, ' ')
+    .replace(/Os demais \d+ produtos com saldo constam[^.]*\./g, ' ').replace(/Ressalta-se, ainda, que [^.]*\./g, ' ');
   /* protege abreviacoes antes de separar as frases */
   t = t.replace(/\bS\.\s?A\./g, 'S§A§').replace(/\bLtda\./gi, 'Ltda§').replace(/\bn[º°]\./gi, 'nº').replace(/\bEx\./g, 'Ex§');
   const padrao = /^(solicita-se|vimos solicitar|fica solicitado|por meio desta|referente ao pedido|at[eé] a presente data|do valor contratado|foram faturados|ressalta-se que|com o distrato|dessa forma|diante do exposto|assim,|desse modo|o saldo correspondente|o valor correspondente|a solicita[çc][ãa]o (se justifica|decorre)|o distrato (é necess[áa]rio|se faz necess[áa]rio|se justifica)|os motivos|justifica-se|motivo:|motivos:)/i;
   const frases = t.split(/(?<=[.!?;])\s+/).map((f) => f.trim()).filter(Boolean);
   const motivos = [];
+  const instrucoes = [];
   frases.forEach((f) => {
     let x = f;
+    /* v1.145: frase que e um PEDIDO para o texto ("especifique as linhas 7 e 8", "deixe mais curto") nao vira motivo */
+    if (RE_INSTRUCAO_DIST.test(x)) {
+      /* "quero distratar as linhas 7 e 8 pois o projeto mudou": o pedido e a parte antes; o motivo, a parte depois */
+      const causa = x.match(/^(.*?)\s*,?\s+(?:pois|porque|uma vez que|j[áa] que|visto que|devido a|em raz[ãa]o de|tendo em vista que)\s+(.+)$/i);
+      instrucoes.push((causa ? causa[1] : x).replace(/S§A§/g, 'S.A.').replace(/§/g, '.'));
+      if (!causa) return;
+      x = causa[2];
+    }
     /* frase de abertura (com o nº do pedido): aproveita o que vier depois de "uma vez que / pois / porque" */
     if (padrao.test(x) || (ped.numero && x.includes(ped.numero))) {
-      const m = x.match(/(?:uma vez que|pois|porque|em raz[ãa]o de|devido a|tendo em vista que)\s+(.+)$/i);
+      const m = x.match(/(?:uma vez que|pois|porque|em raz[ãa]o de|devido a|tendo em vista que|pelo fato de que|(?:motivo|raz[ãa]o) (?:da solicita[çc][ãa]o )?[ée] que)\s+(.+)$/i);
       if (!m) return;
       x = m[1];
     }
@@ -12325,11 +12419,26 @@ function motivosDoTextoDistrato(texto, ped) {
       motivos.push(r.replace(/S§A§/g, 'S.A.').replace(/§/g, '.'));
     });
   });
-  return motivos;
+  return { motivos, instrucoes };
 }
 
-function melhorarTextoDistrato(texto, ped, ret = retratoDistrato(ped), { variante = 0, motivo = '', motivosGuardados = null } = {}) {
-  const motivos = motivosGuardados || motivosDoTextoDistrato(texto, ped);
+function melhorarTextoDistrato(texto, ped, ret = retratoDistrato(ped), { variante = 0, motivo = '', motivosGuardados = null, instrucoesGuardadas = null, pedido = '' } = {}) {
+  const ext = motivosGuardados ? { motivos: motivosGuardados, instrucoes: instrucoesGuardadas || [] } : motivosDoTextoDistrato(texto, ped);
+  const { motivos, instrucoes } = ext;
+  /* v1.145: le o que foi pedido (campo "O que mudar no texto" + frases de pedido escritas na descricao) */
+  const op = interpretarPedidoDistrato([...instrucoes, ...String(pedido || '').split(/[\n;]+|\.\s+/)], ret);
+  const nItens = (ret.itens || []).length;
+  const citadosMotivos = itensCitadosDistrato(motivos.join(' '), nItens);
+  const nums = [...new Set([...op.itens, ...citadosMotivos])].sort((a, b) => a - b);
+  const avisos = [];
+  if (nums.length) {
+    const semSaldo = nums.filter((n) => vn(ret.itens[n - 1].saldoQtd) <= 1e-9);
+    if (semSaldo.length) avisos.push(`${semSaldo.length === 1 ? 'O item' : 'Os itens'} ${semSaldo.join(', ')} não ${semSaldo.length === 1 ? 'tem' : 'têm'} saldo a distratar.`);
+    const soma = nums.reduce((t, n) => t + Math.max(0, vn(ret.itens[n - 1].saldoCom)), 0);
+    if (Math.abs(soma - vn(ret.valorSaldo)) > 0.01) avisos.push(`Os itens citados somam ${formatarMoeda(soma)}, mas o saldo do pedido que será distratado é ${formatarMoeda(ret.valorSaldo)} (o distrato leva o saldo inteiro do pedido).`);
+  }
+  const fora = [...`${pedido || ''} ${instrucoes.join(' ')} ${motivos.join(' ')}`.matchAll(/\b(?:linhas?|ite[mn]s?)\s*(\d+)/gi)].map((m) => Number(m[1])).filter((n) => n > nItens);
+  if (fora.length) avisos.push(`O pedido tem ${nItens} produto(s); não existe item ${[...new Set(fora)].join(', ')}.`);
   const ter = terceiroDoPedido(ped);
   const ins = insumoDoPedido(ped);
   const forn = ter?.nome || '—';
@@ -12382,13 +12491,19 @@ function melhorarTextoDistrato(texto, ped, ret = retratoDistrato(ped), { variant
     `Ressalta-se que ${novos.length === 1 ? 'novo pedido já foi emitido' : 'novos pedidos já foram emitidos'} (${novos.map((p) => `nº ${p.numero}`).join(', ')}) a fim de garantir o suprimento das demandas futuras.`,
     `As demandas futuras já estão cobertas por ${novos.length === 1 ? 'novo pedido' : 'novos pedidos'} (${novos.map((p) => `nº ${p.numero}`).join(', ')}).`,
   ]) : '';
+  /* v1.145: produto a produto (os itens pedidos/citados; sem pedido, todos com saldo, exceto no texto curto) */
+  const detalhe = (nums.length || op.todosItens || op.detalhado || !op.curto) ? detalheItensDistrato(ret, nums, v) : '';
+  const extrasTxt = op.extras.map((x) => `Ressalta-se, ainda, que ${x}.`).join(' ');
   const fechamento = esc4([
     `Com o distrato, o valor correspondente deixa de estar comprometido com este pedido e retorna ao saldo disponível da atividade ${ativ}.`,
     `Dessa forma, o saldo de ${saldo} deixa de estar comprometido e volta a ficar disponível na atividade ${ativ}.`,
     `Diante do exposto, solicita-se a aprovação do distrato, com a liberação de ${saldo} para a atividade ${ativ}.`,
     `Assim, o valor de ${saldo} retorna ao saldo disponível da atividade ${ativ}, encerrando os compromissos deste pedido.`,
   ], 3);
-  return { texto: [abertura, faturamento, razoes, novosTxt, fechamento].filter(Boolean).join(' '), motivos };
+  const partes = op.curto
+    ? [abertura, razoes, detalhe, extrasTxt, op.semNovos ? '' : novosTxt, fechamento]
+    : [abertura, op.semFaturamento ? '' : faturamento, razoes, detalhe, extrasTxt, op.semNovos ? '' : novosTxt, fechamento];
+  return { texto: partes.filter(Boolean).join(' '), motivos, instrucoes, op, nums, avisos };
 }
 
 /** Distratos do pedido no resumo: o ativo com as acoes do seu status e o historico de reprovados. */
@@ -12530,7 +12645,18 @@ function abrirDistrato(ped, existente = null) {
     },
   });
   const campoDesc = () => formulario.campo('descricao');
-  const melhoria = { cliques: 0, motivos: null, ultimo: '' };
+  if (campoDesc()) campoDesc().rows = 8;
+  const melhoria = { cliques: 0, motivos: null, instrucoes: null, ultimo: '', pedido: '' };
+  /* v1.145: pedido para o texto, lido pelo "Melhorar meu texto" */
+  const campoPedido = h('input', {
+    type: 'text', class: 'ctc-input', style: { flex: '1 1 380px', minWidth: '260px' },
+    placeholder: 'O que mudar no texto? Ex.: especifique as linhas 7 e 8 · deixe mais curto · cite que o projeto mudou',
+    title: 'Escreva o que você quer e clique em "Melhorar meu texto". Entendo: linhas/itens (7 e 8, 2 a 4), produto a produto, mais curto, mais detalhado, sem o faturado, sem novos pedidos, "cite que ...".',
+    onKeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); botaoMelhorar.click(); } },
+  });
+  const linhaPedido = h('div', { class: 'ctc-toolbar', style: { alignItems: 'center' } },
+    h('span', { class: 'ctc-text-sm ctc-text-strong' }, '✍ Pedido para o texto:'), campoPedido);
+  let botaoMelhorar;
   const ferramentas = h('div', { class: 'ctc-toolbar' },
     criarBotao({
       texto: 'Gerar descrição automática', icone: 'documento', variante: 'outline', tamanho: 'sm',
@@ -12539,25 +12665,39 @@ function abrirDistrato(ped, existente = null) {
         campoDesc().value = descricaoAutomaticaDistrato(ped, v.motivo === 'Outro' ? v.motivoOutro : v.motivo, ret);
       },
     }),
-    criarBotao({
+    (botaoMelhorar = criarBotao({
       texto: 'Melhorar meu texto', icone: 'editar', variante: 'outline', tamanho: 'sm',
-      titulo: 'Reescreve a descrição de forma formal, com os dados do pedido e os seus motivos; cada clique traz outra redação',
+      titulo: 'Reescreve a descrição de forma formal, com os dados do pedido, os seus motivos e o que você pediu; cada clique traz outra redação',
       onClick: () => {
-        /* v1.118: cada clique = outra redacao; os motivos do usuario ficam guardados enquanto o texto nao for editado a mao */
+        /* v1.118: cada clique = outra redacao; os motivos do usuario ficam guardados enquanto o texto nao for editado a mao.
+           v1.145: tambem le o "Pedido para o texto" e frases de pedido escritas na descricao */
         const atual = campoDesc().value;
+        const pedido = campoPedido.value.trim();
         const mesmo = melhoria.ultimo && atual === melhoria.ultimo;
         const v = formulario.obterValores();
         const r = melhorarTextoDistrato(atual, ped, ret, {
-          variante: mesmo ? melhoria.cliques : 0,
+          variante: mesmo && pedido === melhoria.pedido ? melhoria.cliques : 0,
           motivo: v.motivo === 'Outro' ? v.motivoOutro : v.motivo,
           motivosGuardados: mesmo ? melhoria.motivos : null,
+          instrucoesGuardadas: mesmo ? melhoria.instrucoes : null,
+          pedido,
         });
-        melhoria.cliques = (mesmo ? melhoria.cliques : 0) + 1;
-        melhoria.motivos = r.motivos; melhoria.ultimo = r.texto;
+        melhoria.cliques = (mesmo && pedido === melhoria.pedido ? melhoria.cliques : 0) + 1;
+        Object.assign(melhoria, { motivos: r.motivos, instrucoes: r.instrucoes, ultimo: r.texto, pedido });
         campoDesc().value = r.texto;
-        toast.info(`Texto reformulado (versão ${((melhoria.cliques - 1) % 4) + 1} de 4)`, 'Clique de novo para outra redação. Confira antes de salvar.');
+        const o = r.op;
+        const feito = [
+          r.nums.length ? `detalhei ${r.nums.length === 1 ? 'o item' : 'os itens'} ${r.nums.join(', ')}` : (o.todosItens || o.detalhado ? 'detalhei produto a produto' : ''),
+          o.curto ? 'deixei mais curto' : '', o.detalhado ? 'deixei mais detalhado' : '',
+          o.semFaturamento ? 'tirei o faturado' : '', o.semNovos ? 'tirei os novos pedidos' : '',
+          o.extras.length ? `acrescentei: ${o.extras.join('; ')}` : '',
+        ].filter(Boolean);
+        if (o.naoEntendidos.length) toast.aviso('Não entendi parte do pedido', `"${o.naoEntendidos.join('" · "')}". Tente: "especifique as linhas 7 e 8", "deixe mais curto", "sem o faturado", "cite que ...".`);
+        if (r.avisos.length) toast.aviso('Confira os itens', r.avisos.join(' '));
+        toast.info(feito.length ? `Feito: ${feito.join(' · ')}` : `Texto reformulado (versão ${((melhoria.cliques - 1) % 4) + 1} de 4)`,
+          'Clique de novo para outra redação. Confira antes de salvar.');
       },
-    }),
+    })),
     criarBotao({ texto: 'Limpar', variante: 'ghost', tamanho: 'sm', onClick: () => { campoDesc().value = ''; campoDesc().focus(); } }));
   const perc = ret.valorOriginal > 0 ? (ret.faturado / ret.valorOriginal) * 100 : 0;
   const resumo = h('div', { class: 'ctc-grid ctc-grid--4' },
@@ -12566,8 +12706,9 @@ function abrirDistrato(ped, existente = null) {
     criarKpi({ rotulo: 'Saldo a distratar', valor: formatarMoeda(ret.valorSaldo), variante: 'warning', sub: `${formatarPercentual(100 - perc, { casas: 2 })} do pedido` }).elemento,
     criarKpi({ rotulo: 'Volta para a atividade', valor: insumoDoPedido(ped)?.nome || '—', sub: 'após a aprovação do distrato' }).elemento);
   const itens = criarTabela({
-    dados: ret.itens.map((x) => ({ ...x })), compacta: true, altura: 'auto',
+    dados: ret.itens.map((x, i) => ({ ...x, nItem: i + 1 })), compacta: true, altura: 'auto',
     colunas: [
+      { campo: 'nItem', titulo: 'Nº' },
       { campo: 'descricao', titulo: 'Produto' }, { campo: 'unidade', titulo: 'Un' },
       { campo: 'qtdContratada', titulo: 'Contratado', render: (v) => numExato(v) }, { campo: 'qtdFaturada', titulo: 'Faturado', render: (v) => numExato(v) },
       { campo: 'saldoQtd', titulo: 'Saldo (qtd)', render: (v) => numExato(v) },
@@ -12579,8 +12720,8 @@ function abrirDistrato(ped, existente = null) {
     conteudo: [
       editando ? criarAlerta({ tipo: 'info', mensagem: 'Os valores ficaram registrados na data do distrato; aqui você ajusta número, data, motivo e descrição.' }) : null,
       resumo,
-      formulario.elemento, ferramentas,
-      h('div', { class: 'ctc-text-sm ctc-text-muted' }, 'Saldo por produto (vai no anexo):'),
+      formulario.elemento, linhaPedido, ferramentas,
+      h('div', { class: 'ctc-text-sm ctc-text-muted' }, 'Saldo por produto (vai no anexo). Use o Nº para citar no texto: "linhas 7 e 8".'),
       itens.elemento,
     ],
     acoes: [
@@ -18419,12 +18560,12 @@ function htmlPdfDistrato(dist) {
       <div class="ext">(${esc(valorPorExtenso(dist.valorSaldo))}) — ${percRel(percSaldo, 2)} do valor do pedido</div></div>
       <div class="lado">Status<br><b>${esc(statusDistrato(dist).toUpperCase())}</b><br>${statusDistrato(dist) === 'Aprovado' ? `aprovado em ${dataRel(dist.aprovadoEm || dist.data)} · retorna à atividade ${esc(ins?.nome || '')}` : statusDistrato(dist) === 'Reprovado' ? `reprovado em ${dataRel(dist.reprovadoEm || dist.data)}` : 'aguardando aprovação'}</div></div></div>`);
   /* saldo por produto */
-  const linhasP = (dist.itens || []).map((x) => `<tbody><tr><td class="e"><b>${esc(x.descricao)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}</td>
+  const linhasP = (dist.itens || []).map((x, i) => `<tbody><tr><td class="c">${i + 1}</td><td class="e"><b>${esc(x.descricao)}</b>${x.detalhe ? `<small>${esc(x.detalhe)}</small>` : ''}</td>
       <td class="c">${esc(x.unidade)}</td><td>${numExato(x.qtdContratada)}</td><td>${numExato(x.qtdFaturada)}</td><td class="sal">${numExato(x.saldoQtd)}</td>
       <td>${moedaRel(x.unitCom)}</td><td class="sal">${moedaRel(x.saldoCom)}</td></tr></tbody>`);
-  linhasP.push(`<tbody><tr class="tot"><td class="e" colspan="6">Total do saldo por produto</td><td>${moedaRel((dist.itens || []).reduce((t, x) => t + vn(x.saldoCom), 0))}</td></tr></tbody>`);
+  linhasP.push(`<tbody><tr class="tot"><td class="e" colspan="7">Total do saldo por produto</td><td>${moedaRel((dist.itens || []).reduce((t, x) => t + vn(x.saldoCom), 0))}</td></tr></tbody>`);
   u.push(`<div>${secao(3, 'Saldo por produto')}</div>`);
-  u.push(`<table class="dist-tab" data-dividir><thead><tr><th class="e" style="width:30%">Produto<span class="cont"></span></th><th class="c">Un</th><th>Contratado</th><th>Faturado</th><th>Saldo (qtd)</th><th>Valor unitário</th><th>Saldo</th></tr></thead>${linhasP.join('')}</table>`);
+  u.push(`<table class="dist-tab" data-dividir><thead><tr><th class="c" style="width:4%">Nº<span class="cont"></span></th><th class="e" style="width:30%">Produto</th><th class="c">Un</th><th>Contratado</th><th>Faturado</th><th>Saldo (qtd)</th><th>Valor unitário</th><th>Saldo</th></tr></thead>${linhasP.join('')}</table>`);
   /* notas fiscais faturadas */
   let acum = 0;
   const linhasN = nfs.map((n, i) => {
@@ -19912,7 +20053,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.144.0';
+const VERSAO_FD = '1.145.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -21158,7 +21299,7 @@ const AJUDA_FD = {
   alterar_reidi: { grupo: 'Pedidos e produtos', t: 'Alterar REIDI', p: 'alterar reidi modo pedido produto percentual', f: 'Troca o modo de REIDI do pedido (Sem REIDI, Por pedido com % único ou Por produto) e escolhe se ao recalcular fica fixo o valor SEM ou o COM REIDI.', onde: 'Dentro do pedido.', edicao: true, pagina: 'pedidos', janela: true, antes: J_PED_DETALHE, sel: BT('Alterar REIDI', 'modal') },
   aditivo_pedido: { grupo: 'Pedidos e produtos', t: 'Aditivo de pedido', p: 'aditivo aditivar pedido acrescimo aumentar quantidade saldo produto novo', f: 'Aumenta o pedido: acrescenta quantidade aos produtos já contratados e/ou cria produtos novos. O valor e o saldo do pedido passam a contar o aditivo, que fica registrado (nº, data, motivo e itens) na aba <b>Aditivos</b> do pedido.', onde: 'Dentro do pedido.', edicao: true, pagina: 'pedidos', janela: true, antes: J_PED_DETALHE, sel: BT('Aditivo de pedido', 'modal') },
   distrato: { grupo: 'Pedidos e produtos', t: 'Distrato de saldo', p: 'distrato saldo pedido cancelar encerrar', f: 'Registra a solicitação de distrato do saldo do pedido (status SOLICITADO) e gera o PDF. O saldo só sai do pedido e volta para o insumo quando o distrato é <b>APROVADO</b>.', onde: 'Dentro do pedido.', edicao: true, pagina: 'pedidos', janela: true, antes: J_PED_DETALHE, sel: BT('Distrato de saldo', 'modal'),
-    telas: [{ h: 'Como registrar', passos: ['Abra o pedido e clique em <b>Distrato de saldo</b>.', 'Informe nº do distrato, data e motivo.', 'Escreva a descrição ou use <b>Gerar descrição automática</b> / <b>Melhorar meu texto</b>.', 'Salve e gere o <b>PDF do distrato</b>.', 'Depois, na faixa do distrato no pedido: <b>Aprovar</b>, <b>Reprovar</b>, <b>Voltar para solicitado</b> ou <b>Excluir solicitação</b>.'], aviso: 'Enquanto estiver SOLICITADO o saldo continua no pedido.' }] },
+    telas: [{ h: 'Como registrar', passos: ['Abra o pedido e clique em <b>Distrato de saldo</b>.', 'Informe nº do distrato, data e motivo.', 'Escreva a descrição ou use <b>Gerar descrição automática</b> / <b>Melhorar meu texto</b>. No campo <b>Pedido para o texto</b> escreva o que quer (ex.: "especifique as linhas 7 e 8", "deixe mais curto", "cite que ..."): o Melhorar lê o pedido e detalha produto a produto (o Nº é o da tabela Saldo por produto).', 'Salve e gere o <b>PDF do distrato</b>.', 'Depois, na faixa do distrato no pedido: <b>Aprovar</b>, <b>Reprovar</b>, <b>Voltar para solicitado</b> ou <b>Excluir solicitação</b>.'], aviso: 'Enquanto estiver SOLICITADO o saldo continua no pedido.' }] },
   /* Lançamento de notas */
   novo_terceiro: { grupo: 'Lançamento de notas', t: 'Novo terceiro', p: 'novo terceiro fornecedor cadastrar', f: 'Cadastra um terceiro (fornecedor) ligado a um insumo: nome, CNPJ e UF do emissor.', onde: 'Lançamento de notas › Novo lançamento', edicao: true, pagina: 'base', sel: BT('Novo lançamento'), tour: 'terceiro_novo' },
   novo_pedido: { grupo: 'Lançamento de notas', t: 'Novo pedido', p: 'novo pedido compra cadastrar', f: 'Cadastra um pedido de compra (terceiro, número, data, REIDI, UFs e DIFAL). Depois inclua os produtos.', onde: 'Lançamento de notas › Novo lançamento (ou + Pedido em Pedidos e produtos).', edicao: true, pagina: 'base', sel: BT('Novo lançamento'), tour: 'pedido_novo' },
