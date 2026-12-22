@@ -2873,6 +2873,22 @@ button.fd-ins__nome:hover { color: #1d4ed8; text-decoration: underline; }
 .csd-acesso__ico--ambar { background: #FAEEDA; color: #854F0B; }
 .csd-acesso__ico--roxo { background: #EEEDFE; color: #534AB7; }
 @media (prefers-reduced-motion: reduce) { .csd-nivel__op { transition: none; } .csd-nivel__op:hover:not(:disabled) { transform: none; } }
+
+/* Entrada discreta (Modelo B, 22/12/2026): linha da base cinza com ponto verde, deslize so com contorno e a frase
+   com os links de Privacidade e Termos. So dentro da entrada (.csd-entrar); outros deslizes do controle nao mudam. */
+.ctc-landing .ctc-landing__card--enxuto .ctc-landing__status.is-loaded { font-size: 11.5px; font-weight: 400; color: #64748b; }
+.ctc-landing .ctc-landing__card--enxuto .ctc-landing__status.is-loaded::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #22c55e; vertical-align: 1px; }
+.csd-entrar .csd-dz { --csd-dz-h: 40px; --csd-dz-pad: 3px; box-sizing: border-box; background: #fff; border: 1px solid #cbd5e1; box-shadow: none; }
+.csd-entrar .csd-dz__fill { background: #e8eef6; }
+.csd-entrar .csd-dz__txt { font-size: 13px; font-weight: 500; background: none; color: #64748b; animation: none; }
+.csd-entrar .csd-dz__knob { width: 32px; height: 32px; background: #1e3a5f; color: #fff; box-shadow: none; }
+.csd-entrar .csd-dz__knob svg { width: 16px; height: 16px; }
+.csd-entrar .csd-dz.is-ok { border-color: #16a34a; }
+.csd-entrar .csd-dz.is-ok .csd-dz__fill, .csd-entrar .csd-dz.is-ok .csd-dz__knob { background: #16a34a; }
+.csd-entrar .csd-dz.is-ok .csd-dz__txt { color: #fff; }
+.csd-termos { font-size: 11px; line-height: 17px; color: #64748b; text-align: center; }
+.csd-termos button { padding: 0; border: 0; background: none; font: inherit; color: #1e3a5f; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.csd-termos button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { .csd-dz__txt { animation: none; } .csd-dz.is-mola .csd-dz__knob, .csd-dz.is-mola .csd-dz__fill { transition: none; } }
 
 </style>
@@ -6108,6 +6124,7 @@ function criarTelaEntrada({
   /* v1.142.0: onNovoProjeto(preenchido) devolve a base nova do "Iniciar controle nesta obra" (?versao=nova);
      onDepoisDoLogin() roda depois do login do Entrar (abre a versao pedida pelo Portal, se ainda pendente) */
   onNovoProjeto, onDepoisDoLogin,
+  onVerTermos = () => {},   // v1.147.0: links de Privacidade e Termos abaixo do deslize
 } = {}) {
   let base = baseInicial ? validarBase(JSON.parse(JSON.stringify(baseInicial)), { formato }).base : null;
   /*
@@ -6158,7 +6175,7 @@ function criarTelaEntrada({
     else if (base) texto = `${textoBaseInicial} ${base.controladores.length ? `(${base.controladores.length} controlador${base.controladores.length === 1 ? '' : 'es'})` : ''}`.trim();
     else texto = textoBaseInicial;
     if (pendenteExportar) texto += ' — alterações de controladores ainda não exportadas';
-    status.textContent = importada && base ? `✅ ${texto}` : texto;
+    status.textContent = texto;
     status.classList.toggle('is-loaded', importada);
     /* v1.142.0 (como no Efetivo): sem base aberta a linha de status some; com a base fica verde */
     status.hidden = !importada && !pendenteExportar;
@@ -6265,7 +6282,9 @@ function criarTelaEntrada({
   }
 
   /** v1.120: aceite da Privacidade e Termos de Uso antes de abrir o controle. */
+  let aceitouAoDeslizar = false;   // v1.147.0: deslizar vale como aceite
   async function comAceite(acao) {
+    if (aceitouAoDeslizar) { acao(); return; }
     if (typeof privacidade === 'function' && !(await privacidade())) return;
     acao();
   }
@@ -6673,6 +6692,7 @@ function criarTelaEntrada({
       desenharAcesso();
       return;
     }
+    aceitouAoDeslizar = true;   // deslizar = aceite
     ENTRAR_POR_PERFIL[perfilEscolhido]();
   }
 
@@ -6778,6 +6798,11 @@ function criarTelaEntrada({
   /* v1.142.0: entrada no padrao do Controle de Efetivo (v1.45.1): so logo, titulo, status da base, Nivel de acesso
      e o deslize. Sem "Base de dados" e sem "Novo projeto": a versao e o inicio do controle vem do Portal KZ
      (botao do controle ou engrenagem); o arquivo JSON continua dentro do app (Importar / Exportar > Carregar .json). */
+  /* Deslizar vale como aceite do Aviso de Privacidade e dos Termos de Uso; quem quiser ler abre pelos links */
+  const elTermos = h('div', { class: 'csd-termos' }, 'Ao deslizar, você aceita o ',
+    h('button', { type: 'button', onClick: () => onVerTermos(0) }, 'Aviso de Privacidade'), ' e os ',
+    h('button', { type: 'button', onClick: () => onVerTermos(1) }, 'Termos de Uso'), '.');
+
   const elementoNovo = h('div', { class: 'ctc-landing' },
     h('div', { class: 'ctc-landing__card ctc-landing__card--enxuto' },
       h('div', { class: 'ctc-landing__brand' }, elLogoEntrada, elTituloEntrada),
@@ -6785,7 +6810,8 @@ function criarTelaEntrada({
       linkRemover,
       entrada,
       caixaAcesso,
-      vagaEntrar));
+      vagaEntrar,
+      elTermos));
 
   const elemento = garantirPortal ? elementoNovo : h('div', { class: 'ctc-landing fd-entrada' },
     h('div', { class: 'ctc-landing__card' },
@@ -20201,7 +20227,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.146.0';
+const VERSAO_FD = '1.147.0';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -21482,7 +21508,7 @@ const AJUDA_FD = {
   /* Tela inicial */
   importar_entrada: { grupo: 'Tela inicial', t: 'Base de dados (tela inicial)', p: 'importar base de dados tela inicial versao nuvem arquivo json abrir base', f: 'Abre a janela <b>De onde você quer abrir a base da obra?</b>: <b>Base na nuvem</b> (lista em cartões, com o lápis para renomear e o botão Carregar) e <b>Arquivo JSON</b>.', onde: 'Tela inicial (antes de entrar).' },
   projeto_novo: { grupo: 'Tela inicial', t: 'Projeto novo', p: 'projeto novo obra em branco criar', f: 'Cria uma base em branco para uma obra nova. Pede o login do Portal KZ (acesso de Editor) e o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial.' },
-  perfis: { grupo: 'Tela inicial', t: 'Visualizador / Controlador / Administrador', p: 'perfis visualizador controlador administrador acesso entrar', f: '<b>Visualizador</b>: só consulta. <b>Controlador</b>: edita e salva. <b>Administrador</b>: libera acessos. Abrem na janela <b>Como você vai acessar?</b>, ao clicar em <b>Entrar</b> (pede o login do Portal KZ). O acesso segue o papel na obra (Leitor, Editor, Administrador): perfis não liberados ficam apagados. Depois vem o aceite da Privacidade e Termos de Uso.', onde: 'Tela inicial › Entrar.' },
+  perfis: { grupo: 'Tela inicial', t: 'Visualizador / Controlador / Administrador', p: 'perfis visualizador controlador administrador acesso entrar', f: '<b>Visualizador</b>: só consulta. <b>Controlador</b>: edita e salva. <b>Administrador</b>: libera acessos. Abrem na janela <b>Como você vai acessar?</b>, ao clicar em <b>Entrar</b> (pede o login do Portal KZ). O acesso segue o papel na obra (Leitor, Editor, Administrador): perfis não liberados ficam apagados. Ao deslizar, a pessoa aceita o Aviso de Privacidade e os Termos de Uso (links logo abaixo).', onde: 'Tela inicial › Entrar.' },
 };
 
 /* =============================================================================
@@ -21816,6 +21842,26 @@ function textoPrivacidadeFD(aba) {
     h('p', {}, 'O titular pode pedir confirmação, acesso, correção, anonimização ou exclusão dos seus dados (LGPD, art. 18) pelo e-mail ', pre('[E-MAIL DO ENCARREGADO]'), '.'));
 }
 
+/** v1.147.0: so leitura (links abaixo do deslize): 0 = Aviso de Privacidade, 1 = Termos de Uso. */
+function verPrivacidadeFD(aba = 0) {
+  const area = h('div', { class: 'fd-pv__texto' }, textoPrivacidadeFD(aba ? 'termos' : 'privacidade'));
+  const abas = [['privacidade', 'Aviso de Privacidade'], ['termos', 'Termos de Uso']].map(([v, txt], i) => h('button', {
+    type: 'button', class: i === aba ? 'fd-pv-aba on' : 'fd-pv-aba',
+    onClick: (e) => {
+      abas.forEach((b) => b.classList.toggle('on', b === e.currentTarget));
+      area.replaceChildren(textoPrivacidadeFD(v));
+      modal.corpo.scrollTop = 0;
+    },
+  }, txt));
+  const modal = criarModal({
+    titulo: '🛡️ Privacidade e Termos de Uso', tamanho: 'lg', destruirAoFechar: true,
+    conteudo: [h('div', { class: 'fd-pv-abas' }, abas), area],
+    acoes: [{ texto: 'Fechar', variante: 'primary' }],
+  });
+  modal.elemento.classList.add('fd-jan-cc', 'fd-jan-cc--pv');
+  modal.abrir();
+}
+
 /** Janela de aceite, igual a do Controle de Custos (Rev80). Resolve true (Concordo e continuar) ou false (Cancelar). */
 function exigirAceitePrivacidadeFD() {
   return new Promise((resolver) => {
@@ -21875,6 +21921,7 @@ const telaEntrada = criarTelaEntrada({
   /* v1.120: Entrar e Novo projeto pedem o login do Portal KZ e o aceite da privacidade */
   garantirPortal: garantirNuvemKZ,
   privacidade: exigirAceitePrivacidadeFD,
+  onVerTermos: verPrivacidadeFD,
   /* v1.142.0: "Iniciar controle nesta obra" (?versao=nova): base em branco do Projeto novo, com o nome da obra do Portal */
   onNovoProjeto: (preenchido = {}) => {
     vinculoNuvem = null;   // a primeira versao e um registro novo, nunca sobrescreve outro
