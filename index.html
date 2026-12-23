@@ -8070,7 +8070,9 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.148.0
+   Versao: 1.149.0
+   1.149.0: Slide "Previsto x Realizado" refeito: faixa do ano atual, um cartao por mes do ano (previsto, realizado e
+            desvio), mes atual em destaque e contado como fechado; curvas do ano e do contrato embaixo.
    1.148.0: Apresentacao (PowerPoint/PDF): slide "Previsto x Realizado" com curvas acumuladas, desvio de cada BM
             e desvio acumulado (NFs do e-clic, BMs fechados). "Redistribuir diferencas" passa a guardar o
             previsto original (ins.projecaoBase), usado nesse slide.
@@ -19479,33 +19481,43 @@ async function slideGrafico(op = {}) {
 }
 
 /* ---- v1.148: Previsto x Realizado com desvio (contrato inteiro) ----
+   v1.149: o ano do mes atual em destaque, um cartao por mes do ano e o mes atual evidenciado.
    Previsto = previsto original de cada insumo (previstoOriginalMensal). Realizado = NFs lancadas no
-   e-clic, no mes do lancamento (regra da apresentacao). Desvio = realizado - previsto, so nos BMs
-   fechados; o mes atual aparece como parcial e nao entra no desvio. */
+   e-clic, no mes do lancamento (regra da apresentacao). Desvio = realizado - previsto. O mes atual
+   conta como fechado: entra inteiro no ano, no acumulado e no desvio. */
 function seriePrevistoRealizado() {
   const s = serieTendencia(insumos, { soEclic: true });
   const n = s.meses.length;
   const prev = new Array(n).fill(0);
   insumos.forEach((ins) => previstoOriginalMensal(ins).forEach((v, i) => { prev[i] += v; }));
   const acumular = (arr) => { let t = 0; return arr.map((v) => { t += v; return t; }); };
-  const fech = indiceFechamento(s.meses);
-  const acumPrev = acumular(prev);
-  const acumReal = acumular(s.real);
   const limpo = (v) => (Math.abs(v) < 0.005 ? 0 : v);
+  const hoje = mesHoje();
+  /* qtd = meses que contam (do BM1 ao mes atual, inclusive); atual = indice do mes de hoje (-1 fora da obra) */
+  const qtd = s.meses.filter((m) => m <= hoje).length;
+  const anoDe = (m) => String(m).slice(0, 4);
+  const ano = n ? anoDe(s.meses[Math.max(0, qtd - 1)]) : '';
+  const doAno = s.meses.map((m, i) => i).filter((i) => anoDe(s.meses[i]) === ano);
+  const contam = doAno.filter((i) => i < qtd);
+  const soma = (arr, idx) => idx.reduce((t, i) => t + arr[i], 0);
+  const prevAno = soma(prev, contam);
+  const realAno = soma(s.real, contam);
+  const acumPrev = acumular(prev);
   return {
-    meses: s.meses, n, prev, real: s.real, acumPrev, acumReal, fech, foraDoPrazo: s.foraDoPrazo,
+    meses: s.meses, n, prev, real: s.real, acumPrev, acumReal: acumular(s.real), qtd, atual: s.meses.indexOf(hoje), ano, doAno, contam,
     totalPrev: n ? acumPrev[n - 1] : 0,
-    prevRef: fech ? acumPrev[fech - 1] : 0,
-    realRef: fech ? acumReal[fech - 1] : 0,
-    desvio: fech ? limpo(acumReal[fech - 1] - acumPrev[fech - 1]) : 0,
-    desvioMes: prev.map((p, i) => (i < fech ? limpo(s.real[i] - p) : null)),
-    desvioAcum: prev.map((_, i) => (i < fech ? limpo(acumReal[i] - acumPrev[i]) : null)),
+    prevAno, realAno, desvioAno: limpo(realAno - prevAno),
+    desvioMes: prev.map((p, i) => (i < qtd ? limpo(s.real[i] - p) : null)),
   };
 }
 const comSinalRel = (v, texto) => `${v > 0 ? '+ ' : v < 0 ? '− ' : ''}${texto}`;
 
-/** Curvas acumuladas em cima (area entre elas = desvio) e barras do desvio de cada BM embaixo. */
-function svgPrevistoRealizado(s, { largura = 1250, altura = 440 } = {}) {
+/**
+ * Curvas acumuladas do previsto (tracejada) e do realizado (cheia), com a area entre elas.
+ * idx = meses desenhados (o acumulado comeca do zero no 1o deles);
+ * faixa = [de, ate] em indices de idx, pintada para situar o ano no contrato.
+ */
+function svgCurvasPrevReal(s, { idx, titulo, largura, altura, faixa = null, rotularTodos = false }) {
   const fonte = 'Arial, Helvetica, sans-serif';
   const COR = { prev: '#5B6B8C', real: '#2041E8', pos: '#2D9E6B', neg: '#E63946', texto: '#495057' };
   const p = [];
@@ -19513,123 +19525,165 @@ function svgPrevistoRealizado(s, { largura = 1250, altura = 440 } = {}) {
   const t = (x, y, texto, { tam = 11, cor = COR.texto, peso = 'normal', anc = 'middle', halo = false } = {}) => p.push(
     `<text x="${f1(x)}" y="${f1(y)}" font-family="${fonte}" font-size="${tam}" fill="${cor}" font-weight="${peso}" text-anchor="${anc}"${halo ? ' stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" paint-order="stroke"' : ''}>${esc(texto)}</text>`);
   const linha = (x1, y1, x2, y2, cor, esp = 1, traco = '') => p.push(`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${cor}" stroke-width="${esp}"${traco ? ` stroke-dasharray="${traco}"` : ''}/>`);
-  const { n, fech } = s;
-  const L = 76; const R = 20;
-  const W = largura - L - R;
+  const acum = (arr) => { let v = 0; return idx.map((i) => { v += arr[i]; return v; }); };
+  const aP = acum(s.prev);
+  const aR = acum(s.real);
+  const n = idx.length;
+  const q = idx.filter((i) => i < s.qtd).length;
+  const L = 56; const R = 34; const T = 40; const B = 22;
+  const W = largura - L - R; const H = altura - T - B;
   const slot = W / n;
-  const cx = (i) => L + slot * (i + 0.5);
-  /* legenda */
-  let lx = L;
-  const leg = (texto, desenho) => { desenho(lx); t(lx + 30, 16, texto, { anc: 'start', cor: '#333333' }); lx += 52 + texto.length * 6.1; };
-  leg('Previsto acumulado', (x) => linha(x, 12, x + 24, 12, COR.prev, 2.5, '6 4'));
-  leg('Realizado acumulado', (x) => linha(x, 12, x + 24, 12, COR.real, 3));
-  leg('Realizado acima do previsto', (x) => p.push(`<rect x="${x}" y="6" width="24" height="12" rx="2" fill="${COR.pos}"/>`));
-  leg('Realizado abaixo do previsto', (x) => p.push(`<rect x="${x}" y="6" width="24" height="12" rx="2" fill="${COR.neg}"/>`));
-  /* ---- curvas ---- */
-  const T1 = 36; const H1 = altura * 0.5;
-  const topo = Math.max(1, s.totalPrev, s.acumReal[n - 1] || 0);
-  const bruto = topo / 5;
-  const pot = 10 ** Math.floor(Math.log10(bruto));
-  const passo = [1, 2, 2.5, 5, 10].map((k) => k * pot).find((k) => k >= bruto);
-  const nLinhas = Math.ceil(topo / passo - 1e-9);
-  const yMax = Math.max(passo * nLinhas, topo * 1.1);
-  const y = (v) => T1 + H1 - (v / yMax) * H1;
-  for (let k = 0; k <= nLinhas; k += 1) {
-    linha(L, y(passo * k), L + W, y(passo * k), k ? '#EEF1F5' : '#C9CFD8');
-    t(L - 8, y(passo * k) + 4, k ? rotuloMilMi(passo * k, passo >= 1e6 && passo % 1e6 ? 2 : null) : '0', { tam: 10, anc: 'end' });
+  const cx = (k) => L + slot * (k + 0.5);
+  const topo = Math.max(1, aP[n - 1], q ? aR[q - 1] : 0) * 1.12;
+  const y = (v) => T + H - (v / topo) * H;
+  t(12, 19, titulo, { tam: 12.5, peso: 'bold', anc: 'start', cor: '#00144D' });
+  if (faixa) {
+    p.push(`<rect x="${f1(L + slot * faixa[0])}" y="${T - 8}" width="${f1(slot * (faixa[1] - faixa[0] + 1))}" height="${H + 8}" rx="4" fill="#2041E8" fill-opacity="0.10"/>`);
+    t(L + slot * (faixa[0] + faixa[1] + 1) / 2, T + 6, s.ano, { tam: 13, peso: 'bold', cor: COR.real });
+  } else {
+    linha(largura - 262, 15, largura - 240, 15, COR.prev, 2.5, '6 4'); t(largura - 234, 19, 'Previsto', { anc: 'start', cor: '#333333' });
+    linha(largura - 170, 15, largura - 148, 15, COR.real, 3); t(largura - 142, 19, 'Realizado', { anc: 'start', cor: '#333333' });
   }
-  /* area entre as curvas, trecho a trecho (divide onde elas se cruzam) */
-  for (let i = 1; i < fech; i += 1) {
-    const d0 = s.acumReal[i - 1] - s.acumPrev[i - 1];
-    const d1 = s.acumReal[i] - s.acumPrev[i];
+  linha(L, T + H, L + W, T + H, '#C9CFD8');
+  [0.5, 1].forEach((k) => linha(L, y((topo / 1.12) * k), L + W, y((topo / 1.12) * k), '#EEF1F5'));
+  for (let i = 1; i < q; i += 1) {
+    const d0 = aR[i - 1] - aP[i - 1];
+    const d1 = aR[i] - aP[i];
     const pt = (x, v) => `${f1(x)},${f1(y(v))}`;
-    const area = (pts, d) => p.push(`<polygon points="${pts.join(' ')}" fill="${d >= 0 ? COR.pos : COR.neg}" fill-opacity="0.16"/>`);
-    const A = [pt(cx(i - 1), s.acumPrev[i - 1]), pt(cx(i - 1), s.acumReal[i - 1])];
-    const B = [pt(cx(i), s.acumReal[i]), pt(cx(i), s.acumPrev[i])];
+    const area = (pts, d) => p.push(`<polygon points="${pts.join(' ')}" fill="${d >= 0 ? COR.pos : COR.neg}" fill-opacity="0.18"/>`);
+    const A = [pt(cx(i - 1), aP[i - 1]), pt(cx(i - 1), aR[i - 1])];
+    const C = [pt(cx(i), aR[i]), pt(cx(i), aP[i])];
     if (d0 * d1 < 0) {
       const k = d0 / (d0 - d1);
-      const meio = pt(cx(i - 1) + slot * k, s.acumReal[i - 1] + (s.acumReal[i] - s.acumReal[i - 1]) * k);
-      area([...A, meio], d0); area([meio, ...B], d1);
-    } else area([...A, ...B], d0 || d1);
+      const meio = pt(cx(i - 1) + slot * k, aR[i - 1] + (aR[i] - aR[i - 1]) * k);
+      area([...A, meio], d0); area([meio, ...C], d1);
+    } else area([...A, ...C], d0 || d1);
   }
-  const curva = (vals, cor, esp, traco = '') => p.push(`<polyline fill="none" stroke="${cor}" stroke-width="${esp}" stroke-linejoin="round"${traco ? ` stroke-dasharray="${traco}"` : ''} points="${vals.map((v, i) => `${f1(cx(i))},${f1(y(v))}`).join(' ')}"/>`);
-  curva(s.acumPrev, COR.prev, 2.2, '6 4');
-  if (fech) {
-    curva(s.acumReal.slice(0, fech), COR.real, 3);
-    for (let i = 0; i < fech; i += 1) p.push(`<circle cx="${f1(cx(i))}" cy="${f1(y(s.acumReal[i]))}" r="3.5" fill="${COR.real}"/>`);
-    /* so o ultimo BM fechado leva rotulo nas curvas; o maior valor fica em cima */
-    const u = fech - 1;
-    const acima = s.acumReal[u] >= s.acumPrev[u];
-    linha(cx(u), T1, cx(u), T1 + H1, '#ADB5BD', 1, '3 3');
-    t(cx(u), Math.min(y(s.acumReal[u]), y(s.acumPrev[u])) - 10, rotuloMilMi(acima ? s.acumReal[u] : s.acumPrev[u], 2), { tam: 12, peso: 'bold', cor: acima ? COR.real : COR.prev, halo: true });
-    /* o menor valor vai embaixo do ponto; rente ao eixo, sobe para dentro da area */
-    const yMenor = Math.max(y(s.acumReal[u]), y(s.acumPrev[u]));
-    t(cx(u), yMenor + 20 > T1 + H1 ? yMenor - 9 : yMenor + 18, rotuloMilMi(acima ? s.acumPrev[u] : s.acumReal[u], 2), { tam: 12, peso: 'bold', cor: acima ? COR.prev : COR.real, halo: true });
+  const curva = (vals, cor, esp, traco = '') => vals.length > 1 && p.push(`<polyline fill="none" stroke="${cor}" stroke-width="${esp}" stroke-linejoin="round"${traco ? ` stroke-dasharray="${traco}"` : ''} points="${vals.map((v, i) => `${f1(cx(i))},${f1(y(v))}`).join(' ')}"/>`);
+  curva(aP, COR.prev, 2.4, '6 4');
+  curva(aR.slice(0, q), COR.real, 3.2);
+  const cada = Math.max(1, Math.ceil(42 / slot));
+  idx.forEach((i, k) => {
+    const ehAtual = i === s.atual;
+    if (rotularTodos || k % cada === 0) t(cx(k), T + H + 15, mesCurtoRel(s.meses[i]), { tam: ehAtual ? 11.5 : 10, peso: ehAtual ? 'bold' : 'normal', cor: ehAtual ? COR.real : COR.texto });
+    if (k < q && (!faixa || k === q - 1)) p.push(`<circle cx="${f1(cx(k))}" cy="${f1(y(aR[k]))}" r="${k === q - 1 ? 5 : 3.5}" fill="${COR.real}" stroke="#FFFFFF" stroke-width="1.5"/>`);
+  });
+  if (faixa) {
+    t(cx(n - 1) + 14, y(aP[n - 1]) - 8, `Previsto total ${rotuloMilMi(aP[n - 1], 2)}`, { tam: 11, peso: 'bold', anc: 'end', cor: COR.prev, halo: true });
+    /* a esquerda do ponto, para nao cair sobre a curva do previsto; sem espaco, sobe e vai para a direita */
+    const cabe = q && cx(q - 1) - L > 85;
+    if (q) t(cabe ? cx(q - 1) + 8 : L + 4, y(aR[q - 1]) - (cabe ? 10 : 26), `Realizado ${rotuloMilMi(aR[q - 1], 2)}`, { tam: 11, peso: 'bold', anc: cabe ? 'end' : 'start', cor: COR.real, halo: true });
+  } else if (q) {
+    /* rotulos no mes atual: o maior valor em cima do ponto e o menor embaixo */
+    const u = q - 1;
+    const acima = aR[u] >= aP[u];
+    const maior = Math.min(y(aR[u]), y(aP[u]));
+    const menor = Math.max(y(aR[u]), y(aP[u]));
+    t(cx(u), maior - 9, rotuloMilMi(acima ? aR[u] : aP[u], 2), { tam: 12, peso: 'bold', cor: acima ? COR.real : COR.prev, halo: true });
+    if (menor + 20 < T + H) t(cx(u), menor + 18, rotuloMilMi(acima ? aP[u] : aR[u], 2), { tam: 12, peso: 'bold', cor: acima ? COR.prev : COR.real, halo: true });
   }
-  t(cx(n - 1), y(s.totalPrev) - 8, rotuloMilMi(s.totalPrev, 2), { tam: 11, peso: 'bold', cor: COR.prev, halo: true });
-  /* ---- desvio de cada BM ---- */
-  const T2 = T1 + H1 + 46; const H2 = altura - T2 - 40;
-  /* o zero fica na altura que da a mesma escala aos desvios positivos e negativos */
-  const maxPos = Math.max(0, ...s.desvioMes.map((v) => v || 0));
-  const maxNeg = Math.max(0, ...s.desvioMes.map((v) => -(v || 0)));
-  const escala = (H2 - 32) / Math.max(1, maxPos + maxNeg);
-  const zero = T2 + 16 + maxPos * escala;
-  /* obra longa: rotulo de mes a cada k meses, para nao encavalar */
-  const cadaMes = Math.max(1, Math.ceil(40 / slot));
-  const cadaValor = Math.max(1, Math.ceil(46 / slot));
-  s.meses.forEach((m, i) => {
-    if (i % cadaMes === 0) t(cx(i), T1 + H1 + 17, mesCurtoRel(m), { tam: 10, peso: i === fech ? 'bold' : 'normal' });
-  });
-  t(L, T2 - 6, 'Desvio de cada BM (realizado − previsto)', { tam: 11.5, peso: 'bold', anc: 'start', cor: '#1F2A44' });
-  linha(L, zero, L + W, zero, '#ADB5BD');
-  t(L - 8, zero + 4, '0', { tam: 10, anc: 'end' });
-  const bw = Math.min(34, slot * 0.6);
-  s.desvioMes.forEach((v, i) => {
-    if (v == null) return;
-    const alt = Math.abs(v) * escala;
-    if (v) p.push(`<rect x="${f1(cx(i) - bw / 2)}" y="${f1(v > 0 ? zero - alt : zero)}" width="${f1(bw)}" height="${f1(Math.max(1, alt))}" rx="2" fill="${v > 0 ? COR.pos : COR.neg}"/>`);
-    if ((fech - 1 - i) % cadaValor === 0) t(cx(i), v < 0 ? zero + alt + 12 : zero - alt - 5, comSinalRel(v, rotuloMilMi(Math.abs(v))), { tam: 10, peso: 'bold', cor: v < 0 ? '#C1121F' : v > 0 ? '#1E8A4C' : COR.texto, halo: true });
-  });
-  if (fech < n) t(cx(fech) - slot / 2 + 8, zero - 8, 'BMs ainda abertos', { tam: 10.5, anc: 'start', cor: '#868E96' });
-  /* linha do desvio acumulado */
-  const yA = altura - 8;
-  t(L - 8, yA, 'Acum.', { tam: 10, peso: 'bold', anc: 'end' });
-  s.desvioAcum.forEach((v, i) => {
-    if (v == null || (fech - 1 - i) % cadaValor) return;
-    t(cx(i), yA, comSinalRel(v, rotuloMilMi(Math.abs(v))), { tam: 10, peso: 'bold', cor: v < 0 ? '#C1121F' : v > 0 ? '#1E8A4C' : COR.texto });
-  });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largura} ${altura}" width="${largura}" height="${altura}">${p.join('')}</svg>`;
 }
 
 async function slidePrevistoRealizado() {
   const s = seriePrevistoRealizado();
   if (!s.n || !(s.totalPrev > 0)) return null;   /* sem calendario ou sem previsto: o slide nao entra */
-  const { fech, n } = s;
   const mes = (i) => mesCurtoRel(s.meses[i]);
+  const nomeMes = (i) => { const x = MESES_NOME[Number(s.meses[i].slice(5)) - 1]; return x.charAt(0).toUpperCase() + x.slice(1); };
   const pct = (v, base) => (base > 0 ? percRel((v / base) * 100, 1) : '—');
-  const el = slideBase('Previsto x Realizado', 'Contrato inteiro · Realizado: notas fiscais lançadas no e-clic, pelo mês de lançamento · Desvio = realizado − previsto, nos BMs fechados');
-  const ate = fech ? `até ${mes(fech - 1)}` : 'nenhum BM fechado';
-  const corDesvio = s.desvio < 0 ? CM.vermelhoSaldo : CM.verdeForte;
-  const cartoes = [
-    [`Previsto ${ate}`, moedaRel(s.prevRef), `${pct(s.prevRef, s.totalPrev)} do previsto total`, CM.navy],
-    [`Realizado ${ate}`, moedaRel(s.realRef), `${pct(s.realRef, s.totalPrev)} do previsto total`, CM.azul],
-    ['Desvio acumulado', comSinalRel(s.desvio, moedaRel(Math.abs(s.desvio))), fech ? `${comSinalRel(s.desvio, pct(Math.abs(s.desvio), s.prevRef))} do previsto ${ate}` : '—', corDesvio],
-    fech < n
-      ? [`Mês atual · ${mes(fech)} (parcial)`, moedaRel(s.real[fech]), `previsto para o mês: ${moedaRel(s.prev[fech])}`, CM.cinza]
-      : ['Previsto total', moedaRel(s.totalPrev), `${n} BMs · obra encerrada`, CM.cinza],
-  ];
-  const w = 2.96; const vao = 0.13;
-  cartoes.forEach(([rot, valor, sub, cor], i) => {
-    const x = 0.55 + i * (w + vao);
-    el.push(retM(x, 1.68, w, 0.86, CM.cartao, { borda: CM.cartaoBorda, arredondado: true }), retM(x, 1.76, 0.05, 0.7, cor));
-    el.push(
-      txtM(x + 0.16, 1.71, w - 0.24, 0.22, rot, { tamanho: 9.5, negrito: true, cor: CM.cinza }),
-      txtM(x + 0.16, 1.93, w - 0.24, 0.34, valor, { tamanho: 16, negrito: true, cor }),
-      txtM(x + 0.16, 2.27, w - 0.24, 0.22, sub, { tamanho: 9 }),
-    );
+  const el = slideBase(`Previsto x Realizado — ${s.ano}`, 'Contrato inteiro · Realizado: notas fiscais lançadas no e-clic, pelo mês de lançamento · Desvio = realizado − previsto · Colunas: cinza = previsto, azul = realizado');
+  const X0 = 0.55; const LARG = 12.23;
+  const { doAno, contam } = s;
+
+  /* ---- faixa do ano ---- */
+  const yA = 1.62; const hA = 0.92;
+  const ultimo = contam.length ? contam[contam.length - 1] : doAno[doAno.length - 1];
+  const periodo = doAno[0] === ultimo ? nomeMes(ultimo) : `${nomeMes(doAno[0])} a ${nomeMes(ultimo).toLowerCase()}`;
+  const claro = 'C9D3EA';
+  const corAno = s.desvioAno < 0 ? 'FF9AA2' : s.desvioAno > 0 ? CM.saldoTotal : 'FFFFFF';
+  const perc = s.prevAno > 0 ? (s.realAno / s.prevAno) * 100 : 0;
+  el.push(
+    retM(X0, yA, LARG, hA, CM.titulo, { arredondado: true }),
+    txtM(X0 + 0.25, yA + 0.08, 1.9, 0.52, s.ano, { tamanho: 32, negrito: true, cor: 'FFFFFF' }),
+    txtM(X0 + 0.25, yA + 0.6, 2.2, 0.22, periodo, { tamanho: 10.5, cor: claro }),
+  );
+  [
+    ['Previsto no ano', moedaRel(s.prevAno), 'FFFFFF'],
+    ['Realizado no ano', moedaRel(s.realAno), 'FFFFFF'],
+    ['Desvio do ano', comSinalRel(s.desvioAno, moedaRel(Math.abs(s.desvioAno))), corAno],
+  ].forEach(([rot, valor, cor], i) => {
+    const x = X0 + 2.55 + i * 2.55;
+    el.push(retM(x - 0.16, yA + 0.18, 0.012, hA - 0.36, CM.trilhoTotal));
+    el.push(txtM(x, yA + 0.15, 2.35, 0.22, rot, { tamanho: 10.5, cor: claro }), txtM(x, yA + 0.38, 2.35, 0.38, valor, { tamanho: 17, negrito: true, cor }));
   });
-  const svg = svgPrevistoRealizado(s, { largura: 1250, altura: 400 });
-  el.push({ tipo: 'imagem', x: 0.42, y: 2.66, w: 12.5, h: 4, dados: await svgParaPng(svg, 1250, 400, 2), svg });
+  const xP = X0 + 10.2; const wP = LARG - 10.2 - 0.25;
+  el.push(
+    retM(xP - 0.16, yA + 0.18, 0.012, hA - 0.36, CM.trilhoTotal),
+    txtM(xP, yA + 0.12, wP, 0.38, s.prevAno > 0 ? percRel(perc, 1) : '—', { tamanho: 20, negrito: true, cor: corAno }),
+    txtM(xP, yA + 0.47, wP, 0.2, 'do previsto realizado', { tamanho: 9.5, cor: claro }),
+    retM(xP, yA + 0.71, wP, 0.09, CM.trilhoTotal),
+  );
+  if (perc > 0.5) el.push(retM(xP, yA + 0.71, wP * Math.min(1, perc / 100), 0.09, corAno));
+
+  /* ---- um cartao por mes do ano; o mes atual maior e em destaque ---- */
+  const yC = 2.66; const hC = 2.2; const vao = doAno.length > 8 ? 0.07 : 0.13;
+  const peso = (i) => (i === s.atual ? 1.4 : 1);
+  const unid = (LARG - vao * (doAno.length - 1)) / doAno.reduce((t, i) => t + peso(i), 0);
+  const maior = Math.max(1, ...doAno.map((i) => Math.max(s.prev[i], i < s.qtd ? s.real[i] : 0)));
+  let x = X0;
+  doAno.forEach((i) => {
+    const w = unid * peso(i);
+    const at = i === s.atual;
+    const conta = i < s.qtd;
+    const largo = w >= 1.7;
+    const d = s.desvioMes[i];
+    const yy = at ? yC - 0.05 : yC; const hh = at ? hC + 0.1 : hC;
+    el.push(retM(x, yy, w, hh, at ? CM.totalFundo : 'FFFFFF', { borda: at ? CM.azul : CM.cartaoBorda, espessura: at ? 2.5 : 0.75, arredondado: true }));
+    el.push(retM(x, yy, w, at ? 0.38 : 0.31, at ? CM.azul : conta ? CM.blocoCab : CM.linhaPedido, { arredondado: true }));
+    el.push(txtM(x + 0.1, yy, w - 0.2, at ? 0.38 : 0.31, largo ? `${nomeMes(i)}${at ? ' · mês atual' : ''}` : mes(i), {
+      tamanho: at ? (largo ? 13 : 10) : largo ? 11 : 9, negrito: true, cor: at ? 'FFFFFF' : conta ? CM.titulo : CM.cinza, alinhar: 'center',
+    }));
+    /* colunas previsto x realizado, na mesma escala em todos os meses */
+    const base = yC + 1.52; const hMax = 0.86;
+    const wb = Math.min(0.62, w * 0.3); const meio = x + w / 2; const gap = Math.min(0.12, w * 0.05);
+    const altura = (v) => Math.max(0.02, (v / maior) * hMax);
+    /* cartao estreito com colunas de altura parecida: o rotulo do realizado sobe uma linha */
+    const difAlt = conta ? altura(s.real[i]) - altura(s.prev[i]) : 1;
+    const sobe = !largo && Math.abs(difAlt) < 0.16 ? 0.15 - Math.min(0, difAlt) - Math.max(0, difAlt) : 0;
+    const coluna = (xb, v, cor, corTexto, extra = 0) => {
+      const alt = altura(v);
+      el.push(retM(xb, base - alt, wb, alt, cor));
+      const folga = Math.max(wb, w / 2 - 0.02);
+      el.push(txtM(xb + wb / 2 - folga / 2, base - alt - 0.2 - extra, folga, 0.19, rotuloMilMi(v, v >= 1e6 ? 2 : null), { tamanho: at && largo ? 11.5 : largo ? 9.5 : 7, negrito: true, cor: corTexto, alinhar: 'center' }));
+    };
+    coluna(meio - gap / 2 - wb, s.prev[i], conta ? 'A9B4C8' : 'D9DEE7', CM.cinzaTexto);
+    if (conta) coluna(meio + gap / 2, s.real[i], CM.azul, CM.azul, sobe);
+    el.push(retM(x + 0.12, base, w - 0.24, 0.012, CM.linhaForte));
+    /* selo do desvio */
+    const cor = d == null || !d ? CM.cinza : d < 0 ? CM.vermelhoSaldo : CM.verdeForte;
+    const fundo = d == null || !d ? 'EEF0F3' : d < 0 ? 'FDE2E4' : 'D4F4E2';
+    const solido = at && d != null && d !== 0;
+    el.push(retM(x + 0.1, yC + 1.62, w - 0.2, 0.48, solido ? cor : fundo, { arredondado: true }));
+    if (d == null) el.push(txtM(x + 0.1, yC + 1.62, w - 0.2, 0.48, 'A realizar', { tamanho: largo ? 10 : 8, cor: CM.cinza, alinhar: 'center' }));
+    else {
+      el.push(
+        txtM(x + 0.12, yC + 1.65, w - 0.24, 0.24, comSinalRel(d, largo ? moedaRel(Math.abs(d)) : rotuloMilMi(Math.abs(d))), { tamanho: at && largo ? 13 : largo ? 11 : 8.5, negrito: true, cor: solido ? 'FFFFFF' : cor, alinhar: 'center' }),
+        txtM(x + 0.12, yC + 1.88, w - 0.24, 0.18, s.prev[i] > 0 ? `${pct(s.real[i], s.prev[i])}${largo ? ' do previsto' : ''}` : 'sem previsto', { tamanho: largo ? 9 : 7, cor: solido ? 'FFFFFF' : cor, alinhar: 'center' }),
+      );
+    }
+    x += w + vao;
+  });
+
+  /* ---- curvas: o ano e o contrato inteiro ---- */
+  const yG = 5; const hG = 1.7; const wG = (LARG - 0.13) / 2;
+  const grafico = async (xg, op) => {
+    const px = { largura: Math.round((wG - 0.1) * 100), altura: Math.round((hG - 0.08) * 100) };
+    const svg = svgCurvasPrevReal(s, { ...op, ...px });
+    el.push(retM(xg, yG, wG, hG, 'FFFFFF', { borda: CM.cartaoBorda, arredondado: true }));
+    el.push({ tipo: 'imagem', x: xg + 0.05, y: yG + 0.04, w: wG - 0.1, h: hG - 0.08, dados: await svgParaPng(svg, px.largura, px.altura, 3), svg });
+  };
+  await grafico(X0, { idx: doAno, titulo: `Acumulado de ${s.ano}`, rotularTodos: true });
+  await grafico(X0 + wG + 0.13, { idx: s.meses.map((_, i) => i), titulo: 'Contrato inteiro (acumulado)', faixa: [doAno[0], doAno[doAno.length - 1]] });
   return { elementos: el };
 }
 
@@ -20099,7 +20153,7 @@ function abaGerarRelatorios() {
       caixaOpcao(opcoesRelTerceiro, 'relacaoNotas', 'Incluir relação de Notas Fiscais (um slide por pedido com NF e não encerrado, com boletos)'),
       caixaOpcao(opcoesRelTerceiro, 'linhaTotal', 'Incluir linha de total'),
       caixaOpcao(opcoesRelTerceiro, 'grafico', 'Incluir gráfico de evolução mensal'),
-      caixaOpcao(opcoesRelTerceiro, 'previstoRealizado', 'Previsto x Realizado: curvas acumuladas e desvio de cada BM (contrato inteiro)'),
+      caixaOpcao(opcoesRelTerceiro, 'previstoRealizado', 'Previsto x Realizado: ano atual em destaque, um cartão por mês com o desvio e curvas acumuladas (contrato inteiro)'),
       avisoPrevistoOriginal(),
       caixaOpcao(opcoesRelTerceiro, 'consumoMes', 'Estimado x Consumido do mês atual e Estimado do mês seguinte (projeção por insumo; só insumos com estimado) — após a evolução mensal'),
       caixaOpcao(opcoesRelTerceiro, 'capaReuniao', 'Capa: Reunião semanal de Faturamento Direto (foto do porto e logo do consórcio)'),
@@ -20439,7 +20493,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.148.0';
+const VERSAO_FD = '1.149.0';
 
 /* ---- Entrada somente por controlador ---- */
 
