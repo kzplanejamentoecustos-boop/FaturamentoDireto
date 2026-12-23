@@ -8070,7 +8070,8 @@ return { iniciarFirebase, observarLogin, sair, entrar, usuarioAtual, carregarPer
 /* ===== app.js ===== */
 /* =============================================================================
    CTC Faturamento Direto — app.js
-   Versao: 1.149.0
+   Versao: 1.149.1
+   1.149.1: Correcao: ao recarregar a pagina ("Atualizar agora" ou F5) a base aberta pelo Portal volta sozinha.
    1.149.0: Slide "Previsto x Realizado" refeito: faixa do ano atual, um cartao por mes do ano (previsto, realizado e
             desvio), mes atual em destaque e contado como fechado; curvas do ano e do contrato embaixo.
    1.148.0: Apresentacao (PowerPoint/PDF): slide "Previsto x Realizado" com curvas acumuladas, desvio de cada BM
@@ -20493,7 +20494,7 @@ function abrirAjuda() {
 
 const MARCA = { logo: 'KZ', titulo: 'Faturamento Direto' };
 /** v1.90: versao deste arquivo (o aviso de nova versao compara com a publicada) */
-const VERSAO_FD = '1.149.0';
+const VERSAO_FD = '1.149.1';
 
 /* ---- Entrada somente por controlador ---- */
 
@@ -22003,6 +22004,7 @@ async function oferecerRascunho() {
           return false;
         }
         rascunhoRecuperado = true;
+        versaoDoPortal = '';   // v1.149.1: a versao da nuvem ainda pendente nao entra no lugar do rascunho
         toast.sucesso('Rascunho recuperado', 'Entre como Controlador e salve na nuvem.');
         return true;
       } },
@@ -22208,7 +22210,29 @@ function mostrarEntrada() {
 
 /* v1.142.0 (Efetivo v1.39.0): versao escolhida no Portal KZ. O botao do controle manda ?versao=ultima (versao salva
    mais recente), a engrenagem manda o id da versao ou "nova" (iniciar o controle, so gestor). Usada uma vez e tirada do link. */
-let versaoDoPortal = new URLSearchParams(window.location.search).get('versao') || '';
+let versaoDoPortal = new URLSearchParams(window.location.search).get('versao') || versaoAoRecarregar();
+
+/* v1.149.1: a versao sai do link depois de aberta; ao recarregar a pagina ("Atualizar agora" ou F5) o app ficava
+   sem base. Ao sair da pagina guarda a versao em uso (so nesta aba) e, no recarregamento, abre a mesma; sem
+   nada guardado, abre a ultima salva. Base de arquivo ou nova, ainda fora da nuvem ('-'): nao abre outra no lugar. */
+function chaveVersaoAberta() { return `fd-versao-aberta:${obraNuvem}`; }
+function versaoAoRecarregar() {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!obraNuvem || !nav || nav.type !== 'reload') return '';
+    const guardada = sessionStorage.getItem(chaveVersaoAberta());
+    return guardada === '-' ? '' : guardada || 'ultima';
+  } catch (erro) { return ''; }
+}
+window.addEventListener('pagehide', () => {
+  if (!obraNuvem) return;
+  const emUso = appAtual ? vinculoNuvem : ultimaAbertaNuvem;
+  try {
+    if (emUso && emUso.id) sessionStorage.setItem(chaveVersaoAberta(), emUso.id);
+    else if (appAtual) sessionStorage.setItem(chaveVersaoAberta(), '-');
+    else if (sessionStorage.getItem(chaveVersaoAberta()) === '-') sessionStorage.removeItem(chaveVersaoAberta());
+  } catch (erro) { /* sem armazenamento: o recarregamento abre a ultima versao */ }
+});
 /* v1.142.0 (Efetivo v1.44.0 a v1.45.1): com versao pedida pelo Portal, a tela de carregamento abre ANTES da tela de
    entrada e so fecha quando a versao termina de carregar (ou se nao der: sem login, sem acesso, erro). */
 let carregamentoInicial = null;
